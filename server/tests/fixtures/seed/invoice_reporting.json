@@ -1,0 +1,30 @@
+[
+    {
+        "id": 1,
+        "xid": "cbb57b56-5dbd-4364-b509-16c13e44171f",
+        "invoice_id": 2,
+        "mode": "EINVOICING",
+        "created_at": "2020-06-16 12:30:50"
+    },
+    {
+        "id": 2,
+        "xid": "f1a2d0c7-1b4e-4a58-9a3d-2c5e8b7f0a61",
+        "invoice_id": 3,
+        "mode": "EREPORTING",
+        "created_at": "2020-09-15 10:00:05"
+    },
+    {
+        "id": 3,
+        "xid": "6cacedaf-5a1e-4747-8f37-8b4969c4a77c",
+        "invoice_id": 4,
+        "mode": "EINVOICING",
+        "created_at": "2021-06-01 10:00:05"
+    },
+    {
+        "id": 4,
+        "xid": "e4c3b771-e08b-4279-9814-f439c234c7e7",
+        "invoice_id": 5,
+        "mode": "EINVOICING",
+        "created_at": "2021-02-15 10:00:05"
+    }
+]

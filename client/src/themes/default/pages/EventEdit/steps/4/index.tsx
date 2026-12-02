@@ -3,6 +3,7 @@ import { Step } from '..';
 import config from '@/globals/config';
 import debounce from 'lodash/debounce';
 import { defineComponent } from 'vue';
+import { Group } from '@/stores/api/groups';
 import { DEBOUNCE_WAIT_DURATION } from '@/globals/constants';
 import apiEvents from '@/stores/api/events';
 import apiBookings, { BookingEntity } from '@/stores/api/bookings';
@@ -61,6 +62,14 @@ const EventEditStepMaterials = defineComponent({
         };
     },
     computed: {
+        hasBillingStep(): boolean {
+            // - Le groupe "scheduling" n'a pas accès à l'étape de facturation.
+            return (
+                this.event.is_billable &&
+                !this.$store.getters['auth/is'](Group.SCHEDULING)
+            );
+        },
+
         isTechniciansEnabled(): boolean {
             return config.features.technicians;
         },
@@ -128,7 +137,7 @@ const EventEditStepMaterials = defineComponent({
             }
 
             this.saveAndGoToStep((
-                this.event.is_billable
+                this.hasBillingStep
                     ? Step.BILLING
                     : Step.SUMMARY
             ));

@@ -21,11 +21,9 @@ export enum PropertyEntity {
 const PropertyBaseSchema = z.strictObject({
     id: z.number(),
     name: z.string(),
-    entities: z.array(z.nativeEnum(PropertyEntity)),
+    entities: z.array(z.enum(PropertyEntity)),
 });
 
-// NOTE: Pour le moment, pas moyen de faire ça mieux en gardant l'objet `strict`.
-// @see https://github.com/colinhacks/zod/discussions/3011#discussioncomment-7718731
 export const PropertySchema = z.discriminatedUnion('type', [
     PropertyBaseSchema.extend({
         type: z.literal(CustomFieldType.STRING),
@@ -55,8 +53,6 @@ export const PropertySchema = z.discriminatedUnion('type', [
     }),
 ]);
 
-// NOTE: Pour le moment, pas moyen de faire ça mieux en gardant l'objet `strict`.
-// @see https://github.com/colinhacks/zod/discussions/3011#discussioncomment-7718731
 export const PropertyWithValueSchema = z.discriminatedUnion('type', [
     PropertyBaseSchema.extend({
         type: z.literal(CustomFieldType.STRING),
@@ -95,8 +91,6 @@ export const PropertyWithValueSchema = z.discriminatedUnion('type', [
     }),
 ]);
 
-// NOTE: Pour le moment, pas moyen de faire ça mieux en gardant l'objet `strict`.
-// @see https://github.com/colinhacks/zod/discussions/3011#discussioncomment-7718731
 export const PropertyDetailsSchema = (() => {
     const baseSchema = PropertyBaseSchema.extend({
         categories: z.lazy(() => CategorySchema.array()),
@@ -173,8 +167,8 @@ const all = async (
     categoryId?: Category['id'] | 'none',
 ): Promise<PropertyDetails[]> => {
     const params = {
-        ...(entity !== undefined) ? { entity } : {},
-        ...(categoryId !== undefined ? { category: categoryId } : {}),
+        ...(entity !== undefined && { entity }),
+        ...(categoryId !== undefined && { category: categoryId }),
     };
     const response = await requester.get('/properties', { params });
     return PropertyDetailsSchema.array().parse(response);

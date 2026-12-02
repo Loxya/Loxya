@@ -1,8 +1,8 @@
 import RawDateTime from '@/utils/rawDatetime';
 import DateTime from '@/utils/datetime';
 import Day from '@/utils/day';
+import Decimal from '@/utils/decimal';
 import Period, { PeriodPartReadableFormat, PeriodReadableFormat } from '@/utils/period';
-import Decimal from 'decimal.js';
 
 import type { I18nTranslate } from 'vuex-i18n';
 

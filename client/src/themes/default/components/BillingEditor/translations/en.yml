@@ -1,5 +1,8 @@
 subtotal: Subtotal
+subtotal-without-deductions: Subtotal excl. allowances
 discount-rate: Discount in %
+global-discount: Global discount
+other-deductions: Other allowances
 total-without-taxes: Total excl. taxes
 total-vat: Total VAT
 tax: Tax
@@ -14,7 +17,7 @@ tax-state:
     exempted:
         label:
             default: Exempted
-            other: Other exemption…
+            other: Other exemption...
         reason:
             none: No reason specified
     reverse-charge: Reverse charge

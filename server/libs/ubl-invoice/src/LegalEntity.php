@@ -12,50 +12,36 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class LegalEntity implements XmlSerializable, XmlDeserializable
 {
-    private $registrationName;
+    private ?string $registrationName = null;
 
-    private $companyId;
+    private ?string $companyId = null;
 
     private ?string $companyIdSchemeId = null;
 
-    private $companyLegalForm;
+    private ?string $companyLegalForm = null;
 
-    private $companyLegalFormAttributes;
+    private array $companyLegalFormAttributes = [];
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getRegistrationName(): ?string
     {
         return $this->registrationName;
     }
 
-    /**
-     * @param string $registrationName
-     *
-     * @return static
-     */
-    public function setRegistrationName(?string $registrationName)
+    public function setRegistrationName(?string $registrationName): static
     {
         $this->registrationName = $registrationName;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getCompanyId(): ?string
     {
         return $this->companyId;
     }
 
-    /**
-     * @return static
-     */
-    public function setCompanyId(?string $companyId, ?string $schemeId = null)
+    public function setCompanyId(?string $companyId, ?string $schemeId = null): static
     {
         $this->companyId = $companyId;
         $this->companyIdSchemeId = $schemeId;
@@ -67,12 +53,7 @@ class LegalEntity implements XmlSerializable, XmlDeserializable
         return $this->companyIdSchemeId;
     }
 
-    /**
-     * @param string $legalForm
-     *
-     * @return static
-     */
-    public function setCompanyLegalForm(?string $legalForm, $attributes = null)
+    public function setCompanyLegalForm(?string $legalForm, ?array $attributes = null): static
     {
         $this->companyLegalForm = $legalForm;
 
@@ -84,10 +65,6 @@ class LegalEntity implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -120,12 +97,8 @@ class LegalEntity implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

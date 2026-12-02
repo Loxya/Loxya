@@ -16,7 +16,7 @@ use Respect\Validation\Rules\CreditCard;
  */
 final class CreditCardException extends ValidationException
 {
-    public const BRANDED = 'branded';
+    public const string BRANDED = 'branded';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -29,6 +29,7 @@ final class CreditCardException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if ($this->getParam('brand') === CreditCard::ANY) {

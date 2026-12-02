@@ -9,7 +9,6 @@ $internal-spacing: globals.$spacing-small !default;
 // - Default variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $default-variant: (
     color: globals.$link-base-color,
 
@@ -21,7 +20,6 @@ $default-variant: (
 // - Primary variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $primary-variant: (
     color: color.adjust(globals.$primary-color, $lightness: 10%),
 

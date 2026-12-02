@@ -6,6 +6,11 @@
     align-items: center;
     gap: globals.$spacing-small;
 
+    &__search {
+        flex: 1;
+        min-width: 0;
+    }
+
     &__with-missing-materials {
         flex: none;
         display: flex;
@@ -18,11 +23,6 @@
         &__label {
             white-space: nowrap;
         }
-    }
-
-    &__search {
-        flex: 1;
-        min-width: 0;
     }
 
     //

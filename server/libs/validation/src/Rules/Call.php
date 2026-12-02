@@ -26,8 +26,7 @@ final class Call extends AbstractRule
     /** @var callable */
     private $callable;
 
-    /** @var Validatable */
-    private $rule;
+    private Validatable $rule;
 
     /**
      * Initializes the rule with the callable to be executed after the input is passed.
@@ -41,6 +40,7 @@ final class Call extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $this->setErrorHandler($input);
@@ -59,6 +59,7 @@ final class Call extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         $this->setErrorHandler($input);

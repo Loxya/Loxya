@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Eluceo\iCal\Domain\ValueObject\MultiDay as CalendarMultiDay;
 use Eluceo\iCal\Domain\ValueObject\SingleDay as CalendarSingleDay;
 use Eluceo\iCal\Domain\ValueObject\TimeSpan as CalendarTimeSpan;
-use Illuminate\Support\Carbon;
 use Loxya\Models\Event;
 use Loxya\Support\Period;
 

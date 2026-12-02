@@ -6,7 +6,7 @@ import Fragment from '@/components/Fragment';
 
 import type { PropType } from 'vue';
 import type { RawLocation } from 'vue-router';
-import type { TooltipOptions } from 'v-tooltip';
+import type { TooltipOptions } from 'floating-vue';
 import type { Props as IconProps } from '@/themes/default/components/Icon';
 
 enum Size {
@@ -432,7 +432,6 @@ const Button = defineComponent({
 
         return (
             <button
-                // eslint-disable-next-line react/button-has-type
                 type={htmlType}
                 class={classNames}
                 disabled={disabled || loading}

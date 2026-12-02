@@ -152,7 +152,7 @@ final class TechnicianTest extends TestCase
         $result = Technician::new($data);
         $this->assertEquals(3, $result->id);
         $this->assertEquals('Gégé', $result->nickname);
-        $this->assertEquals(9, $result->person->id);
+        $this->assertEquals(10, $result->person->id);
         $this->assertEquals('José', $result->person->first_name);
         $this->assertEquals('Gatillon', $result->person->last_name);
         $this->assertEquals('Annecy', $result->person->locality);

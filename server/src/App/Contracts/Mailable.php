@@ -6,6 +6,7 @@ namespace Loxya\Contracts;
 use Loxya\Config\Config;
 use Loxya\Services\I18n;
 use Loxya\Services\View;
+use Loxya\Support\File\File;
 
 abstract class Mailable
 {
@@ -54,7 +55,7 @@ abstract class Mailable
                 }
             }
         } else {
-            $data = call_user_func([$this, 'getViewData']);
+            $data = $this->getViewData();
             if (!is_array($data)) {
                 throw new \LogicException('`getViewData()` should return an associative array.');
             }
@@ -65,9 +66,9 @@ abstract class Mailable
     }
 
     /**
-     * Retourne les éventuelles pièces-jointes du mail.
+     * Retourne les éventuels fichiers à joindre au mail.
      *
-     * @return array Les pièces-jointes, sous forme de tableau.
+     * @return list<File> Les fichiers à joindre au mail.
      */
     public function getAttachments(): array
     {
@@ -85,7 +86,7 @@ abstract class Mailable
      *
      * @param string $locale La locale à utiliser pour le mail.
      */
-    public function setLocale(string $locale)
+    public function setLocale(string $locale): void
     {
         if (isset($this->i18n)) {
             throw new \LogicException('Cannot change locale once initialized.');

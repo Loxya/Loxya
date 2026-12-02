@@ -1,0 +1,81 @@
+@use '~@/themes/default/style/globals';
+
+.Ad {
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    padding: globals.$spacing-medium globals.$spacing-large;
+    border-radius: globals.$border-radius-normal;
+    background: linear-gradient(120deg, #0077b6 0%, #0096c7 30%, #00b4d8 50%, #0096c7 70%, #0077b6 100%);
+    background-size: 220% 100%;
+    color: #fff;
+    gap: globals.$spacing-medium;
+    box-shadow:
+        0 2px 5px rgb(0 0 0 / 18%),
+        0 6px 18px rgb(0 119 182 / 35%);
+    transition: box-shadow 200ms ease;
+    animation: Ad--animation 12000ms ease-in-out infinite;
+
+    &__icon {
+        flex-shrink: 0;
+        font-size: 1.9rem;
+        filter: drop-shadow(0 1px 3px rgb(0 0 0 / 30%));
+    }
+
+    &__body {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: globals.$spacing-small;
+    }
+
+    &__text {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 500;
+        line-height: 1.4;
+        text-wrap: balance;
+        white-space: pre-line;
+    }
+
+    &__link {
+        // Note: Augmente la spécificité (pour surcharger la définition de `.Link`).
+        &#{&} {
+            --color: #fff;
+            --hover-color: rgb(255 255 255 / 80%);
+
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+    }
+
+    //
+    // - Variante: Cliquable.
+    //
+
+    &--clickable {
+        cursor: pointer;
+
+        &:hover {
+            box-shadow:
+                0 4px 9px rgb(0 0 0 / 22%),
+                0 10px 26px rgb(0 119 182 / 50%);
+        }
+    }
+}
+
+//
+// - Animations
+//
+
+@keyframes Ad--animation {
+    0%,
+    100% {
+        background-position: 0% 50%;
+    }
+
+    50% {
+        background-position: 100% 50%;
+    }
+}

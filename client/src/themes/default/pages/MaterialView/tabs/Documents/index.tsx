@@ -10,11 +10,18 @@ import { confirm } from '@/utils/alert';
 import type { ComponentRef, PropType } from 'vue';
 import type { ProgressCallback } from '@/globals/requester';
 import type { Document } from '@/stores/api/documents';
-import type { Material } from '@/stores/api/materials';
+import type { MaterialDetails } from '@/stores/api/materials';
 
 type Props = {
     /** Le matériel dont on veut gérer les documents. */
-    material: Material,
+    material: MaterialDetails,
+
+    /**
+     * L'ajout et la suppression de documents doivent-ils être désactivés ?
+     *
+     * @default false
+     */
+    readonly?: boolean,
 };
 
 type Data = {
@@ -30,6 +37,10 @@ const MaterialViewDocuments = defineComponent({
         material: {
             type: Object as PropType<Required<Props>['material']>,
             required: true,
+        },
+        readonly: {
+            type: Boolean as PropType<Required<Props>['readonly']>,
+            default: false,
         },
     },
     data: (): Data => ({
@@ -63,7 +74,7 @@ const MaterialViewDocuments = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('page.material-view.documents.confirm-permanently-delete'),
-                confirmButtonText: __('yes-permanently-delete'),
+                action: __('yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 return;
@@ -121,6 +132,7 @@ const MaterialViewDocuments = defineComponent({
             hasCriticalError,
             persistDocument,
             documents,
+            readonly,
             handleDocumentUploaded,
             handleDocumentDelete,
         } = this;
@@ -139,6 +151,7 @@ const MaterialViewDocuments = defineComponent({
                     ref="fileManager"
                     class="MaterialViewDocuments__manager"
                     documents={documents}
+                    readonly={readonly}
                     persister={persistDocument}
                     onDocumentUploaded={handleDocumentUploaded}
                     onDocumentDelete={handleDocumentDelete}

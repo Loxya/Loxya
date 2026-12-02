@@ -39,7 +39,7 @@ export const FiltersSchema = z.strictObject({
     [TokenType.PERIOD]: z.period().nullable(),
     [TokenType.PARK]: z.number().nullable(),
     [TokenType.CATEGORY]: z.union([z.number(), z.literal(UNCATEGORIZED)]).nullable(),
-    [TokenType.STATES]: z.nativeEnum(StateFilter).array(),
+    [TokenType.STATES]: z.enum(StateFilter).array(),
 });
 
 export type Filters = SchemaInfer<typeof FiltersSchema>;
@@ -70,7 +70,7 @@ const ScheduleListingFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties

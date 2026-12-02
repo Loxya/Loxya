@@ -1,9 +1,4 @@
-import { fileURLToPath } from 'node:url';
 import jestPlugin from 'eslint-plugin-jest';
-
-const resolve = (packagePath) => fileURLToPath(
-    import.meta.resolve(packagePath),
-);
 
 export default {
     // - Fichiers
@@ -18,27 +13,6 @@ export default {
     languageOptions: {
         globals: {
             ...jestPlugin.environments.globals.globals,
-        },
-    },
-
-    // - Configuration
-    settings: {
-        'import/resolver': {
-            [resolve('eslint-import-resolver-custom-alias')]: {
-                alias: {
-                    '@fixtures': './tests/fixtures/',
-                },
-                extensions: [
-                    '.mjs',
-                    '.cjs',
-                    '.js',
-                    '.jsx',
-                    '.ts',
-                    '.tsx',
-                    '.d.ts',
-                    '.json',
-                ],
-            },
         },
     },
 
@@ -108,6 +82,9 @@ export default {
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-test-return-statement.md
         'jest/no-test-return-statement': ['error'],
 
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-unneeded-async-expect-function.md
+        'jest/no-unneeded-async-expect-function': ['error'],
+
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-comparison-matcher.md
         'jest/prefer-comparison-matcher': ['error'],
 
@@ -129,17 +106,26 @@ export default {
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-jest-mocked.md
         'jest/prefer-jest-mocked': ['error'],
 
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-mock-promise-shorthand.md
+        'jest/prefer-mock-promise-shorthand': ['error'],
+
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-mock-return-shorthand.md
+        'jest/prefer-mock-return-shorthand': ['error'],
+
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-to-be.md
         'jest/prefer-to-be': ['error'],
 
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-to-contain.md
         'jest/prefer-to-contain': ['error'],
 
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-to-have-been-called.md
+        'jest/prefer-to-have-been-called': ['error'],
+
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-to-have-been-called-times.md
+        'jest/prefer-to-have-been-called-times': ['error'],
+
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-to-have-length.md
         'jest/prefer-to-have-length': ['error'],
-
-        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/prefer-mock-promise-shorthand.md
-        'jest/prefer-mock-promise-shorthand': ['error'],
 
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-alias-methods.md
         'jest/no-alias-methods': ['error'],
@@ -166,6 +152,11 @@ export default {
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/valid-expect-in-promise.md
         'jest/valid-expect-in-promise': ['error'],
 
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/valid-mock-module-path.md
+        'jest/valid-mock-module-path': ['error', {
+            moduleFileExtensions: ['.mjs', '.cjs', '.js', '.jsx', '.ts', '.tsx', '.json'],
+        }],
+
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/valid-title.md
         'jest/valid-title': ['error'],
 
@@ -185,6 +176,9 @@ export default {
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-conditional-in-test.md
         'jest/no-conditional-in-test': ['off'],
 
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-error-equal.md
+        'jest/no-error-equal': ['off'],
+
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-large-snapshots.md
         'jest/no-large-snapshots': ['off'],
 
@@ -193,6 +187,9 @@ export default {
 
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-restricted-matchers.md
         'jest/no-restricted-matchers': ['off'],
+
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-unnecessary-assertion.md
+        'jest/no-unnecessary-assertion': ['off'],
 
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/no-untyped-mock-factory.md
         'jest/no-untyped-mock-factory': ['off'],
@@ -247,5 +244,8 @@ export default {
 
         // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/unbound-method.md
         'jest/unbound-method': ['off'],
+
+        // https://github.com/jest-community/eslint-plugin-jest/blob/main/docs/rules/valid-expect-with-promise.md
+        'jest/valid-expect-with-promise': ['off'],
     },
 };

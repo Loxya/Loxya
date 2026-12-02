@@ -54,7 +54,7 @@ const TechniciansPlanningHeader = defineComponent({
             type: Object as PropType<Required<Props>['filters']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         isLoading: {

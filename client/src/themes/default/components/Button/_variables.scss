@@ -46,7 +46,6 @@ $full-width-size: (
 // - Default variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $default-variant: (
     color: globals.$color-base-button,
     background: rgb(255 255 255 / 6%),
@@ -67,7 +66,6 @@ $default-variant: (
 // - Primary variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $primary-variant: (
     color: #fff,
     background: globals.$primary-color,
@@ -88,7 +86,6 @@ $primary-variant: (
 // - Secondary variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $secondary-variant: (
     color: color.adjust(globals.$primary-color, $saturation: -30%, $lightness: 60%),
     background: color.adjust(globals.$primary-color, $alpha: -0.7),
@@ -109,7 +106,6 @@ $secondary-variant: (
 // - Transparent variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $transparent-variant: (
     color: globals.$color-base-button,
     background: transparent,
@@ -130,7 +126,6 @@ $transparent-variant: (
 // - Success variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $success-variant: (
     color: #fff,
     background: globals.$interactive-element-success-background-color,
@@ -151,7 +146,6 @@ $success-variant: (
 // - Warning variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $warning-variant: (
     color: #fff,
     background: globals.$interactive-element-warning-background-color,
@@ -172,7 +166,6 @@ $warning-variant: (
 // - Danger variant
 //
 
-// stylelint-disable-next-line @stylistic/value-list-max-empty-lines
 $danger-variant: (
     color: #fff,
     background: globals.$interactive-element-danger-background-color,

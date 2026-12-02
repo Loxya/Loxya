@@ -13,6 +13,7 @@ const metadata: CountryMetadata = Object.freeze({
     ...frMetadata,
 
     useElectronicInvoices: false,
+    useElectronicReporting: false,
 
     isSameVatArea(otherCountry: Country): boolean {
         return otherCountry.code === 'YT';

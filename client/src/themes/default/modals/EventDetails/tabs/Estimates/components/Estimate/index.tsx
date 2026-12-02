@@ -107,6 +107,7 @@ const EventDetailsEstimate = defineComponent({
                     updatedEstimate = updated;
                 },
                 onDeleted: () => { isDeleted = true; },
+                onEdited: () => { shouldRefetch = true; },
                 onInvoiceCreated: () => { shouldRefetch = true; },
                 onRequestOpen: isTeamMember
                     ? (kind, _id): void => { nextOpen = { kind, id: _id }; }
@@ -202,7 +203,7 @@ const EventDetailsEstimate = defineComponent({
                 <div class="EventDetailsEstimate__date">
                     {date !== undefined ? date.format('L') : (
                         <span class="EventDetailsEstimate__date__empty">
-                            {'\u2014'}
+                            {'\u{2014}'}
                         </span>
                     )}
                 </div>

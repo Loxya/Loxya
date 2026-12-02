@@ -27,10 +27,7 @@ class PartyIdentification implements XmlSerializable, XmlDeserializable
         return $this->id;
     }
 
-    /**
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
@@ -41,10 +38,7 @@ class PartyIdentification implements XmlSerializable, XmlDeserializable
         return $this->schemeId;
     }
 
-    /**
-     * @return static
-     */
-    public function setSchemeId(?string $schemeId)
+    public function setSchemeId(?string $schemeId): static
     {
         $this->schemeId = $schemeId;
         return $this;
@@ -55,10 +49,7 @@ class PartyIdentification implements XmlSerializable, XmlDeserializable
         return $this->schemeName;
     }
 
-    /**
-     * @return static
-     */
-    public function setSchemeName(?string $schemeName)
+    public function setSchemeName(?string $schemeName): static
     {
         $this->schemeName = $schemeName;
         return $this;
@@ -67,17 +58,18 @@ class PartyIdentification implements XmlSerializable, XmlDeserializable
     /**
      * The validate function that is called during xml writing to valid the data of the object.
      *
-     * @return void
-     *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->id === null) {
             throw new InvalidArgumentException('Missing PartyIdentification ID');
         }
     }
 
+    /**
+     * The xmlSerialize method is called during xml writing.
+     */
     public function xmlSerialize(Writer $writer): void
     {
         $this->validate();
@@ -101,12 +93,8 @@ class PartyIdentification implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $collection = new ArrayCollection(mixedContent($reader));
         $idTag = ReaderHelper::getTag(Schema::CBC . 'ID', $collection);

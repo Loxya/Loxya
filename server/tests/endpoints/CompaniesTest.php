@@ -4,17 +4,23 @@ declare(strict_types=1);
 namespace Loxya\Tests;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
+use Illuminate\Support\Collection;
 use Loxya\Models\Company;
+use Loxya\Support\Arr;
 
 final class CompaniesTest extends ApiTestCase
 {
-    public static function data(?int $id = null)
+    public static function data(?int $id = null, string $format = Company::SERIALIZE_DEFAULT)
     {
-        return static::dataFactory($id, [
+        $companies = new Collection([
             [
                 'id' => 1,
                 'legal_name' => 'Testing, Inc',
                 'is_public_entity' => false,
+                'is_association' => false,
+                'is_unregistered' => false,
+                'is_vat_exempted' => false,
+                'association_identifier' => null,
                 'registration_id' => '12345678900001',
                 'vat_number' => 'FR32123456789',
                 'invoice_identifier' => '0225:123456789_LOCATION',
@@ -37,6 +43,10 @@ final class CompaniesTest extends ApiTestCase
                 'id' => 2,
                 'legal_name' => 'Obscure',
                 'is_public_entity' => false,
+                'is_association' => false,
+                'is_unregistered' => false,
+                'is_vat_exempted' => false,
+                'association_identifier' => null,
                 'registration_id' => 'CHE-123.456.789',
                 'vat_number' => 'CHE-123.456.789 TVA',
                 'invoice_identifier' => null,
@@ -54,19 +64,62 @@ final class CompaniesTest extends ApiTestCase
                 'phone' => '+41211234567',
                 'note' => null,
             ],
+            [
+                'id' => 3,
+                'legal_name' => 'Les Amis du Patrimoine',
+                'is_public_entity' => false,
+                'is_association' => true,
+                'is_unregistered' => true,
+                'is_vat_exempted' => true,
+                'association_identifier' => 'W751234567',
+                'registration_id' => null,
+                'vat_number' => null,
+                'invoice_identifier' => null,
+                'service_code' => null,
+                'street' => "3 rue des Bénévoles",
+                'additional_street' => null,
+                'postal_code' => '75011',
+                'administrative_area' => null,
+                'locality' => 'Paris',
+                'country' => 'FR',
+                'address' => implode("\n", [
+                    "3 rue des Bénévoles",
+                    "75011 Paris",
+                ]),
+                'phone' => null,
+                'note' => null,
+            ],
         ]);
+
+        $companies = match ($format) {
+            Company::SERIALIZE_SUMMARY => $companies->map(static fn ($company) => (
+                Arr::only($company, [
+                    'id',
+                    'legal_name',
+                    'registration_id',
+                    'vat_number',
+                    'address',
+                    'country',
+                ])
+            )),
+            Company::SERIALIZE_DEFAULT => $companies,
+            default => throw new \InvalidArgumentException(sprintf("Unknown format \"%s\"", $format)),
+        };
+
+        return static::dataFactory($id, $companies->all());
     }
 
     public function testGetCompanies(): void
     {
         $this->client->get('/api/companies');
         $this->assertStatusCode(StatusCode::STATUS_OK);
-        $this->assertResponsePaginatedData(2, [
+        $this->assertResponsePaginatedData(3, [
+            self::data(3),
             self::data(2),
             self::data(1),
         ]);
 
-        $this->client->get('/api/companies?deleted=1');
+        $this->client->get('/api/companies', ['deleted' => true]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(0);
     }
@@ -84,12 +137,27 @@ final class CompaniesTest extends ApiTestCase
         $this->assertResponseData(self::data(1));
     }
 
-    public function testGetCompanySearchByLegalName(): void
+    public function testGetCompaniesSearch(): void
     {
-        $this->client->get('/api/companies?search=testin');
+        // - Raison sociale.
+        $this->client->get('/api/companies', ['search' => 'testin']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(1),
+        ]);
+
+        // - Numéro d'identification de la société
+        $this->client->get('/api/companies', ['search' => '12345678900001']);
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponsePaginatedData(1, [
+            self::data(1),
+        ]);
+
+        // - Numéro de téléphone.
+        $this->client->get('/api/companies', ['search' => '02112']);
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponsePaginatedData(1, [
+            self::data(2),
         ]);
     }
 
@@ -123,6 +191,7 @@ final class CompaniesTest extends ApiTestCase
             'legal_name' => 'test company',
             'is_legal_entity' => true,
             'registration_id' => '574 122 444',
+            'vat_number' => 'FR36574122444',
             'street' => 'Somewhere street, 123',
             'additional_street' => 'Second floor',
             'postal_code' => '75000',
@@ -133,11 +202,15 @@ final class CompaniesTest extends ApiTestCase
         $this->client->post('/api/companies', $data);
         $this->assertStatusCode(StatusCode::STATUS_CREATED);
         $this->assertResponseData([
-            'id' => 3,
+            'id' => 4,
             'legal_name' => 'test company',
             'is_public_entity' => false,
+            'is_association' => false,
+            'is_unregistered' => false,
+            'is_vat_exempted' => false,
+            'association_identifier' => null,
             'registration_id' => '574122444',
-            'vat_number' => null,
+            'vat_number' => 'FR36574122444',
             'service_code' => null,
             'invoice_identifier' => null,
             'street' => 'Somewhere street, 123',

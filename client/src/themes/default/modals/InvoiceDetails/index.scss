@@ -46,8 +46,8 @@
 
                 &__label {
                     position: absolute;
-                    top: 28px;
-                    right: -53px;
+                    top: 32px;
+                    right: -49px;
                     width: 200px;
                     padding: 8px 0;
                     color: #fff;
@@ -62,7 +62,7 @@
                     &__text {
                         display: block;
                         overflow: hidden;
-                        padding: 0 45px;
+                        padding: 0 38px;
                         white-space: nowrap;
                         text-overflow: ellipsis;
                     }
@@ -216,9 +216,40 @@
         }
     }
 
+    &__alerts {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: globals.$spacing-large;
+        gap: globals.$spacing-small;
+    }
+
+    &__reporting {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: globals.$spacing-large;
+        border-bottom: 1px solid globals.$divider-color;
+        gap: globals.$spacing-small;
+
+        &__header {
+            display: flex;
+            flex-direction: column;
+        }
+
+        &__title {
+            margin: 0;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        &__content {
+            display: flex;
+            flex-direction: column;
+            gap: globals.$spacing-small;
+        }
+    }
+
     &__parent-estimate,
-    &__parent-invoice,
-    &__child-invoice {
+    &__parent-invoice {
         display: flex;
         flex-direction: column;
         gap: globals.$spacing-small;
@@ -270,7 +301,8 @@
         }
     }
 
-    &__prepayment-invoices {
+    &__prepayment-invoices,
+    &__child-invoices {
         display: flex;
         flex-direction: column;
         gap: globals.$spacing-small;
@@ -329,6 +361,10 @@
                     background-color: globals.$bg-color-emphasis;
                 }
             }
+
+            &--inactive {
+                opacity: 0.5;
+            }
         }
     }
 
@@ -340,7 +376,7 @@
         #{$block}__prepayment-invoices + &,
         #{$block}__parent-estimate + &,
         #{$block}__parent-invoice + &,
-        #{$block}__child-invoice + & {
+        #{$block}__child-invoices + & {
             margin-top: globals.$spacing-small;
             padding-top: globals.$spacing-large;
             border-top: 1px solid globals.$divider-color;
@@ -388,10 +424,11 @@
             &__details {
                 display: flex;
                 flex-direction: row;
+                align-items: center;
                 color: globals.$text-soft-color;
                 font-size: 0.85rem;
                 white-space: nowrap;
-                gap: globals.$spacing-large;
+                gap: globals.$spacing-small;
             }
 
             &__amount {
@@ -449,28 +486,24 @@
         }
     }
 
-    &__actions {
+    &__footer {
         display: flex;
         flex-direction: column;
         margin-top: auto;
+        gap: globals.$spacing-large;
+    }
+
+    &__actions {
+        display: flex;
+        flex-direction: column;
         gap: globals.$spacing-small;
 
-        &__button {
-            width: 100%;
-        }
-
-        &__line {
-            display: flex;
-            gap: globals.$spacing-small;
-        }
-
-        &__main {
+        &__row {
             display: flex;
             gap: globals.$spacing-small;
 
             &__button {
                 flex: 1;
-                width: 100%;
             }
         }
     }

@@ -21,12 +21,12 @@
     },
     {
         "id": 5,
-        "property_id": 6,
+        "property_id": 8,
         "category_id": 3
     },
     {
         "id": 6,
-        "property_id": 6,
+        "property_id": 8,
         "category_id": 4
     }
 ]

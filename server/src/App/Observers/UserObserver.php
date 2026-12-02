@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Observers;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Enums\Group;
 use Loxya\Models\Event;
 use Loxya\Models\User;
@@ -17,24 +17,19 @@ final class UserObserver
     {
         debug('[Event] Utilisateur "%s" ajouté.', $user->full_name);
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
         //
         // - On supprime la potentielle procédure de réinitialisation de
         //   mot de passe déjà en cours avec la nouvelle adresse e-mail de
         //   l'utilisateur.
         //
 
+        $cache = container(Cache::class);
         $cache->deleteItem(sprintf('password-reset.code.%s', md5($user->email)));
     }
 
     public function updated(User $user): void
     {
         debug('[Event] Utilisateur "%s" mis à jour.', $user->full_name);
-
-        /** @var Cache $cache */
-        $cache = container('cache');
 
         //
         // - Si l'utilisateur a changé d'adresse e-mail ou de mot de passe ou bien
@@ -52,6 +47,7 @@ final class UserObserver
                 $emails[] = $user->getPrevious('email');
             }
 
+            $cache = container(Cache::class);
             foreach ($emails as $email) {
                 $cache->deleteItem(sprintf('password-reset.code.%s', md5($email)));
             }
@@ -66,9 +62,6 @@ final class UserObserver
         } else {
             debug("[Event] Utilisateur #%s supprimé.", $user->id);
         }
-
-        /** @var Cache $cache */
-        $cache = container('cache');
 
         //
         // - On supprime le chef de projet des événement à
@@ -87,6 +80,7 @@ final class UserObserver
         //   de mot de passe liées à l'adresse e-mail de l'utilisateur.
         //
 
+        $cache = container(Cache::class);
         $cache->deleteItem(sprintf('password-reset.code.%s', md5($user->email)));
     }
 

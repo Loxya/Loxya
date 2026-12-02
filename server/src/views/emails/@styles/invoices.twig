@@ -1,0 +1,135 @@
+<style type="text/css">
+{% apply scss %}
+    .invoices {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+
+        &__item {
+            margin-bottom: 16px;
+            border: 1px solid #e8eaed;
+            border-radius: 12px;
+
+            &__header {
+                display: flex;
+                align-items: flex-start;
+                padding: 18px 20px;
+                background-color: #f8f9fa;
+                border-bottom: 1px solid #e8eaed;
+                border-radius: 11px 11px 0 0;
+                gap: 12px;
+            }
+
+            &__icon {
+                flex: 0 0 auto;
+                width: 26px;
+                height: 26px;
+                background-color: #d93025;
+                border-radius: 50%;
+                color: #fff;
+                font-size: 15px;
+                font-weight: 700;
+                line-height: 26px;
+                text-align: center;
+
+                &--warning {
+                    background-color: #b06000;
+                }
+            }
+
+            &__title {
+                margin: 0;
+                font-size: 19px;
+                font-weight: 700;
+                color: #202124;
+            }
+
+            &__subtitle {
+                margin: 4px 0 0;
+                font-size: 14px;
+                color: #5f6368;
+            }
+
+            &__number {
+                font-weight: 700;
+                color: #202124;
+            }
+
+            &__body {
+                padding: 16px 20px;
+            }
+
+            &__issue {
+                margin: 0;
+                font-size: 15px;
+                color: #202124;
+            }
+
+            &__info {
+                margin: 0;
+            }
+
+            &__label {
+                margin-bottom: 4px;
+                font-size: 13px;
+                color: #888;
+            }
+
+            &__value {
+                margin: 0;
+                font-size: 15px;
+                font-style: italic;
+                color: #333;
+            }
+        }
+    }
+
+    // - Thème sombre
+    @media (prefers-color-scheme: dark) {
+        .invoices {
+            &__item {
+                border-color: #5f6368;
+
+                &__header {
+                    background-color: #3c4043;
+                    border-bottom-color: #5f6368;
+                    color: #f4f4f4;
+                }
+
+                &__icon {
+                    background-color: #f28b82;
+                    color: #202124;
+
+                    &--warning {
+                        background-color: #fdd663;
+                    }
+                }
+
+                &__title {
+                    color: #f4f4f4;
+                }
+
+                &__subtitle {
+                    color: #b4b4b4;
+                }
+
+                &__number {
+                    color: #f4f4f4;
+                }
+
+                &__issue {
+                    color: #f4f4f4;
+                }
+
+                &__label {
+                    color: #b4b4b4;
+                }
+
+                &__value {
+                    color: #e0e0e0;
+                }
+            }
+        }
+    }
+{% endapply %}
+</style>

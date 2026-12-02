@@ -14,6 +14,8 @@ import type { StrictTaxRegime } from '@/utils/invoicing/tax-regime';
 const metadata: CountryMetadata = Object.freeze({
     hasSimpleVatSystem: true,
     useElectronicInvoices: true,
+    useElectronicReporting: false,
+    hasAssociationIdentifier: false,
     canInferDefaultInvoiceRoutingIdentifier: true,
 
     requireBuyerRegistrationId(buyerCountry?: Country | null): boolean {
@@ -23,6 +25,25 @@ const metadata: CountryMetadata = Object.freeze({
             buyerCountry === undefined ||
             buyerCountry.code === 'BE'
         );
+    },
+
+    requireBuyerVatNumber(buyerCountry?: Country | null): boolean {
+        // - Si Belgique => Belgique => Non requis.
+        //   (techniquement ça devrait l'être s'il y a auto-liquidation
+        //   domestique mais on préfère ne pas le rendre obligatoire pour
+        //   tout le monde à cause de ce "edge case")
+        const isSameCountry = (
+            buyerCountry === null ||
+            buyerCountry === undefined ||
+            buyerCountry.code === 'BE'
+        );
+        if (isSameCountry) {
+            return false;
+        }
+
+        // - Sinon, dans le cas d'un acheteur européen,
+        //   on doit connaître son numéro de T.V.A.
+        return buyerCountry.isEuVatMember;
     },
 
     requireBuyerAddress(): boolean {

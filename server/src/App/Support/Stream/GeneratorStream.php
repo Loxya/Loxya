@@ -52,7 +52,7 @@ class GeneratorStream implements StreamInterface
         $this->factory = $factory;
     }
 
-    public function getMetadata($key = null)
+    public function getMetadata(?string $key = null): null
     {
         return null;
     }
@@ -67,7 +67,7 @@ class GeneratorStream implements StreamInterface
         return $this->bytesRead;
     }
 
-    public function detach()
+    public function detach(): null
     {
         $this->factory = null;
         $this->generator = null;
@@ -96,12 +96,12 @@ class GeneratorStream implements StreamInterface
         return false;
     }
 
-    public function seek($offset, $whence = SEEK_SET)
+    public function seek(int $offset, int $whence = SEEK_SET): void
     {
         throw new \RuntimeException('Unable to seek');
     }
 
-    public function rewind()
+    public function rewind(): void
     {
         throw new \RuntimeException('Unable to rewind');
     }
@@ -111,7 +111,7 @@ class GeneratorStream implements StreamInterface
         return false;
     }
 
-    public function write($string): int
+    public function write(string $string): int
     {
         throw new \RuntimeException('Unable to write');
     }
@@ -149,7 +149,7 @@ class GeneratorStream implements StreamInterface
         return $data;
     }
 
-    public function getContents()
+    public function getContents(): string
     {
         $content = '';
         while (!$this->eof()) {

@@ -9,24 +9,24 @@ namespace NumNum\UBL;
  */
 class UnitCode
 {
-    public const UNIT = 'C62';
-    public const PIECE = 'H87';
+    public const string UNIT = 'C62';
+    public const string PIECE = 'H87';
 
-    public const ARE = 'ARE';
-    public const HECTARE = 'HAR';
+    public const string ARE = 'ARE';
+    public const string HECTARE = 'HAR';
 
-    public const SQUARE_METRE = 'MTK';
-    public const SQUARE_KILOMETRE = 'KMK';
-    public const SQUARE_FOOT = 'FTK';
-    public const SQUARE_YARD = 'YDK';
-    public const SQUARE_MILE = 'MIK';
+    public const string SQUARE_METRE = 'MTK';
+    public const string SQUARE_KILOMETRE = 'KMK';
+    public const string SQUARE_FOOT = 'FTK';
+    public const string SQUARE_YARD = 'YDK';
+    public const string SQUARE_MILE = 'MIK';
 
-    public const LITRE = 'LTR';
+    public const string LITRE = 'LTR';
 
-    public const SECOND = 'SEC';
-    public const MINUTE = 'MIN';
-    public const HOUR = 'HUR';
-    public const DAY = 'DAY';
-    public const MONTH = 'MON';
-    public const YEAR = 'ANN';
+    public const string SECOND = 'SEC';
+    public const string MINUTE = 'MIN';
+    public const string HOUR = 'HUR';
+    public const string DAY = 'DAY';
+    public const string MONTH = 'MON';
+    public const string YEAR = 'ANN';
 }

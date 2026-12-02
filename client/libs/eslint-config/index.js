@@ -1,33 +1,16 @@
-import { fileURLToPath } from 'node:url';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import vueConfig from '@pulsanova/eslint-config-vue';
 import nodeConfig from '@pulsanova/eslint-config-node';
 import nodeLegacyConfig from '@pulsanova/eslint-config-node/legacy';
 import testExtension from './extensions/tests.js';
 
-const resolve = (packagePath) => fileURLToPath(
-    import.meta.resolve(packagePath),
-);
-
 const modernConfig = defineConfig([
     ...vueConfig,
     {
         languageOptions: {
-            parserOptions: {
-                babelOptions: {
-                    configFile: resolve('@loxya/babel-config'),
-                },
-            },
             globals: {
                 require: 'readonly',
                 process: 'readonly',
-            },
-        },
-        settings: {
-            'import/resolver': {
-                [resolve('eslint-import-resolver-webpack')]: {
-                    config: resolve('@loxya/tasks/config/webpack'),
-                },
             },
         },
     },

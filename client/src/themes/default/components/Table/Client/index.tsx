@@ -5,6 +5,7 @@ import clone from 'lodash/cloneDeep';
 import { defineComponent } from 'vue';
 import config from '@/globals/config';
 import generateUniqueId from 'lodash/uniqueId';
+import stringCompare from '@/utils/stringCompare';
 import Table from '../@components/Table';
 import { Variant } from '../@constants';
 import { storeState, getStoredState } from '../@utils';
@@ -46,7 +47,7 @@ export type Props<
      * représentant une colonne avec les informations permettant
      * d'afficher son header, de formater son contenu, etc.
      *
-     * Voir {@see {@link Columns}} pour le format des données des colonnes.
+     * Voir {@link Columns} pour le format des données des colonnes.
      */
     columns: Cs,
 
@@ -114,7 +115,7 @@ export type Props<
      *
      * Peut contenir:
      * - Soit un object avec la colonne et le sens dans lequel cette
-     *   colonne doit être triée ({@see {@link OrderBy}}).
+     *   colonne doit être triée (voir {@link OrderBy}).
      * - Soit le nom de la colonne qui sera triée de façon ascendante.
      *
      * Si cette prop. n'est pas passée, le tableau conservera son tri initial.
@@ -333,9 +334,9 @@ const ClientTable = defineComponent({
             const { displayedColumns } = this;
 
             return this.columns.reduce(
-                (acc: RawColumns, column: Column) => {
+                (carry: RawColumns, column: Column) => {
                     if (!displayedColumns.includes(column.key)) {
-                        return acc;
+                        return carry;
                     }
 
                     const rawRender = column.render;
@@ -349,7 +350,7 @@ const ClientTable = defineComponent({
                         }
                     );
 
-                    return acc.concat({
+                    return carry.concat({
                         key: column.key,
                         title: column.title,
                         sortable: !!column.sortable,
@@ -366,15 +367,15 @@ const ClientTable = defineComponent({
             return this.columns
                 .filter(({ sortable }: Column) => !!sortable)
                 .reduce(
-                    (acc: Map<Column['key'], ColumnSorter>, column: Column) => {
+                    (carry: Map<Column['key'], ColumnSorter>, column: Column) => {
                         const columnSorter = typeof column.sortable === 'function'
                             ? column.sortable
                             : undefined;
 
                         if (columnSorter !== undefined) {
-                            acc.set(column.key, columnSorter);
+                            carry.set(column.key, columnSorter);
                         }
-                        return acc;
+                        return carry;
                     },
                     new Map<Column['key'], ColumnSorter>(),
                 );
@@ -392,20 +393,14 @@ const ClientTable = defineComponent({
 
                 const sorter = this.columnsSorting.get(column)?.(ascending) ?? (
                     (a: unknown, b: unknown) => {
-                        let aVal = get(a, column, '');
-                        let bVal = get(b, column, '');
+                        const aValue = get(a, column, '');
+                        const bValue = get(b, column, '');
 
                         const dir = ascending ? 1 : -1;
-                        if (typeof aVal === 'string') {
-                            aVal = aVal.toLowerCase();
+                        if (typeof aValue === 'string' && typeof bValue === 'string') {
+                            return stringCompare(aValue, bValue) * dir;
                         }
-                        if (typeof bVal === 'string') {
-                            bVal = bVal.toLowerCase();
-                        }
-                        if (typeof aVal === 'string' && typeof bVal === 'string') {
-                            return aVal.localeCompare(bVal) * dir;
-                        }
-                        return aVal > bVal ? dir : -dir;
+                        return aValue > bValue ? dir : -dir;
                     }
                 );
                 data = data.toSorted(sorter);

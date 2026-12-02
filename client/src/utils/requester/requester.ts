@@ -1,11 +1,8 @@
-import qs from 'qs';
 import axios from 'axios';
-import Day from '@/utils/day';
-import omit from 'lodash/omit';
 import invariant from 'invariant';
-import Period from '@/utils/period';
 import globalConfig from '@/globals/config';
 import interceptors from './_interceptors';
+import { serializeQueryParams } from './_helpers';
 
 import type { AxiosInstance, AxiosResponse } from 'axios';
 import type { RequestConfig, RequestXhrPromise, ResponseHeaders } from './_types';
@@ -68,22 +65,8 @@ class Requester {
         // - Création de l'instance.
         const defaultConfig: RequestConfig = {
             baseURL: `${globalConfig.baseUrl ?? ''}/api`,
-            headers: { Accept: 'application/json' },
-            paramsSerializer: (params: Record<string, any>) => (
-                qs.stringify(params, {
-                    encodeValuesOnly: true,
-                    arrayFormat: 'brackets',
-                    filter: (prefix: string, value: unknown) => {
-                        if (value instanceof Period) {
-                            return omit(value.toSerialized(), 'isFullDays');
-                        }
-                        if (value instanceof Day) {
-                            return value.toString();
-                        }
-                        return value;
-                    },
-                })
-            ),
+            headers: { 'Accept': 'application/json' },
+            paramsSerializer: serializeQueryParams,
         };
         this._instance = axios.create({ ...defaultConfig, ...config });
 
@@ -94,7 +77,7 @@ class Requester {
             }
 
             const interceptor = !Array.isArray(interceptors[type])
-                ? [interceptors[type], (err: unknown) => Promise.reject(err)]
+                ? [interceptors[type], (error: unknown) => Promise.reject(error)]
                 : interceptors[type];
 
             this.interceptors[type].use(...interceptor as any[]);

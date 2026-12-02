@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -52,29 +53,28 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Collection<array-key, EventTechnician> $assignments
  * @property-read Collection<array-key, Document> $documents
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('technicians')]
 final class Technician extends BaseModel implements Serializable
 {
     use Serializer;
     use SoftDeletes;
 
     /** L'identifiant unique du modèle. */
-    public const TYPE = 'technician';
-
-    protected $table = 'technicians';
+    public const string TYPE = 'technician';
 
     // - Types de sérialisation.
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'person_id' => V::custom([$this, 'checkPersonId']),
+            'person_id' => V::custom($this->checkPersonId(...)),
             'nickname' => V::optional(V::length(null, 30)),
         ];
     }
@@ -85,7 +85,7 @@ final class Technician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkPersonId(mixed $value)
+    protected function checkPersonId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -115,11 +115,13 @@ final class Technician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Person, $this> */
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);
     }
 
+    /** @return HasMany<EventTechnician, $this> */
     public function assignments(): HasMany
     {
         return $this->hasMany(EventTechnician::class, 'technician_id')
@@ -128,18 +130,20 @@ final class Technician extends BaseModel implements Serializable
             ->orderBy('start_date');
     }
 
+    /** @return MorphMany<Document, $this> */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'entity')
-            ->orderBy('name', 'asc')
-            ->orderBy('id', 'asc');
+            ->orderBy('name', \SortDirection::Ascending)
+            ->orderBy('id', \SortDirection::Ascending);
     }
 
+    /** @return BelongsToMany<Role, $this> */
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'technician_roles')
             ->using(TechnicianRole::class)
-            ->orderBy('name', 'asc');
+            ->orderBy('name', \SortDirection::Ascending);
     }
 
     // ------------------------------------------------------
@@ -148,6 +152,7 @@ final class Technician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS)) {
@@ -187,7 +192,7 @@ final class Technician extends BaseModel implements Serializable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getFirstNameAttribute(): string
+    protected function getFirstNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -198,7 +203,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->first_name;
     }
 
-    public function getLastNameAttribute(): string
+    protected function getLastNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -209,7 +214,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->last_name;
     }
 
-    public function getFullNameAttribute(): string
+    protected function getFullNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -220,7 +225,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->full_name;
     }
 
-    public function getEmailAttribute(): string|null
+    protected function getEmailAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -231,7 +236,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->email;
     }
 
-    public function getPhoneAttribute(): string|null
+    protected function getPhoneAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -242,7 +247,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->phone;
     }
 
-    public function getStreetAttribute(): string|null
+    protected function getStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -253,7 +258,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->street;
     }
 
-    public function getAdditionalStreetAttribute(): string|null
+    protected function getAdditionalStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -264,7 +269,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->additional_street;
     }
 
-    public function getPostalCodeAttribute(): string|null
+    protected function getPostalCodeAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -275,7 +280,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->postal_code;
     }
 
-    public function getAdministrativeAreaAttribute(): string|null
+    protected function getAdministrativeAreaAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -286,7 +291,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->administrative_area;
     }
 
-    public function getLocalityAttribute(): string|null
+    protected function getLocalityAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -297,7 +302,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->locality;
     }
 
-    public function getCountryAttribute(): Country
+    protected function getCountryAttribute(): Country
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -308,7 +313,7 @@ final class Technician extends BaseModel implements Serializable
         return $this->person->country;
     }
 
-    public function getAddressAttribute(): Address
+    protected function getAddressAttribute(): Address
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -320,7 +325,7 @@ final class Technician extends BaseModel implements Serializable
     }
 
     /** @return Collection<array-key, Role> */
-    public function getRolesAttribute(): Collection
+    protected function getRolesAttribute(): Collection
     {
         return $this->getRelationValue('roles');
     }
@@ -349,7 +354,13 @@ final class Technician extends BaseModel implements Serializable
         'nickname',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -363,30 +374,26 @@ final class Technician extends BaseModel implements Serializable
         }
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
-        $term = sprintf('%%%s%%', addcslashes($term, '%_'));
+        $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
                 ->where(static fn (Builder $subSubQuery) => (
-                    $subSubQuery->where('nickname', 'LIKE', $term)
+                    $subSubQuery->whereLike('nickname', $safeTerm)
                 ))
                 ->orWhereHas('person', static fn (Builder $subSubQuery) => (
-                    $subSubQuery
-                        ->where('first_name', 'LIKE', $term)
-                        ->orWhere('last_name', 'LIKE', $term)
-                        ->orWhereRaw('CONCAT(last_name, \' \', first_name) LIKE ?', [$term])
-                        ->orWhereRaw('CONCAT(first_name, \' \', last_name) LIKE ?', [$term])
-                        ->orWhere('email', 'LIKE', $term)
+                    $subSubQuery->search($term)
                 ))
         ));
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
-    {
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
-        Assert::inArray($column, ['full_name', 'email', 'nickname'], "Invalid order field.");
-
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
         if (!in_array($column, ['full_name', 'email'], true)) {
-            return $query->orderBy($column, $direction);
+            return parent::scopeOrderBy($query, $column, $direction);
         }
 
         if ($column === 'full_name') {
@@ -396,7 +403,7 @@ final class Technician extends BaseModel implements Serializable
         }
         $subQuery = $subQuery->whereColumn('id', 'technicians.person_id');
 
-        return $query->orderBy($subQuery, $direction);
+        return $query->naturalOrderBy($subQuery, $direction);
     }
 
     // ------------------------------------------------------
@@ -405,7 +412,8 @@ final class Technician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function edit(array $data, bool $withUser = false): static
+    #[\Override]
+    public function edit(array $data): static
     {
         $this->fill(Arr::except($data, ['person', 'user', 'user_id']));
 
@@ -459,9 +467,10 @@ final class Technician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public static function new(array $data, bool $withUser = false): static
+    #[\Override]
+    public static function new(array $data): static
     {
-        return (new static())->edit($data, $withUser);
+        return (new static())->edit($data);
     }
 
     // ------------------------------------------------------

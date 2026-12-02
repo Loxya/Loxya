@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Loxya\Config\Config;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Phinx\Migration\AbstractMigration;
 
 final class FixEstimatesAndInvoicesDiscountFields extends AbstractMigration

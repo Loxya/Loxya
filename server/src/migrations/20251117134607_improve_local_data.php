@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Loxya\Config\Config;
+use Loxya\Services\Logger;
 use Loxya\Support\Country;
 use Phinx\Migration\AbstractMigration;
 use Psr\Log\LogLevel;
@@ -16,7 +17,7 @@ final class ImproveLocalData extends AbstractMigration
         $countriesMap = array_column(
             $qb
                 ->select(['id', 'code'])
-                ->from(sprintf('%scountries', $prefix))
+                ->from($prefix . 'countries')
                 ->execute()->fetchAll('assoc'),
             'code',
             'id',
@@ -37,7 +38,7 @@ final class ImproveLocalData extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%scompanies', $prefix))
+            ->update($prefix . 'companies')
             ->set('country_id', $defaultCountryId)
             ->whereNull('country_id')
             ->execute();
@@ -76,7 +77,7 @@ final class ImproveLocalData extends AbstractMigration
                     $normalizedRegistrationId = $companyCountryData
                         ->normalizeCompanyIdentifier($normalizedRegistrationId);
                 } else {
-                    container('logger')->log(LogLevel::WARNING, vsprintf(
+                    container(Logger::class)->log(LogLevel::WARNING, vsprintf(
                         "Invalid company identifier for `%s` country in `companies` table: `%s`",
                         [$companyCountryCode, $normalizedRegistrationId],
                     ));
@@ -91,7 +92,7 @@ final class ImproveLocalData extends AbstractMigration
             if (!empty($normalizedCompanyData)) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%scompanies', $prefix))
+                    ->update($prefix . 'companies')
                     ->set($normalizedCompanyData)
                     ->where(['id' => $companyData['id']])
                     ->execute();
@@ -136,7 +137,7 @@ final class ImproveLocalData extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sparks', $prefix))
+            ->update($prefix . 'parks')
             ->set('country_id', $defaultCountryId)
             ->whereNull('country_id')
             ->execute();
@@ -210,7 +211,7 @@ final class ImproveLocalData extends AbstractMigration
             if (!empty($normalizedCompanyData)) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%spending_users', $prefix))
+                    ->update($prefix . 'pending_users')
                     ->set($normalizedCompanyData)
                     ->where(['id' => $pendingUserData['id']])
                     ->execute();
@@ -247,7 +248,7 @@ final class ImproveLocalData extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%spersons', $prefix))
+            ->update($prefix . 'persons')
             ->set('country_id', $defaultCountryId)
             ->whereNull('country_id')
             ->execute();
@@ -276,7 +277,7 @@ final class ImproveLocalData extends AbstractMigration
             if ($normalizedPhone !== $personData['phone']) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%spersons', $prefix))
+                    ->update($prefix . 'persons')
                     ->set('phone', $normalizedPhone)
                     ->where(['id' => $personData['id']])
                     ->execute();

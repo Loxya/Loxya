@@ -115,7 +115,7 @@ const PropertyEdit = defineComponent({
                     isConfirmed = await confirm({
                         type: 'danger',
                         text: __('page.property-edit.confirm-update-entities'),
-                        confirmButtonText: __('page.property-edit.yes-update'),
+                        action: __('page.property-edit.yes-update'),
                     });
                 }
 
@@ -130,7 +130,7 @@ const PropertyEdit = defineComponent({
                     isConfirmed = await confirm({
                         type: 'danger',
                         text: __('page.property-edit.confirm-update-categories'),
-                        confirmButtonText: __('page.property-edit.yes-update'),
+                        action: __('page.property-edit.yes-update'),
                     });
                 }
 
@@ -145,7 +145,7 @@ const PropertyEdit = defineComponent({
                 if (isNew) {
                     await apiProperties.create(data as PropertyCreate);
                 } else {
-                    this.property = await apiProperties.update(this.id!, data as PropertyEditType);
+                    this.property = await apiProperties.update(this.id!, data);
                 }
 
                 this.validationErrors = undefined;

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
@@ -35,7 +36,7 @@ final class CreateParks extends AbstractMigration
             $defaultName = $defaultNameTranslations[$lang];
         }
 
-        $now = date('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
         $parks
             ->insert([
                 'name' => $defaultName,

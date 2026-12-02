@@ -3,11 +3,12 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Collections;
 
-use Illuminate\Support\Collection;
+use Illuminate\Support\Collection as CoreCollection;
 use Loxya\Models\EstimateMaterial;
 use Loxya\Models\EventMaterial;
 use Loxya\Models\InvoiceMaterial;
 use Loxya\Models\Material;
+use Loxya\Support\Str;
 
 /**
  * @template T of (
@@ -17,18 +18,18 @@ use Loxya\Models\Material;
  *     |EstimateMaterial
  * )
  *
- * @extends Collection<array-key, T>
+ * @extends CoreCollection<array-key, T>
  */
-class MaterialsCollection extends Collection
+class MaterialsCollection extends CoreCollection
 {
-    public const GLOBAL_LIST = '__global__';
+    public const string GLOBAL_LIST = '__global__';
 
     /**
      * Trie une collection de matériel par catégorie.
      *
-     * @return Collection<string, MaterialsCollection<T>> Une nouvelle collection avec les catégories en clé
+     * @return CoreCollection<string, MaterialsCollection<T>> Une nouvelle collection avec les catégories en clé
      */
-    public function byCategories(): Collection
+    public function byCategories(): CoreCollection
     {
         return $this
             ->mapToGroups(static function ($entity) {
@@ -49,15 +50,19 @@ class MaterialsCollection extends Collection
                 $category = $material?->category?->name ?? '__other';
                 return [$category => $entity];
             })
-            ->sortKeys();
+            // - `U+FFFF` ayant le poids de tri le plus élevé, le groupe `__other` passe en dernier.
+            ->sortKeysUsing(static fn ($a, $b) => Str::compare(
+                str_replace('__other', "\u{FFFF}", (string) $a),
+                str_replace('__other', "\u{FFFF}", (string) $b),
+            ));
     }
 
     /**
      * Trie une collection de materiel par sous-catégorie.
      *
-     * @return Collection<string, MaterialsCollection<T>> Une nouvelle collection avec les sous-catégories en clé
+     * @return CoreCollection<string, MaterialsCollection<T>> Une nouvelle collection avec les sous-catégories en clé
      */
-    public function bySubCategories(): Collection
+    public function bySubCategories(): CoreCollection
     {
         return $this
             ->mapToGroups(static function ($entity) {
@@ -83,18 +88,23 @@ class MaterialsCollection extends Collection
                 $subCategory = $material?->subCategory?->name ?? '__other';
                 return [sprintf('%s - %s', $category, $subCategory) => $entity];
             })
-            ->sortKeys();
+            // - `U+FFFF` ayant le poids de tri le plus élevé, le groupe `__other` passe en dernier.
+            ->sortKeysUsing(static fn ($a, $b) => Str::compare(
+                str_replace('__other', "\u{FFFF}", (string) $a),
+                str_replace('__other', "\u{FFFF}", (string) $b),
+                strict: true,
+            ));
     }
 
     /**
      * Trie une collection de materiel par parc.
      *
-     * @return Collection<string, MaterialsCollection<T>> Une nouvelle collection avec les parcs en clé.
+     * @return CoreCollection<string, MaterialsCollection<T>> Une nouvelle collection avec les parcs en clé.
      */
-    public function byParks(): Collection
+    public function byParks(): CoreCollection
     {
-        /** @var Collection<string, MaterialsCollection> $byParks */
-        $byParks = new Collection();
+        /** @var CoreCollection<string, MaterialsCollection> $byParks */
+        $byParks = new CoreCollection();
         foreach ($this->items as $entity) {
             if (
                 !$entity instanceof Material &&
@@ -119,7 +129,7 @@ class MaterialsCollection extends Collection
         }
 
         return $byParks
-            ->filter(static fn ($parkMaterials) => !$parkMaterials->isEmpty())
+            ->reject(static fn ($parkMaterials) => $parkMaterials->isEmpty())
             ->sortKeys();
     }
 }

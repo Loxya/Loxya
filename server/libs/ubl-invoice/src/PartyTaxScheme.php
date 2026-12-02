@@ -12,67 +12,43 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class PartyTaxScheme implements XmlSerializable, XmlDeserializable
 {
-    private $registrationName;
+    private ?string $registrationName = null;
 
-    private $companyId;
+    private ?string $companyId = null;
 
-    private $taxScheme;
+    private ?TaxScheme $taxScheme = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getRegistrationName(): ?string
     {
         return $this->registrationName;
     }
 
-    /**
-     * @param string $registrationName
-     *
-     * @return static
-     */
-    public function setRegistrationName($registrationName)
+    public function setRegistrationName(?string $registrationName): static
     {
         $this->registrationName = $registrationName;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getCompanyId(): ?string
     {
         return $this->companyId;
     }
 
-    /**
-     * @param string $companyId
-     *
-     * @return static
-     */
-    public function setCompanyId($companyId)
+    public function setCompanyId(?string $companyId): static
     {
         $this->companyId = $companyId;
         return $this;
     }
 
-    /**
-     * @return ?TaxScheme
-     */
     public function getTaxScheme(): ?TaxScheme
     {
         return $this->taxScheme;
     }
 
-    /**
-     * @param TaxScheme $taxScheme
-     *
-     * @return static
-     */
-    public function setTaxScheme(?TaxScheme $taxScheme)
+    public function setTaxScheme(?TaxScheme $taxScheme): static
     {
         $this->taxScheme = $taxScheme;
         return $this;
@@ -81,11 +57,9 @@ class PartyTaxScheme implements XmlSerializable, XmlDeserializable
     /**
      * The validate function that is called during xml writing to valid the data of the object.
      *
-     * @return void
-     *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->taxScheme === null) {
             throw new InvalidArgumentException('Missing TaxScheme');
@@ -94,10 +68,6 @@ class PartyTaxScheme implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -120,12 +90,8 @@ class PartyTaxScheme implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

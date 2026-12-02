@@ -64,7 +64,7 @@ final class Dataseed
     // -
     // ------------------------------------------------------
 
-    private function _getData($table): array
+    private function _getData(string $table): array
     {
         $table = preg_replace(sprintf('/^%s/', preg_quote($this->tablePrefix, '/')), '', $table);
         if (array_key_exists($table, static::$cachedData)) {

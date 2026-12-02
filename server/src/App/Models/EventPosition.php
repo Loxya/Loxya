@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Config\Enums\Feature;
@@ -22,13 +23,10 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read bool $is_mandatory
  * @property-read bool|null $is_assigned
  */
+#[Table('event_positions', timestamps: false)]
 final class EventPosition extends BaseModel implements Serializable
 {
     use Serializer;
-
-    protected $table = 'event_positions';
-
-    public $timestamps = false;
 
     protected $attributes = [
         'is_mandatory' => false,
@@ -39,8 +37,8 @@ final class EventPosition extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'event_id' => V::custom([$this, 'checkEventId']),
-            'role_id' => V::custom([$this, 'checkRoleId']),
+            'event_id' => V::custom($this->checkEventId(...)),
+            'role_id' => V::custom($this->checkRoleId(...)),
             'is_mandatory' => V::boolType(),
         ];
     }
@@ -51,7 +49,7 @@ final class EventPosition extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkEventId(mixed $value)
+    protected function checkEventId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -70,7 +68,7 @@ final class EventPosition extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkRoleId(mixed $value)
+    protected function checkRoleId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -101,11 +99,13 @@ final class EventPosition extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
     }
 
+    /** @return BelongsTo<Role, $this> */
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
@@ -128,7 +128,7 @@ final class EventPosition extends BaseModel implements Serializable
         'is_mandatory' => 'boolean',
     ];
 
-    public function getNameAttribute(): string
+    protected function getNameAttribute(): string
     {
         if (!$this->role) {
             throw new \LogicException(
@@ -139,7 +139,7 @@ final class EventPosition extends BaseModel implements Serializable
         return $this->role->name;
     }
 
-    public function getIsAssignedAttribute(): bool|null
+    protected function getIsAssignedAttribute(): bool|null
     {
         if (!$this->event) {
             throw new \LogicException(

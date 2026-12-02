@@ -12,52 +12,40 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class Party implements XmlSerializable, XmlDeserializable
 {
-    private $name;
+    private ?string $name = null;
 
     /** @var PartyIdentification[] */
     private array $partyIdentifications = [];
 
-    private $postalAddress;
+    private ?Address $postalAddress = null;
 
-    private $physicalLocation;
+    private ?Address $physicalLocation = null;
 
-    private $contact;
+    private ?Contact $contact = null;
 
-    private $partyTaxScheme;
+    private ?PartyTaxScheme $partyTaxScheme = null;
 
-    private $legalEntity;
+    private ?LegalEntity $legalEntity = null;
 
-    private $endpointID;
+    private ?string $endpointID = null;
 
-    private $endpointID_schemeID;
+    private int|string|null $endpointID_schemeID = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     *
-     * @return static
-     */
-    public function setName(?string $name)
+    public function setName(?string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * Get all party identifications.
-     *
-     * @return PartyIdentification[]
-     */
+    /** @return PartyIdentification[] */
     public function getPartyIdentifications(): array
     {
         return $this->partyIdentifications;
@@ -70,7 +58,7 @@ class Party implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setPartyIdentifications(array $partyIdentifications)
+    public function setPartyIdentifications(array $partyIdentifications): static
     {
         $this->partyIdentifications = array_values($partyIdentifications);
         return $this;
@@ -78,117 +66,69 @@ class Party implements XmlSerializable, XmlDeserializable
 
     /**
      * Add a party identification.
-     *
-     * @return static
      */
-    public function addPartyIdentification(PartyIdentification $partyIdentification)
+    public function addPartyIdentification(PartyIdentification $partyIdentification): static
     {
         $this->partyIdentifications[] = $partyIdentification;
         return $this;
     }
 
-    /**
-     * @return Address
-     */
     public function getPostalAddress(): ?Address
     {
         return $this->postalAddress;
     }
 
-    /**
-     * @param Address $postalAddress
-     *
-     * @return static
-     */
-    public function setPostalAddress(?Address $postalAddress)
+    public function setPostalAddress(?Address $postalAddress): static
     {
         $this->postalAddress = $postalAddress;
         return $this;
     }
 
-    /**
-     * @return LegalEntity
-     */
     public function getLegalEntity(): ?LegalEntity
     {
         return $this->legalEntity;
     }
 
-    /**
-     * @param LegalEntity $legalEntity
-     *
-     * @return static
-     */
-    public function setLegalEntity(?LegalEntity $legalEntity)
+    public function setLegalEntity(?LegalEntity $legalEntity): static
     {
         $this->legalEntity = $legalEntity;
         return $this;
     }
 
-    /**
-     * @return Address
-     */
     public function getPhysicalLocation(): ?Address
     {
         return $this->physicalLocation;
     }
 
-    /**
-     * @param Address $physicalLocation
-     *
-     * @return static
-     */
-    public function setPhysicalLocation(?Address $physicalLocation)
+    public function setPhysicalLocation(?Address $physicalLocation): static
     {
         $this->physicalLocation = $physicalLocation;
         return $this;
     }
 
-    /**
-     * @return PartyTaxScheme|null
-     */
     public function getPartyTaxScheme(): ?PartyTaxScheme
     {
         return $this->partyTaxScheme;
     }
 
-    /**
-     * @param PartyTaxScheme $partyTaxScheme
-     *
-     * @return static
-     */
-    public function setPartyTaxScheme(?PartyTaxScheme $partyTaxScheme)
+    public function setPartyTaxScheme(?PartyTaxScheme $partyTaxScheme): static
     {
         $this->partyTaxScheme = $partyTaxScheme;
         return $this;
     }
 
-    /**
-     * @return Contact
-     */
     public function getContact(): ?Contact
     {
         return $this->contact;
     }
 
-    /**
-     * @param Contact $contact
-     *
-     * @return static
-     */
-    public function setContact(?Contact $contact)
+    public function setContact(?Contact $contact): static
     {
         $this->contact = $contact;
         return $this;
     }
 
-    /**
-     * @param $endpointID
-     * @param string|int $schemeID See list at https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/ and use \NumNum\UBL\EASCode
-     *
-     * @return static
-     */
-    public function setEndpointId($endpointID, $schemeID)
+    public function setEndpointId(string|null $endpointID, string|int|null $schemeID): static
     {
         $this->endpointID = $endpointID;
         $this->endpointID_schemeID = $schemeID;
@@ -200,17 +140,13 @@ class Party implements XmlSerializable, XmlDeserializable
         return $this->endpointID;
     }
 
-    public function getEndpointIDSchemeId(): ?string
+    public function getEndpointIDSchemeId(): string|int|null
     {
         return $this->endpointID_schemeID;
     }
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -268,12 +204,8 @@ class Party implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

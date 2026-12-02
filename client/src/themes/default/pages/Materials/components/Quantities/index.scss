@@ -9,7 +9,15 @@
         font-weight: 600;
     }
 
-    &--used {
+    &__available {
+        &--uncertain {
+            text-decoration: underline dotted;
+            text-underline-offset: 0.2em;
+            cursor: help;
+        }
+    }
+
+    &--with-unavailabilities {
         #{$block}__available {
             color: globals.$text-warning-color;
         }

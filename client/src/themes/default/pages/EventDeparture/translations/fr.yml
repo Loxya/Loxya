@@ -69,9 +69,6 @@ confirm-unsaved-edit-material-text:
     sans sauvegarder au préalable\_?"
 
 incomplete-inventory-help:
-    Les inventaires de départ ne peuvent être marqués comme terminés que lorsque tout
-    le matériel prévu a été marqué comme trouvé.
-incomplete-inventory-editable-help:
     "Les inventaires de départ ne peuvent être marqués comme terminés que lorsque tout
     le matériel prévu a été marqué comme trouvé.
     \n\n

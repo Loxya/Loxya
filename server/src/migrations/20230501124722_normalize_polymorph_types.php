@@ -12,7 +12,7 @@ final class NormalizePolymorphTypes extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%staggables', $prefix))
+            ->update($prefix . 'taggables')
             ->set(['taggable_type' => 'material'])
             ->where(['taggable_type' => 'Robert2\\API\\Models\\Material'])
             ->execute();
@@ -24,7 +24,7 @@ final class NormalizePolymorphTypes extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%staggables', $prefix))
+            ->update($prefix . 'taggables')
             ->set(['taggable_type' => 'Robert2\\API\\Models\\Material'])
             ->where(['taggable_type' => 'material'])
             ->execute();

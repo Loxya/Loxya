@@ -181,19 +181,26 @@ final class UsersTest extends ApiTestCase
         ]);
 
         // - Test de récupération des enregistrements supprimés.
-        $this->client->get('/api/users?deleted=1');
+        $this->client->get('/api/users', ['deleted' => true]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(0);
 
         // - Test de récupération avec recherche simple.
-        $this->client->get('/api/users?search=rol');
+        $this->client->get('/api/users', ['search' => 'rol']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(5), // - Caroline Farol
         ]);
 
+        // - Test de récupération avec recherche par numéro de téléphone.
+        $this->client->get('/api/users', ['search' => '07 86 32']);
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponsePaginatedData(1, [
+            self::data(5), // - Caroline Farol (+33786325500)
+        ]);
+
         // - Test de récupération avec recherche multiple.
-        $this->client->get('/api/users?search[]=rol&search[]=alex');
+        $this->client->get('/api/users', ['search' => ['rol', 'alex']]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(2, [
             self::data(3), // - Alexandre Dupont
@@ -201,12 +208,20 @@ final class UsersTest extends ApiTestCase
         ]);
 
         // - Test de récupération des membres d'un groupe en particulier.
-        $this->client->get(sprintf('/api/users?group=%s', Group::OPERATION));
+        $this->client->get('/api/users', ['group' => Group::OPERATION]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(2, [
             self::data(3),
             self::data(2),
         ]);
+    }
+
+    public function testGetAllAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->get('/api/users');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
     }
 
     public function testGetOne(): void

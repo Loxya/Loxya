@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import config, { BillingMode } from '@/globals/config';
 import formatAmount from '@/utils/formatAmount';
@@ -73,7 +73,7 @@ const EventEditMiniSummary = defineComponent({
 
             return this.event?.is_billable
                 ? this.event.total_without_taxes
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         currency(): Currency {
@@ -136,7 +136,7 @@ const EventEditMiniSummary = defineComponent({
                             <strong>{formatAmount(totalWithoutTaxes, currency)}</strong>
                         </div>
                     )}
-                    <div class="EventEditMiniSummary__detail">
+                    <div class="EventEditMiniSummary__detail EventEditMiniSummary__status">
                         <IconMessage
                             name={isConfirmed ? 'check' : 'question-circle'}
                             message={isConfirmed ? __('confirmed') : __('not-confirmed')}

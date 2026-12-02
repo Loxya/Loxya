@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
@@ -32,7 +33,7 @@ final class CreateUserSettings extends AbstractMigration
 
         $prefix = Config::get('db.prefix');
         $users = $this->fetchAll(sprintf('SELECT * FROM `%susers`', $prefix));
-        $now = date('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
         foreach (array_column($users, 'id') as $userId) {
             $userSettings->insert([
                 'user_id' => $userId,

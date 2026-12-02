@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Data\LegalType;
 
+use Loxya\Support\Arr;
+
 /** Formes juridiques belges. */
 enum LegalTypeBe: string implements LegalTypeInterface
 {
@@ -56,15 +58,13 @@ enum LegalTypeBe: string implements LegalTypeInterface
 
     public function canHaveShareCapital(): bool
     {
-        $withCapitals = [
+        return Arr::in($this, [
             self::SRL,
             self::SA,
             self::SC,
             self::SNC,
             self::SCOMM,
-        ];
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $withCapitals, true);
+        ]);
     }
 
     public function maybeExemptedFromVAT(): bool

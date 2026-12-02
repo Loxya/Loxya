@@ -19,6 +19,7 @@ final class Optional extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if ($this->isUndefined($input)) {
@@ -31,6 +32,7 @@ final class Optional extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         if ($this->isUndefined($input)) {
@@ -43,6 +45,7 @@ final class Optional extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function validate($input): bool
     {
         if ($this->isUndefined($input)) {

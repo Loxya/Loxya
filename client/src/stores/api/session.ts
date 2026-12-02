@@ -37,8 +37,8 @@ export const UserSessionSchema = z
     .strictObject({
         type: z.literal(AuthType.USER),
     })
-    .merge(UserDetailsSchema)
-    .merge(UserSettingsSchema);
+    .extend(UserDetailsSchema.shape)
+    .extend(UserSettingsSchema.shape);
 
 const SessionSchema = z.union([
     PendingUserSessionSchema,
@@ -49,7 +49,7 @@ export const NewUserSessionSchema = z
     .strictObject({
         token: z.string(),
     })
-    .merge(UserSessionSchema);
+    .extend(UserSessionSchema.shape);
 
 // ------------------------------------------------------
 // -

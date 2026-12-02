@@ -2,6 +2,7 @@ import './index.scss';
 import { RequestError } from '@/globals/requester';
 import config from '@/globals/config';
 import apiEvents from '@/stores/api/events';
+import { Group } from '@/stores/api/groups';
 import FormField from '@/themes/default/components/FormField';
 import { VerticalFormKey } from '@/themes/default/components/@constants';
 import Icon from '@/themes/default/components/Icon';
@@ -94,7 +95,9 @@ const DuplicateEvent = defineComponent({
         },
 
         canKeepBillingData(): boolean {
-            if (!this.event.is_billable) {
+            // - Pour le groupe "planification", qui n'a pas accès à la facturation,
+            //   le choix n'est pas proposé (les données sont conservées si possible).
+            if (!this.event.is_billable || this.$store.getters['auth/is'](Group.SCHEDULING)) {
                 return false;
             }
 

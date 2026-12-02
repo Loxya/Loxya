@@ -14,7 +14,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class UuidException extends ValidationException
 {
-    public const VERSION = 'version';
+    public const string VERSION = 'version';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -27,6 +27,7 @@ final class UuidException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if ($this->getParam('version')) {

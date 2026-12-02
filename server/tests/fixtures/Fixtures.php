@@ -18,7 +18,7 @@ final class Fixtures
     {
         try {
             $connection = self::dropCreateTestDatabase();
-            self::runMigrations($connection);
+            self::runMigrations();
             self::loadData($connection);
             self::$initialTables = self::getAllTables($connection);
             static::output("\n");
@@ -102,7 +102,7 @@ final class Fixtures
         return $connection;
     }
 
-    private static function runMigrations(\PDO $connection): void
+    private static function runMigrations(): void
     {
         $startTime = microtime(true);
 
@@ -202,7 +202,7 @@ final class Fixtures
         fwrite($stderr ? STDERR : STDOUT, $msg);
     }
 
-    private static function outputCritical(string $msg): void
+    private static function outputCritical(string $msg): never
     {
         fwrite(STDERR, sprintf("\n\n%s\n\n", (new Color('red'))->apply($msg)));
         exit(1);

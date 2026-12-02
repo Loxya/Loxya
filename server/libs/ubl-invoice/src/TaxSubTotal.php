@@ -12,88 +12,56 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class TaxSubTotal implements XmlSerializable, XmlDeserializable
 {
-    private $taxableAmount;
+    private ?float $taxableAmount = null;
 
-    private $taxAmount;
+    private ?float $taxAmount = null;
 
-    private $taxCategory;
+    private ?TaxCategory $taxCategory = null;
 
-    private $percent;
+    private ?float $percent = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return float|null
-     */
     public function getTaxableAmount(): ?float
     {
         return $this->taxableAmount;
     }
 
-    /**
-     * @param float|null $taxableAmount
-     *
-     * @return static
-     */
-    public function setTaxableAmount(?float $taxableAmount)
+    public function setTaxableAmount(?float $taxableAmount): static
     {
         $this->taxableAmount = $taxableAmount;
         return $this;
     }
 
-    /**
-     * @return float|null
-     */
     public function getTaxAmount(): ?float
     {
         return $this->taxAmount;
     }
 
-    /**
-     * @param float|null $taxAmount
-     *
-     * @return static
-     */
-    public function setTaxAmount(?float $taxAmount)
+    public function setTaxAmount(?float $taxAmount): static
     {
         $this->taxAmount = $taxAmount;
         return $this;
     }
 
-    /**
-     * @return TaxCategory
-     */
     public function getTaxCategory(): ?TaxCategory
     {
         return $this->taxCategory;
     }
 
-    /**
-     * @param TaxCategory $taxCategory
-     *
-     * @return static
-     */
-    public function setTaxCategory(?TaxCategory $taxCategory)
+    public function setTaxCategory(?TaxCategory $taxCategory): static
     {
         $this->taxCategory = $taxCategory;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getPercent(): ?float
     {
         return $this->percent;
     }
 
-    /**
-     * @param float $percent
-     *
-     * @return static
-     */
-    public function setPercent(?float $percent)
+    public function setPercent(?float $percent): static
     {
         $this->percent = $percent;
         return $this;
@@ -103,10 +71,8 @@ class TaxSubTotal implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->taxableAmount === null) {
             throw new InvalidArgumentException('Missing taxsubtotal taxableAmount');
@@ -123,10 +89,6 @@ class TaxSubTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -162,12 +124,8 @@ class TaxSubTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

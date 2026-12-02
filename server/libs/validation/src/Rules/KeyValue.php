@@ -22,8 +22,7 @@ final class KeyValue extends AbstractRule
     /** @var int|string */
     private $comparedKey;
 
-    /** @var string */
-    private $ruleName;
+    private string $ruleName;
 
     /** @var int|string */
     private $baseKey;
@@ -42,6 +41,7 @@ final class KeyValue extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $rule = $this->getRule($input);
@@ -56,6 +56,7 @@ final class KeyValue extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         $rule = $this->getRule($input);
@@ -84,6 +85,7 @@ final class KeyValue extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function reportError($input, array $extraParams = []): ValidationException
     {
         try {
@@ -120,7 +122,7 @@ final class KeyValue extends AbstractRule
     {
         $params = [];
         foreach (array_keys($exception->getParams()) as $key) {
-            if (in_array($key, ['template', 'translator'])) {
+            if (in_array($key, ['template', 'translator'], true)) {
                 continue;
             }
 

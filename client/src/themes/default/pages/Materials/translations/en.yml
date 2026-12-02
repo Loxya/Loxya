@@ -1,12 +1,17 @@
 title: Materials
+title-for-park: "Materials of park \"{name}\""
 title-trash: Deleted Materials
+title-trash-for-park: "Materials deleted from park \"{name}\""
 
 action-add: New material
+manage-list-templates: Manager list templates
 manage-properties: Manage properties
 print-complete-list: Print the complete materials list (PDF)
+export-materials-csv: Export the complete materials list (CSV)
 period-to-display-available-quantities: Period to use to display available quantities
 
 available-qty-total-qty: "Qty avail.\_/\_total"
+next-maintenance: Next maintenance
 
 confirm-delete: Move this material in trash bin?
 confirm-permanently-delete: Do you really want to permanently delete this material?

@@ -1,21 +1,27 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import { defineComponent } from 'vue';
 import { RequestError } from '@/globals/requester';
 import { ApiErrorCode } from '@/stores/api/@codes';
 import apiInvoices from '@/stores/api/invoices';
 import formatAmount from '@/utils/formatAmount';
+import TaxRegime from '@/utils/invoicing/tax-regime';
 import PaymentMethod from '@/utils/invoicing/payment-method';
+import ReportingMode from '@/utils/invoicing/reporting-mode';
 import Button from '@/themes/default/components/Button';
 import FormField from '@/themes/default/components/FormField';
+import Alert, { Type as AlertType } from '@/themes/default/components/Alert';
 import { VerticalFormKey } from '@/themes/default/components/@constants';
 import { computeTaxesBreakdown } from './_utils';
 
 import type { PropType } from 'vue';
 import type Currency from '@/utils/currency';
-import type { PaymentTaxBreakdownLine } from './_utils';
 import type { Options } from '@/themes/default/components/Select';
+import type {
+    PaymentTaxesBreakdown,
+    PaymentTaxesBreakdownLine,
+} from './_utils';
 import type {
     InvoiceDetails,
     InvoicePayment,
@@ -75,7 +81,7 @@ const AddPaymentModal = defineComponent({
                 (total: Decimal, payment: InvoicePayment) => (
                     total.plus(payment.amount)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
             return Decimal.max(0, invoice.total_with_taxes.abs().minus(totalPaid));
         })();
@@ -83,7 +89,7 @@ const AddPaymentModal = defineComponent({
         return {
             data: {
                 amount: (
-                    remaining.greaterThan(0)
+                    remaining.isGreaterThan(0)
                         ? remaining.toString()
                         : null
                 ),
@@ -97,15 +103,80 @@ const AddPaymentModal = defineComponent({
     computed: {
         isRefundContext(): boolean {
             const { invoice } = this;
-
             return (
                 invoice.is_credit_note ||
                 invoice.total_with_taxes.isNegative()
             );
         },
 
+        willNeedReporting(): boolean {
+            return this.invoice.has_payment_reporting;
+        },
+
+        isInvoiceManuallyReported(): boolean {
+            const { invoice } = this;
+            return (
+                invoice.has_reporting &&
+                invoice.reporting?.mode === ReportingMode.MANUAL
+            );
+        },
+
+        willMissReportingEnrollment(): boolean {
+            const { invoice } = this;
+            if (this.isInvoiceManuallyReported) {
+                return false;
+            }
+            return invoice.has_reporting && !config.hasSubscription;
+        },
+
+        willAwaitIdentityVerification(): boolean {
+            const { invoice } = this;
+            if (this.isInvoiceManuallyReported || !config.hasSubscription) {
+                return false;
+            }
+
+            // - Tant que l'identité de l'organisation n'est pas vérifiée, Loxya ne
+            //   peut rien transmettre en son nom : le paiement restera en attente.
+            return invoice.has_reporting && !config.organization.isAuthenticated;
+        },
+
         isSimpleVatSystem(): boolean {
             return !!config.organization.country.hasSimpleVatSystem;
+        },
+
+        hasGlobalExemption(): boolean {
+            return this.invoice.global_tax_regime !== null;
+        },
+
+        showNatureBreakdown(): boolean {
+            const {
+                total_taxes: totalTaxes,
+                global_tax_breakdown: globalTaxBreakdown,
+            } = this.invoice;
+
+            // - Si il y a un régime global, on affiche la ventilation
+            //   par nature que si on n'a pas que des services.
+            if (globalTaxBreakdown !== null) {
+                const goodsTotal = (
+                    globalTaxBreakdown.goods.base
+                        .plus(globalTaxBreakdown.goods.total)
+                );
+                return !goodsTotal.isZero();
+            }
+
+            // - Sinon, même chose mais si on a au moins une
+            //   ligne qui n'a pas que des services.
+            return (totalTaxes ?? []).some((tax) => {
+                if (!('breakdown' in tax)) {
+                    return false;
+                }
+
+                const lineGoodsTotal = (
+                    tax.breakdown.goods.base
+                        .plus(tax.breakdown.goods.total)
+                );
+                return !lineGoodsTotal.isZero();
+            });
         },
 
         currency(): Currency {
@@ -128,7 +199,7 @@ const AddPaymentModal = defineComponent({
                 (total: Decimal, payment: InvoicePayment) => (
                     total.plus(payment.amount)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
 
@@ -147,11 +218,11 @@ const AddPaymentModal = defineComponent({
                 return null;
             }
 
-            const value = new Decimal(rawValue);
+            const value = Decimal.of(rawValue);
             return value.isZero() ? null : value;
         },
 
-        taxesBreakdown(): PaymentTaxBreakdownLine[] | null {
+        breakdown(): PaymentTaxesBreakdown | null {
             if (this.currentAmount === null) {
                 return null;
             }
@@ -198,15 +269,15 @@ const AddPaymentModal = defineComponent({
                 return;
             }
 
-            const min = this.totalPaid.neg();
+            const min = this.totalPaid.negated();
             const max = this.remainingAmount;
 
-            const normalizedValue = new Decimal(value);
+            const normalizedValue = Decimal.of(value);
             const boundedValue = Decimal.min(Decimal.max(normalizedValue, min), max)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+                .toScale(2, RoundingMode.HALF_UP)
                 .toString();
 
-            this.data.amount = !normalizedValue.equals(boundedValue)
+            this.data.amount = !normalizedValue.isEqualTo(boundedValue)
                 ? boundedValue
                 : rawValue;
         },
@@ -220,11 +291,11 @@ const AddPaymentModal = defineComponent({
                 return;
             }
 
-            const min = this.totalPaid.neg();
+            const min = this.totalPaid.negated();
             const max = this.remainingAmount;
 
             this.data.amount = Decimal.min(Decimal.max(rawValue, min), max)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP)
+                .toScale(2, RoundingMode.HALF_UP)
                 .toString();
         },
 
@@ -288,8 +359,14 @@ const AddPaymentModal = defineComponent({
             invoice,
             currency,
             isSaving,
+            breakdown,
             methodOptions,
-            taxesBreakdown,
+            willNeedReporting,
+            hasGlobalExemption,
+            showNatureBreakdown,
+            isInvoiceManuallyReported,
+            willMissReportingEnrollment,
+            willAwaitIdentityVerification,
             validationErrors,
             handleSave,
             handleClose,
@@ -297,6 +374,206 @@ const AddPaymentModal = defineComponent({
             handleInputAmount,
             handleChangeAmount,
         } = this;
+
+        const renderNotices = (): JSX.Element | null => {
+            // - Si la facture est reportée manuellement, le paiement le
+            //   sera aussi, même si un abonnement est actif.
+            if (willNeedReporting && isInvoiceManuallyReported) {
+                return (
+                    <Alert type={AlertType.INFO} class="AddPaymentModal__notice">
+                        {(() => {
+                            const _variant = invoice.is_credit_note ? 'credit-note' : 'invoice';
+                            return __k(`manual-transmission-notice.${_variant}`);
+                        })()}
+                    </Alert>
+                );
+            }
+
+            // - S'il devrait y avoir un reporting mais qu'on n'a pas d'abonnement
+            //   actif, le paiement sera marqué comme reporté manuellement.
+            if (willNeedReporting && willMissReportingEnrollment) {
+                return (
+                    <Alert type={AlertType.WARNING} class="AddPaymentModal__notice">
+                        {__k('no-subscription-notice')}
+                    </Alert>
+                );
+            }
+
+            // - Et si l'identité de l'organisation n'est pas encore vérifiée, le
+            //   paiement attendra qu'elle le soit pour être transmis.
+            if (willNeedReporting && willAwaitIdentityVerification) {
+                return (
+                    <Alert type={AlertType.WARNING} class="AddPaymentModal__notice">
+                        {__k('unverified-identity-notice')}
+                    </Alert>
+                );
+            }
+
+            return null;
+        };
+
+        const renderBreakdown = (): JSX.Element | null => {
+            if (breakdown === null || breakdown.length === 0) {
+                return null;
+            }
+
+            return (
+                <section class="AddPaymentModal__amount__breakdown">
+                    <table class="AddPaymentModal__amount__breakdown__table">
+                        <thead>
+                            <tr class="AddPaymentModal__amount__breakdown__header">
+                                <th
+                                    class={[
+                                        'AddPaymentModal__amount__breakdown__header__col',
+                                        'AddPaymentModal__amount__breakdown__header__col--designation',
+                                    ]}
+                                >
+                                    {(
+                                        !hasGlobalExemption
+                                            ? __s('breakdown.title')
+                                            : __('breakdown.title.exempted')
+                                    )}
+                                </th>
+                                <th
+                                    class={[
+                                        'AddPaymentModal__amount__breakdown__header__col',
+                                        'AddPaymentModal__amount__breakdown__header__col--base',
+                                    ]}
+                                >
+                                    {(
+                                        !hasGlobalExemption
+                                            ? __s('breakdown.base')
+                                            : __('breakdown.base.exempted')
+                                    )}
+                                </th>
+                                {!hasGlobalExemption && (
+                                    <th
+                                        class={[
+                                            'AddPaymentModal__amount__breakdown__header__col',
+                                            'AddPaymentModal__amount__breakdown__header__col--tax',
+                                        ]}
+                                    >
+                                        {__s('breakdown.tax')}
+                                    </th>
+                                )}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {breakdown.flatMap((line: PaymentTaxesBreakdownLine): JSX.Element[] => {
+                                const key = line.type !== TaxRegime.STANDARD
+                                    ? `${line.type}:${line.reason.join(',')}`
+                                    : line.rate.toString();
+
+                                const baseAmount = line.breakdown.service.base
+                                    .plus(line.breakdown.goods.base);
+
+                                const taxAmount = line.breakdown.service.total
+                                    .plus(line.breakdown.goods.total);
+
+                                const rows: JSX.Element[] = [
+                                    <tr key={key} class="AddPaymentModal__amount__breakdown__row">
+                                        <td
+                                            class={[
+                                                'AddPaymentModal__amount__breakdown__row__col',
+                                                'AddPaymentModal__amount__breakdown__row__col--designation',
+                                            ]}
+                                        >
+                                            {(() => {
+                                                if (line.type === TaxRegime.STANDARD) {
+                                                    return (
+                                                        <span class="AddPaymentModal__amount__breakdown__row__designation">
+                                                            <span class="AddPaymentModal__amount__breakdown__row__designation__label">
+                                                                {__('breakdown.line', { rate: line.rate.toString() })}
+                                                            </span>
+                                                        </span>
+                                                    );
+                                                }
+
+                                                return (
+                                                    <span class="AddPaymentModal__amount__breakdown__row__designation">
+                                                        <span class="AddPaymentModal__amount__breakdown__row__designation__label">
+                                                            {__(`global.tax-regimes.${line.type}`)}
+                                                        </span>
+                                                        {line.reason.length > 0 && (
+                                                            <span class="AddPaymentModal__amount__breakdown__row__designation__details">
+                                                                <span class="AddPaymentModal__amount__breakdown__row__designation__details__text">
+                                                                    {line.reason.map((code) => __(`global.vat-exemptions.${code}.excerpt`)).join(', ')}
+                                                                </span>
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                );
+                                            })()}
+                                        </td>
+                                        <td
+                                            class={[
+                                                'AddPaymentModal__amount__breakdown__row__col',
+                                                'AddPaymentModal__amount__breakdown__row__col--base',
+                                            ]}
+                                        >
+                                            {formatAmount(baseAmount, currency)}
+                                        </td>
+                                        {!hasGlobalExemption && (
+                                            <td
+                                                class={[
+                                                    'AddPaymentModal__amount__breakdown__row__col',
+                                                    'AddPaymentModal__amount__breakdown__row__col--tax',
+                                                ]}
+                                            >
+                                                {formatAmount(taxAmount, currency)}
+                                            </td>
+                                        )}
+                                    </tr>,
+                                ];
+
+                                if (showNatureBreakdown) {
+                                    (['service', 'goods'] as const).forEach((nature) => {
+                                        rows.push(
+                                            <tr
+                                                key={`${key}-${nature}`}
+                                                class={[
+                                                    'AddPaymentModal__amount__breakdown__row',
+                                                    'AddPaymentModal__amount__breakdown__row--detail',
+                                                ]}
+                                            >
+                                                <td
+                                                    class={[
+                                                        'AddPaymentModal__amount__breakdown__row__col',
+                                                        'AddPaymentModal__amount__breakdown__row__col--designation',
+                                                    ]}
+                                                >
+                                                    {__(`breakdown.detail.${nature}`)}
+                                                </td>
+                                                <td
+                                                    class={[
+                                                        'AddPaymentModal__amount__breakdown__row__col',
+                                                        'AddPaymentModal__amount__breakdown__row__col--base',
+                                                    ]}
+                                                >
+                                                    {formatAmount(line.breakdown[nature].base, currency)}
+                                                </td>
+                                                {!hasGlobalExemption && (
+                                                    <td
+                                                        class={[
+                                                            'AddPaymentModal__amount__breakdown__row__col',
+                                                            'AddPaymentModal__amount__breakdown__row__col--tax',
+                                                        ]}
+                                                    >
+                                                        {formatAmount(line.breakdown[nature].total, currency)}
+                                                    </td>
+                                                )}
+                                            </tr>,
+                                        );
+                                    });
+                                }
+
+                                return rows;
+                            })}
+                        </tbody>
+                    </table>
+                </section>
+            );
+        };
 
         return (
             <div class="AddPaymentModal">
@@ -311,11 +588,12 @@ const AddPaymentModal = defineComponent({
                     />
                 </header>
                 <div class="AddPaymentModal__body">
+                    {renderNotices()}
                     <form class="AddPaymentModal__form" onSubmit={handleSubmit}>
                         <div class="AddPaymentModal__amount">
                             <FormField
                                 type="text"
-                                label={__('fields.amount')}
+                                label={__(`fields.amount.${hasGlobalExemption ? 'exempted' : 'default'}`)}
                                 class="AddPaymentModal__amount__value"
                                 value={data.amount}
                                 addon={currency.symbol}
@@ -324,28 +602,7 @@ const AddPaymentModal = defineComponent({
                                 onChange={handleChangeAmount}
                                 required
                             />
-                            {taxesBreakdown !== null && taxesBreakdown.length > 0 && (
-                                <section class="AddPaymentModal__amount__taxes-breakdown">
-                                    <div class="AddPaymentModal__amount__taxes-breakdown__title">
-                                        {__s('taxes-breakdown.title')}
-                                    </div>
-                                    <ul class="AddPaymentModal__amount__taxes-breakdown__list">
-                                        {taxesBreakdown.map((line: PaymentTaxBreakdownLine) => (
-                                            <li
-                                                key={line.rate.toString()}
-                                                class="AddPaymentModal__amount__taxes-breakdown__list__item"
-                                            >
-                                                <span class="AddPaymentModal__amount__taxes-breakdown__list__item__label">
-                                                    {__('taxes-breakdown.line', { rate: line.rate.toString() })}
-                                                </span>
-                                                <span class="AddPaymentModal__amount__taxes-breakdown__list__item__amount">
-                                                    {formatAmount(line.amount, currency)}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
-                            )}
+                            {renderBreakdown()}
                         </div>
                         <FormField
                             type="select"

@@ -1,5 +1,6 @@
 /** La taille du badge. */
 export enum Size {
+    SMALL = 'small',
     NORMAL = 'normal',
     LARGE = 'large',
 }

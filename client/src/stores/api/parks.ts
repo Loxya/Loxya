@@ -4,7 +4,7 @@ import { withPaginationEnvelope } from './@schema';
 import { MaterialSchema } from './materials';
 
 import type { Raw } from 'vue';
-import type Decimal from 'decimal.js';
+import type Decimal from '@/utils/decimal';
 import type Country from '@/utils/country';
 import type { Material } from './materials';
 import type { SchemaInfer } from '@/utils/validation';

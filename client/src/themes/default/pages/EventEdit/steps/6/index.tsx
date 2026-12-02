@@ -1,6 +1,7 @@
 import './index.scss';
 import { Step } from '..';
 import { defineComponent, markRaw } from 'vue';
+import { Group } from '@/stores/api/groups';
 import config from '@/globals/config';
 import apiEvents from '@/stores/api/events';
 import DateTime from '@/utils/datetime';
@@ -43,6 +44,14 @@ const EventEditStepOverview = defineComponent({
         isConfirming: false,
     }),
     computed: {
+        hasBillingStep(): boolean {
+            // - Le groupe "scheduling" n'a pas accès à l'étape de facturation.
+            return (
+                this.event.is_billable &&
+                !this.$store.getters['auth/is'](Group.SCHEDULING)
+            );
+        },
+
         isPrintable(): boolean {
             const { beneficiaries, materials } = this.event;
             return materials.length > 0 && beneficiaries.length > 0;
@@ -99,7 +108,7 @@ const EventEditStepOverview = defineComponent({
             this.$emit(
                 'goToStep',
                 (
-                    this.event.is_billable
+                    this.hasBillingStep
                         ? Step.BILLING
                         : Step.MATERIALS
                 ),

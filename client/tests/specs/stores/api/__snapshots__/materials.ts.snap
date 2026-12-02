@@ -10,14 +10,21 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 3,
       "description": "Console numérique 64 entrées / 8 sorties + Master + Sub",
       "id": 1,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Console Yamaha CL3",
       "note": null,
       "origin_country": /* Country Instance => */ "CH",
       "out_of_order_quantity": 1,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 4,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": "http://loxya.test/materials/1/picture",
       "properties": [
         {
@@ -65,6 +72,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
         },
       ],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
       "weight": /* Decimal Instance => */ "24.5",
     },
@@ -75,14 +83,21 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": null,
       "description": "Système de diffusion numérique",
       "id": 2,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Processeur DBX PA2",
       "note": null,
       "origin_country": /* Country Instance => */ "CH",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -120,6 +135,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
         },
       ],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
       "weight": /* Decimal Instance => */ "6.4",
     },
@@ -130,14 +146,21 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 1,
       "description": "Projecteur PAR64 à LED, avec son set de gélatines",
       "id": 3,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "PAR64 LED",
       "note": "Soyez délicats avec ces projos !",
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 4,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 30,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -175,6 +198,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
         },
       ],
       "tax_id": null,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
       "weight": /* Decimal Instance => */ "1.2",
     },
@@ -185,14 +209,21 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 1,
       "description": "Console DMX (jeu d'orgue) Showtec 6 canaux",
       "id": 4,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Showtec SDS-6",
       "note": null,
       "origin_country": /* Country Instance => */ "BE",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -234,6 +265,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "sub_category_id": 4,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
       "weight": /* Decimal Instance => */ "3",
     },
@@ -244,14 +276,21 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 3,
       "description": "Câble audio XLR 10 mètres, mâle-femelle",
       "id": 5,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": true,
+      "is_trashed": false,
       "name": "Câble XLR 10m",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 8,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 32,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [],
       "reference": "XLR10",
@@ -261,6 +300,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": 2,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
       "weight": /* Decimal Instance => */ "0.35",
     },
@@ -271,14 +311,26 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 1,
       "description": "Mélangeur numérique 18 canaux",
       "id": 6,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Behringer X Air XR18",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 1,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+        {
+          "available": 0,
+          "id": 2,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -294,7 +346,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -308,7 +360,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
           "entities": [
             "material",
           ],
-          "id": 6,
+          "id": 8,
           "is_totalisable": true,
           "name": "Prix d'achat",
           "type": "float",
@@ -323,6 +375,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "sub_category_id": 1,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
       "weight": /* Decimal Instance => */ "4.8",
     },
@@ -333,21 +386,28 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 2,
       "description": "Volume utile: 9.3 m3",
       "id": 7,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Volkswagen Transporter",
       "note": null,
       "origin_country": null,
       "out_of_order_quantity": 0,
       "park_id": 2,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 2,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -365,6 +425,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": null,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
       "weight": null,
     },
@@ -375,21 +436,28 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "degressive_rate_id": 3,
       "description": "Forêt mystique, typique des récits fantastiques.",
       "id": 8,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Décor Thème Forêt",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -407,6 +475,7 @@ exports[`Materials Api all() parse the returned data correctly 1`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
       "weight": null,
     },
@@ -432,14 +501,21 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 3,
       "description": "Console numérique 64 entrées / 8 sorties + Master + Sub",
       "id": 1,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Console Yamaha CL3",
       "note": null,
       "origin_country": /* Country Instance => */ "CH",
       "out_of_order_quantity": 1,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 4,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": "http://loxya.test/materials/1/picture",
       "properties": [
         {
@@ -487,6 +563,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
         },
       ],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
       "weight": /* Decimal Instance => */ "24.5",
     },
@@ -497,14 +574,21 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": null,
       "description": "Système de diffusion numérique",
       "id": 2,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Processeur DBX PA2",
       "note": null,
       "origin_country": /* Country Instance => */ "CH",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -542,6 +626,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
         },
       ],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
       "weight": /* Decimal Instance => */ "6.4",
     },
@@ -552,14 +637,21 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 1,
       "description": "Projecteur PAR64 à LED, avec son set de gélatines",
       "id": 3,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "PAR64 LED",
       "note": "Soyez délicats avec ces projos !",
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 4,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 30,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -597,6 +689,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
         },
       ],
       "tax_id": null,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
       "weight": /* Decimal Instance => */ "1.2",
     },
@@ -607,14 +700,21 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 1,
       "description": "Console DMX (jeu d'orgue) Showtec 6 canaux",
       "id": 4,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Showtec SDS-6",
       "note": null,
       "origin_country": /* Country Instance => */ "BE",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -656,6 +756,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "sub_category_id": 4,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
       "weight": /* Decimal Instance => */ "3",
     },
@@ -666,14 +767,21 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 3,
       "description": "Câble audio XLR 10 mètres, mâle-femelle",
       "id": 5,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": true,
+      "is_trashed": false,
       "name": "Câble XLR 10m",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 8,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 32,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [],
       "reference": "XLR10",
@@ -683,6 +791,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": 2,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
       "weight": /* Decimal Instance => */ "0.35",
     },
@@ -693,14 +802,26 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 1,
       "description": "Mélangeur numérique 18 canaux",
       "id": 6,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Behringer X Air XR18",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 1,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+        {
+          "available": 0,
+          "id": 2,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
@@ -716,7 +837,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -730,7 +851,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
           "entities": [
             "material",
           ],
-          "id": 6,
+          "id": 8,
           "is_totalisable": true,
           "name": "Prix d'achat",
           "type": "float",
@@ -745,6 +866,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "sub_category_id": 1,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
       "weight": /* Decimal Instance => */ "4.8",
     },
@@ -755,21 +877,28 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 2,
       "description": "Volume utile: 9.3 m3",
       "id": 7,
-      "is_deleted": false,
       "is_discountable": false,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Volkswagen Transporter",
       "note": null,
       "origin_country": null,
       "out_of_order_quantity": 0,
       "park_id": 2,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 2,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -787,6 +916,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": null,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
       "weight": null,
     },
@@ -797,21 +927,28 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "degressive_rate_id": 3,
       "description": "Forêt mystique, typique des récits fantastiques.",
       "id": 8,
-      "is_deleted": false,
       "is_discountable": true,
       "is_hidden_on_bill": false,
+      "is_trashed": false,
       "name": "Décor Thème Forêt",
       "note": null,
       "origin_country": /* Country Instance => */ "FR",
       "out_of_order_quantity": 0,
       "park_id": 1,
+      "parks_quantity": [
+        {
+          "available": 2,
+          "id": 1,
+          "uncertain": 0,
+        },
+      ],
       "picture": null,
       "properties": [
         {
           "entities": [
             "material",
           ],
-          "id": 7,
+          "id": 9,
           "name": "Lieu d'usage",
           "options": [
             "Intérieur",
@@ -829,6 +966,7 @@ exports[`Materials Api all() parse the returned data correctly 2`] = `
       "sub_category_id": null,
       "tags": [],
       "tax_id": 1,
+      "uncertain_quantity": 0,
       "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
       "weight": null,
     },
@@ -853,14 +991,21 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 3,
     "description": "Console numérique 64 entrées / 8 sorties + Master + Sub",
     "id": 1,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Console Yamaha CL3",
     "note": null,
     "origin_country": /* Country Instance => */ "CH",
     "out_of_order_quantity": 1,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 4,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": "http://loxya.test/materials/1/picture",
     "properties": [
       {
@@ -908,6 +1053,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
       },
     ],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
     "weight": /* Decimal Instance => */ "24.5",
   },
@@ -918,14 +1064,21 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": null,
     "description": "Système de diffusion numérique",
     "id": 2,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Processeur DBX PA2",
     "note": null,
     "origin_country": /* Country Instance => */ "CH",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -963,6 +1116,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
       },
     ],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
     "weight": /* Decimal Instance => */ "6.4",
   },
@@ -973,14 +1127,21 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 1,
     "description": "Projecteur PAR64 à LED, avec son set de gélatines",
     "id": 3,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "PAR64 LED",
     "note": "Soyez délicats avec ces projos !",
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 4,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 30,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1018,6 +1179,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
       },
     ],
     "tax_id": null,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
     "weight": /* Decimal Instance => */ "1.2",
   },
@@ -1028,14 +1190,21 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 1,
     "description": "Console DMX (jeu d'orgue) Showtec 6 canaux",
     "id": 4,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Showtec SDS-6",
     "note": null,
     "origin_country": /* Country Instance => */ "BE",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1077,6 +1246,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "sub_category_id": 4,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
     "weight": /* Decimal Instance => */ "3",
   },
@@ -1087,14 +1257,21 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 3,
     "description": "Câble audio XLR 10 mètres, mâle-femelle",
     "id": 5,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": true,
+    "is_trashed": false,
     "name": "Câble XLR 10m",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 8,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 32,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [],
     "reference": "XLR10",
@@ -1104,6 +1281,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": 2,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
     "weight": /* Decimal Instance => */ "0.35",
   },
@@ -1114,14 +1292,26 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 1,
     "description": "Mélangeur numérique 18 canaux",
     "id": 6,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Behringer X Air XR18",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 1,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+      {
+        "available": 0,
+        "id": 2,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1137,7 +1327,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1151,7 +1341,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
         "entities": [
           "material",
         ],
-        "id": 6,
+        "id": 8,
         "is_totalisable": true,
         "name": "Prix d'achat",
         "type": "float",
@@ -1166,6 +1356,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "sub_category_id": 1,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
     "weight": /* Decimal Instance => */ "4.8",
   },
@@ -1176,21 +1367,28 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 2,
     "description": "Volume utile: 9.3 m3",
     "id": 7,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Volkswagen Transporter",
     "note": null,
     "origin_country": null,
     "out_of_order_quantity": 0,
     "park_id": 2,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 2,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1208,6 +1406,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": null,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
     "weight": null,
   },
@@ -1218,21 +1417,28 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "degressive_rate_id": 3,
     "description": "Forêt mystique, typique des récits fantastiques.",
     "id": 8,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Décor Thème Forêt",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1250,6 +1456,7 @@ exports[`Materials Api all() parse the returned data correctly 3`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
     "weight": null,
   },
@@ -1266,14 +1473,21 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 3,
     "description": "Console numérique 64 entrées / 8 sorties + Master + Sub",
     "id": 1,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Console Yamaha CL3",
     "note": null,
     "origin_country": /* Country Instance => */ "CH",
     "out_of_order_quantity": 1,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 4,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": "http://loxya.test/materials/1/picture",
     "properties": [
       {
@@ -1322,6 +1536,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
       },
     ],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
     "weight": /* Decimal Instance => */ "24.5",
   },
@@ -1333,14 +1548,21 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": null,
     "description": "Système de diffusion numérique",
     "id": 2,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Processeur DBX PA2",
     "note": null,
     "origin_country": /* Country Instance => */ "CH",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1379,6 +1601,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
       },
     ],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
     "weight": /* Decimal Instance => */ "6.4",
   },
@@ -1390,14 +1613,21 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 1,
     "description": "Projecteur PAR64 à LED, avec son set de gélatines",
     "id": 3,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "PAR64 LED",
     "note": "Soyez délicats avec ces projos !",
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 4,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 30,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1436,6 +1666,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
       },
     ],
     "tax_id": null,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
     "weight": /* Decimal Instance => */ "1.2",
   },
@@ -1447,14 +1678,21 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 1,
     "description": "Console DMX (jeu d'orgue) Showtec 6 canaux",
     "id": 4,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Showtec SDS-6",
     "note": null,
     "origin_country": /* Country Instance => */ "BE",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1497,6 +1735,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "sub_category_id": 4,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
     "weight": /* Decimal Instance => */ "3",
   },
@@ -1508,14 +1747,21 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 3,
     "description": "Câble audio XLR 10 mètres, mâle-femelle",
     "id": 5,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": true,
+    "is_trashed": false,
     "name": "Câble XLR 10m",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 8,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 32,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [],
     "reference": "XLR10",
@@ -1526,6 +1772,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": 2,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
     "weight": /* Decimal Instance => */ "0.35",
   },
@@ -1537,14 +1784,26 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 1,
     "description": "Mélangeur numérique 18 canaux",
     "id": 6,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Behringer X Air XR18",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 1,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+      {
+        "available": 0,
+        "id": 2,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
@@ -1560,7 +1819,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1574,7 +1833,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 6,
+        "id": 8,
         "is_totalisable": true,
         "name": "Prix d'achat",
         "type": "float",
@@ -1590,6 +1849,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "sub_category_id": 1,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
     "weight": /* Decimal Instance => */ "4.8",
   },
@@ -1601,21 +1861,28 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 2,
     "description": "Volume utile: 9.3 m3",
     "id": 7,
-    "is_deleted": false,
     "is_discountable": false,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Volkswagen Transporter",
     "note": null,
     "origin_country": null,
     "out_of_order_quantity": 0,
     "park_id": 2,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 2,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1634,6 +1901,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": null,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
     "weight": null,
   },
@@ -1645,21 +1913,28 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "degressive_rate_id": 3,
     "description": "Forêt mystique, typique des récits fantastiques.",
     "id": 8,
-    "is_deleted": false,
     "is_discountable": true,
     "is_hidden_on_bill": false,
+    "is_trashed": false,
     "name": "Décor Thème Forêt",
     "note": null,
     "origin_country": /* Country Instance => */ "FR",
     "out_of_order_quantity": 0,
     "park_id": 1,
+    "parks_quantity": [
+      {
+        "available": 2,
+        "id": 1,
+        "uncertain": 0,
+      },
+    ],
     "picture": null,
     "properties": [
       {
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -1678,6 +1953,7 @@ exports[`Materials Api allWhileEvent() parse the returned data correctly 1`] = `
     "sub_category_id": null,
     "tags": [],
     "tax_id": 1,
+    "uncertain_quantity": 0,
     "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
     "weight": null,
   },
@@ -1776,10 +2052,14 @@ exports[`Materials Api bookings() parse the returned data correctly 1`] = `
 Bâtiment D
 74000 Annecy",
             "administrative_area": null,
+            "association_identifier": null,
             "country": /* Country Instance => */ "FR",
             "id": 1,
             "invoice_identifier": "0225:123456789_LOCATION",
+            "is_association": false,
             "is_public_entity": false,
+            "is_unregistered": false,
+            "is_vat_exempted": false,
             "legal_name": "Testing, Inc",
             "locality": "Annecy",
             "note": "Anciennement Machin, Inc.",
@@ -1796,8 +2076,9 @@ Bâtiment D
           "first_name": "Jean",
           "full_name": "Jean Fountain",
           "id": 1,
-          "is_deleted": false,
+          "is_estimable": true,
           "is_invoiceable": true,
+          "is_trashed": false,
           "language": "en",
           "last_name": "Fountain",
           "locality": "Megacity",
@@ -1826,6 +2107,7 @@ Bâtiment D
       "is_billable": true,
       "is_confirmed": false,
       "is_departure_inventory_done": true,
+      "is_editable": false,
       "is_return_inventory_done": true,
       "location": "Gap",
       "manager": {
@@ -1969,8 +2251,9 @@ Bâtiment D
           "first_name": "Élise",
           "full_name": "Élise Faure",
           "id": 3,
-          "is_deleted": false,
+          "is_estimable": true,
           "is_invoiceable": true,
+          "is_trashed": false,
           "language": null,
           "last_name": "Faure",
           "locality": "Wazzaville",
@@ -1998,6 +2281,7 @@ Bâtiment D
       "is_billable": true,
       "is_confirmed": false,
       "is_departure_inventory_done": false,
+      "is_editable": false,
       "is_return_inventory_done": true,
       "location": "Lyon",
       "manager": {
@@ -2061,6 +2345,7 @@ Bâtiment D
       "is_billable": false,
       "is_confirmed": false,
       "is_departure_inventory_done": true,
+      "is_editable": false,
       "is_return_inventory_done": true,
       "location": "Brousse",
       "manager": null,
@@ -2115,6 +2400,7 @@ Bâtiment D
       "is_billable": false,
       "is_confirmed": false,
       "is_departure_inventory_done": false,
+      "is_editable": true,
       "is_return_inventory_done": false,
       "location": "Moon",
       "manager": null,
@@ -2164,10 +2450,14 @@ Bâtiment D
 Bâtiment D
 74000 Annecy",
             "administrative_area": null,
+            "association_identifier": null,
             "country": /* Country Instance => */ "FR",
             "id": 1,
             "invoice_identifier": "0225:123456789_LOCATION",
+            "is_association": false,
             "is_public_entity": false,
+            "is_unregistered": false,
+            "is_vat_exempted": false,
             "legal_name": "Testing, Inc",
             "locality": "Annecy",
             "note": "Anciennement Machin, Inc.",
@@ -2184,8 +2474,9 @@ Bâtiment D
           "first_name": "Jean",
           "full_name": "Jean Fountain",
           "id": 1,
-          "is_deleted": false,
+          "is_estimable": true,
           "is_invoiceable": true,
+          "is_trashed": false,
           "language": "en",
           "last_name": "Fountain",
           "locality": "Megacity",
@@ -2213,6 +2504,7 @@ Bâtiment D
       "is_billable": false,
       "is_confirmed": false,
       "is_departure_inventory_done": false,
+      "is_editable": true,
       "is_return_inventory_done": false,
       "location": "Saint-Jean-la-Forêt",
       "manager": null,
@@ -2264,6 +2556,7 @@ Bâtiment D
       "is_billable": false,
       "is_confirmed": false,
       "is_departure_inventory_done": false,
+      "is_editable": true,
       "is_return_inventory_done": false,
       "location": "La Clusaz",
       "manager": null,
@@ -2317,6 +2610,7 @@ Bâtiment D
       "is_billable": true,
       "is_confirmed": true,
       "is_departure_inventory_done": false,
+      "is_editable": true,
       "is_return_inventory_done": false,
       "location": "Machin-le-chateau",
       "manager": {
@@ -2420,6 +2714,13 @@ exports[`Materials Api create() parse the returned data correctly (with #1) 1`] 
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 4,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": "http://loxya.test/materials/1/picture",
   "properties": [
     {
@@ -2468,6 +2769,7 @@ exports[`Materials Api create() parse the returned data correctly (with #1) 1`] 
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
   "weight": /* Decimal Instance => */ "24.5",
 }
@@ -2489,6 +2791,13 @@ exports[`Materials Api create() parse the returned data correctly (with #2) 1`] 
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -2527,6 +2836,7 @@ exports[`Materials Api create() parse the returned data correctly (with #2) 1`] 
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "6.4",
 }
@@ -2548,6 +2858,13 @@ exports[`Materials Api create() parse the returned data correctly (with #3) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 4,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 30,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -2586,6 +2903,7 @@ exports[`Materials Api create() parse the returned data correctly (with #3) 1`] 
     },
   ],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "1.2",
 }
@@ -2607,6 +2925,13 @@ exports[`Materials Api create() parse the returned data correctly (with #4) 1`] 
   "origin_country": /* Country Instance => */ "BE",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -2649,6 +2974,7 @@ exports[`Materials Api create() parse the returned data correctly (with #4) 1`] 
   "sub_category_id": 4,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
   "weight": /* Decimal Instance => */ "3",
 }
@@ -2670,6 +2996,13 @@ exports[`Materials Api create() parse the returned data correctly (with #5) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 8,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 32,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [],
   "reference": "XLR10",
@@ -2680,6 +3013,7 @@ exports[`Materials Api create() parse the returned data correctly (with #5) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": 2,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
   "weight": /* Decimal Instance => */ "0.35",
 }
@@ -2701,6 +3035,18 @@ exports[`Materials Api create() parse the returned data correctly (with #6) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+    {
+      "available": 0,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -2716,7 +3062,7 @@ exports[`Materials Api create() parse the returned data correctly (with #6) 1`] 
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -2730,7 +3076,7 @@ exports[`Materials Api create() parse the returned data correctly (with #6) 1`] 
       "entities": [
         "material",
       ],
-      "id": 6,
+      "id": 8,
       "is_totalisable": true,
       "name": "Prix d'achat",
       "type": "float",
@@ -2746,6 +3092,7 @@ exports[`Materials Api create() parse the returned data correctly (with #6) 1`] 
   "sub_category_id": 1,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
   "weight": /* Decimal Instance => */ "4.8",
 }
@@ -2767,13 +3114,20 @@ exports[`Materials Api create() parse the returned data correctly (with #7) 1`] 
   "origin_country": null,
   "out_of_order_quantity": 0,
   "park_id": 2,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -2792,6 +3146,7 @@ exports[`Materials Api create() parse the returned data correctly (with #7) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
   "weight": null,
 }
@@ -2813,13 +3168,20 @@ exports[`Materials Api create() parse the returned data correctly (with #8) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -2838,6 +3200,7 @@ exports[`Materials Api create() parse the returned data correctly (with #8) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
   "weight": null,
 }
@@ -2912,6 +3275,13 @@ exports[`Materials Api one() parse the returned data correctly (with #1) 1`] = `
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 4,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": "http://loxya.test/materials/1/picture",
   "properties": [
     {
@@ -2960,6 +3330,7 @@ exports[`Materials Api one() parse the returned data correctly (with #1) 1`] = `
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
   "weight": /* Decimal Instance => */ "24.5",
 }
@@ -2981,6 +3352,13 @@ exports[`Materials Api one() parse the returned data correctly (with #2) 1`] = `
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3019,6 +3397,7 @@ exports[`Materials Api one() parse the returned data correctly (with #2) 1`] = `
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "6.4",
 }
@@ -3040,6 +3419,13 @@ exports[`Materials Api one() parse the returned data correctly (with #3) 1`] = `
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 4,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 30,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3078,6 +3464,7 @@ exports[`Materials Api one() parse the returned data correctly (with #3) 1`] = `
     },
   ],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "1.2",
 }
@@ -3099,6 +3486,13 @@ exports[`Materials Api one() parse the returned data correctly (with #4) 1`] = `
   "origin_country": /* Country Instance => */ "BE",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3141,6 +3535,7 @@ exports[`Materials Api one() parse the returned data correctly (with #4) 1`] = `
   "sub_category_id": 4,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
   "weight": /* Decimal Instance => */ "3",
 }
@@ -3162,6 +3557,13 @@ exports[`Materials Api one() parse the returned data correctly (with #5) 1`] = `
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 8,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 32,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [],
   "reference": "XLR10",
@@ -3172,6 +3574,7 @@ exports[`Materials Api one() parse the returned data correctly (with #5) 1`] = `
   "sub_category_id": null,
   "tags": [],
   "tax_id": 2,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
   "weight": /* Decimal Instance => */ "0.35",
 }
@@ -3193,6 +3596,18 @@ exports[`Materials Api one() parse the returned data correctly (with #6) 1`] = `
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+    {
+      "available": 0,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3208,7 +3623,7 @@ exports[`Materials Api one() parse the returned data correctly (with #6) 1`] = `
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3222,7 +3637,7 @@ exports[`Materials Api one() parse the returned data correctly (with #6) 1`] = `
       "entities": [
         "material",
       ],
-      "id": 6,
+      "id": 8,
       "is_totalisable": true,
       "name": "Prix d'achat",
       "type": "float",
@@ -3238,6 +3653,7 @@ exports[`Materials Api one() parse the returned data correctly (with #6) 1`] = `
   "sub_category_id": 1,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
   "weight": /* Decimal Instance => */ "4.8",
 }
@@ -3259,13 +3675,20 @@ exports[`Materials Api one() parse the returned data correctly (with #7) 1`] = `
   "origin_country": null,
   "out_of_order_quantity": 0,
   "park_id": 2,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3284,6 +3707,7 @@ exports[`Materials Api one() parse the returned data correctly (with #7) 1`] = `
   "sub_category_id": null,
   "tags": [],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
   "weight": null,
 }
@@ -3305,13 +3729,20 @@ exports[`Materials Api one() parse the returned data correctly (with #8) 1`] = `
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3330,6 +3761,7 @@ exports[`Materials Api one() parse the returned data correctly (with #8) 1`] = `
   "sub_category_id": null,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
   "weight": null,
 }
@@ -3351,6 +3783,13 @@ exports[`Materials Api restore() parse the returned data correctly (with #1) 1`]
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 4,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": "http://loxya.test/materials/1/picture",
   "properties": [
     {
@@ -3399,6 +3838,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #1) 1`]
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
   "weight": /* Decimal Instance => */ "24.5",
 }
@@ -3420,6 +3860,13 @@ exports[`Materials Api restore() parse the returned data correctly (with #2) 1`]
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3458,6 +3905,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #2) 1`]
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "6.4",
 }
@@ -3479,6 +3927,13 @@ exports[`Materials Api restore() parse the returned data correctly (with #3) 1`]
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 4,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 30,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3517,6 +3972,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #3) 1`]
     },
   ],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "1.2",
 }
@@ -3538,6 +3994,13 @@ exports[`Materials Api restore() parse the returned data correctly (with #4) 1`]
   "origin_country": /* Country Instance => */ "BE",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3580,6 +4043,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #4) 1`]
   "sub_category_id": 4,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
   "weight": /* Decimal Instance => */ "3",
 }
@@ -3601,6 +4065,13 @@ exports[`Materials Api restore() parse the returned data correctly (with #5) 1`]
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 8,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 32,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [],
   "reference": "XLR10",
@@ -3611,6 +4082,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #5) 1`]
   "sub_category_id": null,
   "tags": [],
   "tax_id": 2,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
   "weight": /* Decimal Instance => */ "0.35",
 }
@@ -3632,6 +4104,18 @@ exports[`Materials Api restore() parse the returned data correctly (with #6) 1`]
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+    {
+      "available": 0,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3647,7 +4131,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #6) 1`]
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3661,7 +4145,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #6) 1`]
       "entities": [
         "material",
       ],
-      "id": 6,
+      "id": 8,
       "is_totalisable": true,
       "name": "Prix d'achat",
       "type": "float",
@@ -3677,6 +4161,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #6) 1`]
   "sub_category_id": 1,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
   "weight": /* Decimal Instance => */ "4.8",
 }
@@ -3698,13 +4183,20 @@ exports[`Materials Api restore() parse the returned data correctly (with #7) 1`]
   "origin_country": null,
   "out_of_order_quantity": 0,
   "park_id": 2,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3723,6 +4215,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #7) 1`]
   "sub_category_id": null,
   "tags": [],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
   "weight": null,
 }
@@ -3744,13 +4237,20 @@ exports[`Materials Api restore() parse the returned data correctly (with #8) 1`]
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -3769,6 +4269,7 @@ exports[`Materials Api restore() parse the returned data correctly (with #8) 1`]
   "sub_category_id": null,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
   "weight": null,
 }
@@ -3790,6 +4291,13 @@ exports[`Materials Api update() parse the returned data correctly (with #1) 1`] 
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 4,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": "http://loxya.test/materials/1/picture",
   "properties": [
     {
@@ -3838,6 +4346,7 @@ exports[`Materials Api update() parse the returned data correctly (with #1) 1`] 
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:00:00",
   "weight": /* Decimal Instance => */ "24.5",
 }
@@ -3859,6 +4368,13 @@ exports[`Materials Api update() parse the returned data correctly (with #2) 1`] 
   "origin_country": /* Country Instance => */ "CH",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3897,6 +4413,7 @@ exports[`Materials Api update() parse the returned data correctly (with #2) 1`] 
     },
   ],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "6.4",
 }
@@ -3918,6 +4435,13 @@ exports[`Materials Api update() parse the returned data correctly (with #3) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 4,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 30,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -3956,6 +4480,7 @@ exports[`Materials Api update() parse the returned data correctly (with #3) 1`] 
     },
   ],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:02:00",
   "weight": /* Decimal Instance => */ "1.2",
 }
@@ -3977,6 +4502,13 @@ exports[`Materials Api update() parse the returned data correctly (with #4) 1`] 
   "origin_country": /* Country Instance => */ "BE",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -4019,6 +4551,7 @@ exports[`Materials Api update() parse the returned data correctly (with #4) 1`] 
   "sub_category_id": 4,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:03:00",
   "weight": /* Decimal Instance => */ "3",
 }
@@ -4040,6 +4573,13 @@ exports[`Materials Api update() parse the returned data correctly (with #5) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 8,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 32,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [],
   "reference": "XLR10",
@@ -4050,6 +4590,7 @@ exports[`Materials Api update() parse the returned data correctly (with #5) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": 2,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:14:00",
   "weight": /* Decimal Instance => */ "0.35",
 }
@@ -4071,6 +4612,18 @@ exports[`Materials Api update() parse the returned data correctly (with #6) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 1,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+    {
+      "available": 0,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
@@ -4086,7 +4639,7 @@ exports[`Materials Api update() parse the returned data correctly (with #6) 1`] 
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -4100,7 +4653,7 @@ exports[`Materials Api update() parse the returned data correctly (with #6) 1`] 
       "entities": [
         "material",
       ],
-      "id": 6,
+      "id": 8,
       "is_totalisable": true,
       "name": "Prix d'achat",
       "type": "float",
@@ -4116,6 +4669,7 @@ exports[`Materials Api update() parse the returned data correctly (with #6) 1`] 
   "sub_category_id": 1,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:15:00",
   "weight": /* Decimal Instance => */ "4.8",
 }
@@ -4137,13 +4691,20 @@ exports[`Materials Api update() parse the returned data correctly (with #7) 1`] 
   "origin_country": null,
   "out_of_order_quantity": 0,
   "park_id": 2,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 2,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -4162,6 +4723,7 @@ exports[`Materials Api update() parse the returned data correctly (with #7) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": null,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:16:00",
   "weight": null,
 }
@@ -4183,13 +4745,20 @@ exports[`Materials Api update() parse the returned data correctly (with #8) 1`] 
   "origin_country": /* Country Instance => */ "FR",
   "out_of_order_quantity": 0,
   "park_id": 1,
+  "parks_quantity": [
+    {
+      "available": 2,
+      "id": 1,
+      "uncertain": 0,
+    },
+  ],
   "picture": null,
   "properties": [
     {
       "entities": [
         "material",
       ],
-      "id": 7,
+      "id": 9,
       "name": "Lieu d'usage",
       "options": [
         "Intérieur",
@@ -4208,6 +4777,7 @@ exports[`Materials Api update() parse the returned data correctly (with #8) 1`] 
   "sub_category_id": null,
   "tags": [],
   "tax_id": 1,
+  "uncertain_quantity": 0,
   "updated_at": /* DateTime Instance => */ "2021-02-12 23:18:00",
   "weight": null,
 }

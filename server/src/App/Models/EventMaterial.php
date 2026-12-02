@@ -4,8 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Concerns\AsPivot;
@@ -18,6 +17,8 @@ use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\StrictTaxRegime;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Validation\Validator as V;
 use Respect\Validation\Rules as Rule;
 
@@ -38,7 +39,9 @@ use Respect\Validation\Rules as Rule;
  * @property string $name
  * @property string $reference
  * @property-read int|null $category_id
+ * @property-read string|null $description
  * @property-read bool $is_discountable
+ * @property-read bool $is_hidden_on_bill
  * @property int $quantity
  * @property int $quantity_missing
  * @property Decimal|null $unit_price
@@ -66,8 +69,9 @@ use Respect\Validation\Rules as Rule;
  * @property int|null $quantity_returned_broken
  * @property-read bool $is_departure_inventory_filled
  * @property-read bool $is_return_inventory_filled
- * @property-read bool $is_deleted
+ * @property-read bool $is_trashed
  */
+#[Table('event_materials', timestamps: false)]
 final class EventMaterial extends BaseModel implements Serializable
 {
     use AsPivot;
@@ -75,11 +79,8 @@ final class EventMaterial extends BaseModel implements Serializable
     use TransientAttributes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_WITH_QUANTITY_MISSING = 'with-quantity-missing';
-
-    protected $table = 'event_materials';
-    public $timestamps = false;
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_WITH_QUANTITY_MISSING = 'with-quantity-missing';
 
     protected $attributes = [
         'departure_comment' => null,
@@ -93,22 +94,22 @@ final class EventMaterial extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'event_id' => V::custom([$this, 'checkEventId']),
-            'material_id' => V::custom([$this, 'checkMaterialId']),
+            'event_id' => V::custom($this->checkEventId(...)),
+            'material_id' => V::custom($this->checkMaterialId(...)),
             'name' => V::notEmpty()->length(2, 191),
             'reference' => V::notEmpty()->alnum('.,-+/_ ')->length(2, 64),
             'quantity' => V::intVal()->min(1)->max(65_000),
-            'unit_price' => V::custom([$this, 'checkUnitPrice']),
-            'unit_replacement_price' => V::custom([$this, 'checkUnitReplacementPrice']),
-            'degressive_rate' => V::custom([$this, 'checkDegressiveRate']),
-            'discount_rate' => V::custom([$this, 'checkDiscountRate']),
-            'tax_regime' => V::custom([$this, 'checkTaxRegime']),
-            'tax_exemption_code' => V::custom([$this, 'checkTaxExemptionCode']),
-            'tax_id' => V::custom([$this, 'checkTaxId']),
-            'taxes' => V::custom([$this, 'checkTaxes']),
-            'quantity_departed' => V::custom([$this, 'checkQuantityDeparted']),
-            'quantity_returned' => V::custom([$this, 'checkQuantityReturned']),
-            'quantity_returned_broken' => V::custom([$this, 'checkQuantityReturnedBroken']),
+            'unit_price' => V::custom($this->checkUnitPrice(...)),
+            'unit_replacement_price' => V::custom($this->checkUnitReplacementPrice(...)),
+            'degressive_rate' => V::custom($this->checkDegressiveRate(...)),
+            'discount_rate' => V::custom($this->checkDiscountRate(...)),
+            'tax_regime' => V::custom($this->checkTaxRegime(...)),
+            'tax_exemption_code' => V::custom($this->checkTaxExemptionCode(...)),
+            'tax_id' => V::custom($this->checkTaxId(...)),
+            'taxes' => V::custom($this->checkTaxes(...)),
+            'quantity_departed' => V::custom($this->checkQuantityDeparted(...)),
+            'quantity_returned' => V::custom($this->checkQuantityReturned(...)),
+            'quantity_returned_broken' => V::custom($this->checkQuantityReturnedBroken(...)),
         ];
     }
 
@@ -118,7 +119,7 @@ final class EventMaterial extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkEventId(mixed $value)
+    protected function checkEventId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -137,7 +138,7 @@ final class EventMaterial extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkMaterialId(mixed $value)
+    protected function checkMaterialId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -170,7 +171,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return !$alreadyExists ?: 'material-already-in-event';
     }
 
-    public function checkUnitPrice(mixed $value)
+    protected function checkUnitPrice(mixed $value): mixed
     {
         // - L'événement parent n'est pas récupérable, on est obligé
         //   de faire une vérification peu précise.
@@ -196,7 +197,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $isValid ?: 'invalid-positive-amount';
     }
 
-    public function checkUnitReplacementPrice(mixed $value)
+    protected function checkUnitReplacementPrice(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -213,7 +214,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $isValid ?: 'invalid-positive-amount';
     }
 
-    public function checkDegressiveRate(mixed $value)
+    protected function checkDegressiveRate(mixed $value): mixed
     {
         // - L'événement parent n'est pas récupérable, on est obligé
         //   de faire une vérification peu précise.
@@ -222,7 +223,7 @@ final class EventMaterial extends BaseModel implements Serializable
                 return true;
             }
 
-        // - Sinon, seules les réservations avec facturation activée sont concernées.
+        // - Sinon, seuls les événements avec facturation activée sont concernés.
         } elseif (!$this->event->is_billable) {
             return V::nullType();
         }
@@ -237,7 +238,7 @@ final class EventMaterial extends BaseModel implements Serializable
         );
     }
 
-    public function checkDiscountRate(mixed $value)
+    protected function checkDiscountRate(mixed $value): mixed
     {
         // - L'événement parent n'est pas récupérable, on est obligé
         //   de faire une vérification peu précise.
@@ -246,7 +247,7 @@ final class EventMaterial extends BaseModel implements Serializable
                 return true;
             }
 
-        // - Sinon, seules les réservations avec facturation activée sont concernées.
+        // - Sinon, seuls les événements avec facturation activée sont concernés.
         } elseif (!$this->event->is_billable) {
             return V::nullType();
         }
@@ -287,7 +288,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $value->isZero() || $material->is_discountable;
     }
 
-    public function checkTaxRegime()
+    protected function checkTaxRegime(): mixed
     {
         // - Les événements avec facturation désactivée ou avec régime de
         //   taxe global ne peuvent pas avoir de taxe par ligne.
@@ -321,7 +322,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return V::in($allowedRegimes);
     }
 
-    public function checkTaxExemptionCode(mixed $value)
+    protected function checkTaxExemptionCode(mixed $value): mixed
     {
         // - Les événements avec facturation désactivée ou avec régime de
         //   taxe global ne peuvent pas avoir de taxe par ligne.
@@ -362,7 +363,7 @@ final class EventMaterial extends BaseModel implements Serializable
         ));
     }
 
-    public function checkTaxId(mixed $value)
+    protected function checkTaxId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -390,7 +391,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $isFillable ? Tax::includes($value) : V::nullType();
     }
 
-    public function checkTaxes(mixed $value)
+    protected function checkTaxes(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -446,8 +447,8 @@ final class EventMaterial extends BaseModel implements Serializable
 
                 return (
                     $allowedRates === null ||
-                    Arr::some($allowedRates, static fn ($allowedRate) => (
-                        Decimal::of($allowedRate)->isEqualTo($subValue)
+                    Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                        $allowedRate->isEqualTo($subValue)
                     ))
                 );
             })),
@@ -455,7 +456,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $schema->validate($value);
     }
 
-    public function checkQuantityDeparted(mixed $value)
+    protected function checkQuantityDeparted(mixed $value): mixed
     {
         $quantityChecker = V::intVal()->min(0);
 
@@ -496,7 +497,7 @@ final class EventMaterial extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkQuantityReturned(mixed $value)
+    protected function checkQuantityReturned(mixed $value): mixed
     {
         $quantityChecker = V::intVal()->min(0);
         if (V::intVal()->min(1)->validate($this->getAttributeUnsafeValue('quantity'))) {
@@ -505,7 +506,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return V::anyOf(V::nullType(), $quantityChecker)->validate($value);
     }
 
-    public function checkQuantityReturnedBroken(mixed $value)
+    protected function checkQuantityReturnedBroken(mixed $value): mixed
     {
         $quantityChecker = V::intVal()->min(0);
         if (V::intVal()->min(1)->validate($this->getAttributeUnsafeValue('quantity'))) {
@@ -534,18 +535,21 @@ final class EventMaterial extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class)
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Material, $this> */
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class)
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Tax, $this> */
     public function tax(): BelongsTo
     {
         return $this->belongsTo(Tax::class, 'tax_id');
@@ -586,7 +590,7 @@ final class EventMaterial extends BaseModel implements Serializable
         'departure_comment' => 'string',
     ];
 
-    public function getIsDiscountableAttribute(): bool
+    protected function getIsDiscountableAttribute(): bool
     {
         // - S'il y a déjà une remise enregistrée pour ce matériel d'événement, on
         //   considère qu'il est remisable (peu importe que le matériel d'origine ait
@@ -604,7 +608,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $this->material->is_discountable;
     }
 
-    public function getCategoryIdAttribute(): int|null
+    protected function getCategoryIdAttribute(): int|null
     {
         if (!$this->material) {
             throw new \LogicException(
@@ -615,7 +619,29 @@ final class EventMaterial extends BaseModel implements Serializable
         return $this->material->category_id;
     }
 
-    public function getUnitPricePeriodAttribute(): Decimal|null
+    protected function getDescriptionAttribute(): string|null
+    {
+        if (!$this->material) {
+            throw new \LogicException(
+                'The event material\'s related material is missing, ' .
+                'this relation should always be defined.',
+            );
+        }
+        return $this->material->description;
+    }
+
+    protected function getIsHiddenOnBillAttribute(): bool
+    {
+        if (!$this->material) {
+            throw new \LogicException(
+                'The event material\'s related material is missing, ' .
+                'this relation should always be defined.',
+            );
+        }
+        return $this->material->is_hidden_on_bill;
+    }
+
+    protected function getUnitPricePeriodAttribute(): Decimal|null
     {
         if (!$this->event->is_billable) {
             return null;
@@ -627,7 +653,7 @@ final class EventMaterial extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalWithoutDiscountAttribute(): Decimal|null
+    protected function getTotalWithoutDiscountAttribute(): Decimal|null
     {
         if (!$this->event->is_billable) {
             return null;
@@ -639,7 +665,7 @@ final class EventMaterial extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalDiscountAttribute(): Decimal|null
+    protected function getTotalDiscountAttribute(): Decimal|null
     {
         if (!$this->event->is_billable) {
             return null;
@@ -651,7 +677,7 @@ final class EventMaterial extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalWithoutTaxesAttribute(): Decimal|null
+    protected function getTotalWithoutTaxesAttribute(): Decimal|null
     {
         if (!$this->event->is_billable) {
             return null;
@@ -663,7 +689,7 @@ final class EventMaterial extends BaseModel implements Serializable
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getDefaultTaxRegimeAttribute(): string|null
+    protected function getDefaultTaxRegimeAttribute(): string|null
     {
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
             return null;
@@ -683,7 +709,7 @@ final class EventMaterial extends BaseModel implements Serializable
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getDefaultTaxExemptionCodeAttribute(): string|null
+    protected function getDefaultTaxExemptionCodeAttribute(): string|null
     {
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
             return null;
@@ -702,7 +728,7 @@ final class EventMaterial extends BaseModel implements Serializable
             : null;
     }
 
-    public function getDefaultTaxIdAttribute(): int|null
+    protected function getDefaultTaxIdAttribute(): int|null
     {
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
             return null;
@@ -716,7 +742,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $this->material->tax?->id;
     }
 
-    public function getDefaultTaxAttribute(): Tax|null
+    protected function getDefaultTaxAttribute(): Tax|null
     {
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
             return null;
@@ -731,17 +757,21 @@ final class EventMaterial extends BaseModel implements Serializable
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getTaxRegimeAttribute(mixed $value): string|null
+    protected function getTaxRegimeAttribute(mixed $value): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
             return null;
         }
-        return $value;
+
+        // - Une ligne enregistrée alors qu'une exemption globale était
+        //   active n'a pas de régime de taxe : L'exemption ayant été
+        //   levée depuis, on retombe sur le régime par défaut.
+        return $value ?? $this->default_tax_regime;
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getTaxExemptionCodeAttribute(mixed $value): string|null
+    protected function getTaxExemptionCodeAttribute(mixed $value): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
@@ -753,10 +783,13 @@ final class EventMaterial extends BaseModel implements Serializable
             return null;
         }
 
-        return $value;
+        // - Si le régime a été déduit, le code d'exemption
+        //   doit l'être aussi pour rester cohérent avec lui.
+        $rawRegime = $this->getAttributeFromArray('tax_regime');
+        return $rawRegime === null ? $this->default_tax_exemption_code : $value;
     }
 
-    public function getTaxIdAttribute(mixed $value): int|null
+    protected function getTaxIdAttribute(mixed $value): int|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
@@ -771,7 +804,7 @@ final class EventMaterial extends BaseModel implements Serializable
         return $this->castAttribute('tax_id', $value);
     }
 
-    public function getTaxAttribute(): Tax|null
+    protected function getTaxAttribute(): Tax|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
@@ -787,7 +820,7 @@ final class EventMaterial extends BaseModel implements Serializable
     }
 
     /** @return list<TaxData>|null */
-    public function getTaxesAttribute(mixed $value): array|null
+    protected function getTaxesAttribute(mixed $value): array|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if (!$this->event->is_billable || $this->event->global_tax_regime !== null) {
@@ -812,7 +845,7 @@ final class EventMaterial extends BaseModel implements Serializable
         );
     }
 
-    public function getTotalReplacementPriceAttribute(): Decimal|null
+    protected function getTotalReplacementPriceAttribute(): Decimal|null
     {
         if ($this->unit_replacement_price === null) {
             return null;
@@ -823,7 +856,7 @@ final class EventMaterial extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::UNNECESSARY);
     }
 
-    public function getTotalWeightAttribute(): Decimal|null
+    protected function getTotalWeightAttribute(): Decimal
     {
         if (!$this->material) {
             throw new \LogicException(
@@ -841,12 +874,12 @@ final class EventMaterial extends BaseModel implements Serializable
         return $totalWeight->toScale(3, RoundingMode::UNNECESSARY);
     }
 
-    public function getMaterialAttribute(): Material
+    protected function getMaterialAttribute(): Material
     {
         return $this->getRelationValue('material');
     }
 
-    public function getQuantityDepartedAttribute(mixed $value): int|null
+    protected function getQuantityDepartedAttribute(mixed $value): int|null
     {
         // - Si l'inventaire de départ est marqué comme terminé, on
         //   considère que tout est parti, même si `quantity_departed`
@@ -856,7 +889,7 @@ final class EventMaterial extends BaseModel implements Serializable
             : $this->quantity;
     }
 
-    public function getQuantityMissingAttribute(): int
+    protected function getQuantityMissingAttribute(): int
     {
         if (!$this->hasTransientAttribute('quantity_missing')) {
             throw new \LogicException(
@@ -867,12 +900,12 @@ final class EventMaterial extends BaseModel implements Serializable
         return $this->getTransientAttribute('quantity_missing');
     }
 
-    public function getIsDepartureInventoryFilledAttribute(): bool
+    protected function getIsDepartureInventoryFilledAttribute(): bool
     {
         return $this->quantity_departed === $this->quantity;
     }
 
-    public function getIsReturnInventoryFilledAttribute(): bool
+    protected function getIsReturnInventoryFilledAttribute(): bool
     {
         return (
             $this->quantity_returned !== null &&
@@ -880,7 +913,7 @@ final class EventMaterial extends BaseModel implements Serializable
         );
     }
 
-    public function getIsDeletedAttribute(): bool
+    protected function getIsTrashedAttribute(): bool
     {
         if (!$this->material) {
             throw new \LogicException(
@@ -888,7 +921,7 @@ final class EventMaterial extends BaseModel implements Serializable
                 'this relation should always be defined.',
             );
         }
-        return $this->material->is_deleted;
+        return $this->material->is_trashed;
     }
 
     // ------------------------------------------------------
@@ -916,14 +949,14 @@ final class EventMaterial extends BaseModel implements Serializable
         'departure_comment',
     ];
 
-    public function setTaxesAttribute(mixed $value): void
+    protected function setTaxesAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('taxes', $value) : null;
         $this->attributes['taxes'] = $value;
     }
 
-    public function setQuantityMissingAttribute(int $value): void
+    protected function setQuantityMissingAttribute(int $value): void
     {
         $this->setTransientAttribute('quantity_missing', $value);
     }
@@ -968,7 +1001,7 @@ final class EventMaterial extends BaseModel implements Serializable
         $material = tap(clone $this->material, function (Material $material) {
             $material->context = $this->event;
         });
-        $data['material'] = $material->serialize(Material::SERIALIZE_WITH_CONTEXT_EXCERPT);
+        $data['material'] = $material->serialize(Material::SERIALIZE_WITH_CONTEXT);
 
         return $data
             ->set('id', $eventMaterial->material_id)

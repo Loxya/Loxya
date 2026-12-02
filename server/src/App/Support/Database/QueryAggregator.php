@@ -16,6 +16,7 @@ final class QueryAggregator
     /** @var Collection<array-key, Relation|Builder|CoreBuilder> */
     protected Collection $queries;
 
+    /** @var list<array{0: string|array<string, string>, 1: string}> */
     protected array $orders = [];
 
     /**
@@ -50,8 +51,6 @@ final class QueryAggregator
 
     /**
      * Les éléments de l'agrégat, sous forme de collection.
-     *
-     * @return Collection
      */
     public function get(): Collection
     {
@@ -81,18 +80,25 @@ final class QueryAggregator
     /**
      * Ajoute un `order by` à l'agrégat.
      *
-     * Attention, la/les colonne(s) doivent être présentes dans chaque éléments de l'agrégat.
+     * Attention, la colonne doit être présente dans chaque élément de l'agrégat. Si les modèles
+     * de l'agrégat ne partagent pas le même nom de colonne pour ce tri, `$column` peut être un
+     * mapping `nom de la classe du modèle => colonne réelle à utiliser pour ce modèle`.
+     *
+     * @param string|array<string, string> $column
+     * @param \SortDirection|'asc'|'desc'  $direction
      *
      * @throws \InvalidArgumentException
      */
-    public function orderBy(string $column, $direction = 'asc'): static
-    {
-        $direction = strtolower($direction);
-
-        if (!in_array($direction, ['asc', 'desc'], true)) {
-            throw new \InvalidArgumentException('Order direction must be "asc" or "desc".');
-        }
-
+    public function orderBy(string|array $column, \SortDirection|string $direction = \SortDirection::Ascending): static {
+        $direction = match (true) {
+            $direction instanceof \SortDirection => match ($direction) {
+                \SortDirection::Ascending => 'asc',
+                \SortDirection::Descending => 'desc',
+            },
+            strtolower($direction) === 'asc' => 'asc',
+            strtolower($direction) === 'desc' => 'desc',
+            default => throw new \InvalidArgumentException("Invalid order direction."),
+        };
         $this->orders[] = [$column, $direction];
 
         return $this;
@@ -100,10 +106,12 @@ final class QueryAggregator
 
     /**
      * Ajout d'un `order by` descendant à l'agrégat.
+     *
+     * @param string|array<string, string> $column
      */
-    public function orderByDesc(string $column): static
+    public function orderByDesc(string|array $column): static
     {
-        return $this->orderBy($column, 'desc');
+        return $this->orderBy($column, \SortDirection::Descending);
     }
 
     /**
@@ -127,8 +135,9 @@ final class QueryAggregator
                         sprintf('%s.id', $alias),
                     ]);
 
-                foreach ($this->orders as $order) {
-                    $unionQuery->addSelect(sprintf('%s.%s', $alias, $order[0]));
+                foreach ($this->orders as [$rawColumn]) {
+                    $column = is_array($rawColumn) ? $rawColumn[$modelClass] : $rawColumn;
+                    $unionQuery->addSelect(sprintf('%s.%s', $alias, $column));
                 }
 
                 return $unionQuery;
@@ -147,13 +156,14 @@ final class QueryAggregator
             $unionQueries->reorder();
         }
 
-        foreach ($this->orders as $order) {
-            $unionQueries = $unionQueries->orderBy($order[0], $order[1]);
+        foreach ($this->orders as [$rawColumn, $direction]) {
+            $column = is_array($rawColumn) ? $rawColumn[$this->queries->keys()->first()] : $rawColumn;
+            $unionQueries = $unionQueries->orderBy($column, $direction);
         }
 
         $unionQueries = $unionQueries
-            ->orderBy('id', 'asc')
-            ->orderBy('entity', 'asc');
+            ->orderBy('id', \SortDirection::Ascending)
+            ->orderBy('entity', \SortDirection::Ascending);
 
         /** @var LengthAwarePaginator $pagination */
         $pagination = $unionQueries->paginate($perPage, ['id', 'entity'], $pageName, $page);

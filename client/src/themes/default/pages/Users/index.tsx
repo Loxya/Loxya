@@ -301,7 +301,7 @@ const Users = defineComponent({
                 text: isSoft
                     ? __('page.users.confirm-delete')
                     : __('page.users.confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('yes-trash')
                     : __('yes-permanently-delete'),
             });
@@ -326,7 +326,7 @@ const Users = defineComponent({
 
             const isConfirmed = await confirm({
                 text: __('page.users.confirm-restore'),
-                confirmButtonText: __('yes-restore'),
+                action: __('yes-restore'),
             });
             if (!isConfirmed) {
                 return;

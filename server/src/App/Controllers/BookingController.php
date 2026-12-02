@@ -12,10 +12,13 @@ use Loxya\Errors\Enums\ApiErrorCode;
 use Loxya\Errors\Exception\ApiBadRequestException;
 use Loxya\Errors\Exception\HttpUnprocessableEntityException;
 use Loxya\Http\Request;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Event;
 use Loxya\Models\Park;
+use Loxya\Services\Auth;
 use Loxya\Services\Logger;
 use Loxya\Services\Mailer;
+use Loxya\Support\Arr;
 use Loxya\Support\Database\QueryAggregator;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpBadRequestException;
@@ -24,9 +27,9 @@ use Slim\Http\Response;
 
 final class BookingController extends BaseController
 {
-    public const MAX_GET_ALL_PER_PAGE = 30;
+    public const int MAX_GET_ALL_PER_PAGE = 30;
 
-    public const BOOKING_TYPES = [
+    public const array BOOKING_TYPES = [
         Event::TYPE => Event::class,
     ];
 
@@ -99,6 +102,17 @@ final class BookingController extends BaseController
             throw new HttpBadRequestException($request, "No data was provided.");
         }
 
+        // - Le groupe "scheduling" n'a pas accès à la facturation : les données
+        //   de facturation éventuellement fournies sont ignorées.
+        if (Auth::is(Group::SCHEDULING)) {
+            $rawMaterials = array_map(
+                static fn ($materialData) => (
+                    Arr::only((array) $materialData, ['id', 'quantity'])
+                ),
+                $rawMaterials,
+            );
+        }
+
         try {
             $booking->syncMaterials($rawMaterials);
         } catch (\LengthException $e) {
@@ -146,20 +160,25 @@ final class BookingController extends BaseController
 
     protected function getAllPaginated(Request $request, Response $response): ResponseInterface
     {
-        $orderBy = $request->getStringQueryParam('orderBy', 'mobilization_start_date');
         $ascending = $request->getBooleanQueryParam('ascending');
-        $limit = $request->getIntegerQueryParam('limit');
         $search = $request->getSearchArrayQueryParam('search');
         $categoryId = $request->getQueryParam('category');
         $parkId = $request->getIntegerQueryParam('park');
         $period = $request->getPeriodQueryParam('period');
         $endingToday = $request->getBooleanQueryParam('endingToday', false);
+        $limit = $request->getIntegerQueryParam('limit', self::MAX_GET_ALL_PER_PAGE);
         $returnInventoryTodo = $request->getBooleanQueryParam('returnInventoryTodo', false);
         $notConfirmed = $request->getBooleanQueryParam('notConfirmed', false);
         $archived = $request->getBooleanQueryParam('archived', false);
+        $orderBy = $request->getRawEnumQueryParam(
+            'orderBy',
+            ['mobilization_start_date', 'operation_start_date'],
+            'mobilization_start_date',
+        );
 
         $queries = [];
         $queries[Event::class] = Event::query()
+            ->prepareSerialize(Event::SERIALIZE_BOOKING_EXCERPT)
             ->when($categoryId === 'uncategorized' || is_numeric($categoryId), static fn (Builder $builder) => (
                 $builder->whereHas('materials', static fn (Builder $eventMaterialQuery) => (
                     $eventMaterialQuery->whereHas('material', static fn (Builder $materialQuery) => (
@@ -174,10 +193,11 @@ final class BookingController extends BaseController
             ))
             ->when($notConfirmed, static fn (Builder $builder) => (
                 $builder->where('is_confirmed', false)
-            ))
-            ->with(['materials', 'beneficiaries', 'technicians']);
+            ));
 
-        $query = (new QueryAggregator())->orderBy($orderBy, $ascending ? 'asc' : 'desc');
+        $query = (new QueryAggregator())->orderBy($orderBy, (
+            $ascending ? \SortDirection::Ascending : \SortDirection::Descending
+        ));
         foreach ($queries as $modelClass => $modelQuery) {
             $modelQuery
                 ->when(
@@ -198,7 +218,6 @@ final class BookingController extends BaseController
             $query->add($modelClass, $modelQuery);
         }
 
-        $limit = is_numeric($limit) ? (int) $limit : self::MAX_GET_ALL_PER_PAGE;
         $results = $this->paginate($request, $query, min($limit, self::MAX_GET_ALL_PER_PAGE));
 
         $useMultipleParks = Park::count() > 1;
@@ -223,7 +242,7 @@ final class BookingController extends BaseController
         if ($period === null) {
             throw new HttpException(
                 $request,
-                sprintf('The period is required for non-paginated data.'),
+                'The period is required for non-paginated data.',
                 StatusCode::STATUS_NOT_ACCEPTABLE,
             );
         }

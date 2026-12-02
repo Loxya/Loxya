@@ -14,7 +14,7 @@ import type {
 
 const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingData): boolean => {
     // - Si les remises globales ne sont pas identiques, il y a changement.
-    if (!before.global_discount_rate.equals(after.global_discount_rate)) {
+    if (!before.global_discount_rate.isEqualTo(after.global_discount_rate)) {
         return true;
     }
 
@@ -33,8 +33,8 @@ const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingD
                 }
 
                 const hasBaseDataChanged = (
-                    !beforeMaterial.discount_rate.equals(afterMaterial.discount_rate) ||
-                    !beforeMaterial.unit_price.equals(afterMaterial.unit_price) ||
+                    !beforeMaterial.discount_rate.isEqualTo(afterMaterial.discount_rate) ||
+                    !beforeMaterial.unit_price.isEqualTo(afterMaterial.unit_price) ||
                     beforeMaterial.tax_regime !== afterMaterial.tax_regime ||
                     beforeMaterial.tax_exemption_code !== afterMaterial.tax_exemption_code ||
                     beforeMaterial.tax_id !== afterMaterial.tax_id
@@ -63,7 +63,7 @@ const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingD
                             const beforeTax = taxesBefore.find(
                                 (_beforeTax: BillingLineTaxData) => (
                                     _beforeTax.name === afterTax.name &&
-                                    _beforeTax.value.equals(afterTax.value)
+                                    _beforeTax.value.isEqualTo(afterTax.value)
                                 ),
                             );
                             return beforeTax === undefined;
@@ -101,7 +101,7 @@ const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingD
                     beforeExtra.description !== afterExtra.description ||
                     beforeExtra.quantity !== afterExtra.quantity ||
                     beforeExtra.is_service !== afterExtra.is_service ||
-                    !beforeExtra.discount_rate.equals(afterExtra.discount_rate) ||
+                    !beforeExtra.discount_rate.isEqualTo(afterExtra.discount_rate) ||
                     beforeExtra.tax_regime !== afterExtra.tax_regime ||
                     beforeExtra.tax_exemption_code !== afterExtra.tax_exemption_code ||
                     beforeExtra.tax_id !== afterExtra.tax_id
@@ -116,7 +116,7 @@ const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingD
                     (beforeExtra.unit_price !== null && afterExtra.unit_price === null) ||
                     (
                         beforeExtra.unit_price !== null && afterExtra.unit_price !== null &&
-                        !beforeExtra.unit_price.equals(afterExtra.unit_price)
+                        !beforeExtra.unit_price.isEqualTo(afterExtra.unit_price)
                     )
                 ) {
                     return true;
@@ -142,7 +142,7 @@ const hasBillingChanged = (before: RawBillingData | BillingData, after: BillingD
                             const beforeTax = taxesBefore.find(
                                 (_beforeTax: BillingLineTaxData) => (
                                     _beforeTax.name === afterTax.name &&
-                                    _beforeTax.value.equals(afterTax.value)
+                                    _beforeTax.value.isEqualTo(afterTax.value)
                                 ),
                             );
                             return beforeTax === undefined;

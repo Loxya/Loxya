@@ -35,7 +35,7 @@ type Props<T extends Choices = Choices> = {
     value: T[number]['value'],
 
     /**
-     * La taille des boutons ({@see {@link Size}}).
+     * La taille des boutons (voir {@link Size}).
      *
      * @default Size.DEFAULT
      */
@@ -65,7 +65,7 @@ const SwitchHero = defineComponent({
             required: true,
             validator: (value: unknown) => {
                 const schema = z.tuple([ChoiceSchema, ChoiceSchema]);
-                return schema.safeParse(value).success;
+                return schema.validate(value);
             },
         },
         value: {

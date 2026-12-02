@@ -26,6 +26,27 @@ interface BuyerInterface
     public function isBuyerPublicEntity(): bool;
 
     /**
+     * L'acheteur est-il une association ?
+     *
+     * @return bool `true` si l'acheteur est une association, `false` sinon.
+     */
+    public function isBuyerAssociation(): bool;
+
+    /**
+     * L'acheteur est-il une entité sans immatriculation ?
+     *
+     * @return bool `true` si l'acheteur n'est pas immatriculé, `false` sinon.
+     */
+    public function isBuyerUnregistered(): bool;
+
+    /**
+     * L'acheteur a-t-il été déclaré non assujetti à la T.V.A. ?
+     *
+     * @return bool `true` si l'acheteur n'est pas assujetti, `false` sinon.
+     */
+    public function isBuyerVatExempted(): bool;
+
+    /**
      * Retourne le prénom de l'acheteur ou du contact dans une entreprise acheteuse.
      *
      * @return string|null Le prénom, ou `null` s'il n'est pas défini.
@@ -52,6 +73,13 @@ interface BuyerInterface
      * @return string|null Le numéro d'enregistrement (SIRET, BCE, ...), ou `null` s'il n'est pas défini.
      */
     public function getBuyerRegistrationId(): string|null;
+
+    /**
+     * Retourne l'identifiant d'association de l'acheteur, uniquement si c'est une association.
+     *
+     * @return string|null L'identifiant d'association, ou `null` s'il n'est pas défini.
+     */
+    public function getBuyerAssociationIdentifier(): string|null;
 
     /**
      * Retourne le numéro de T.V.A. de l'acheteur, uniquement si c'est une entreprise.

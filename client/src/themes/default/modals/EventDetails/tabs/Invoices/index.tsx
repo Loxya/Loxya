@@ -173,7 +173,7 @@ const EventDetailsInvoices = defineComponent({
                     updatedInvoice = updated;
                 },
                 onDeleted: () => { isDeleted = true; },
-                onCreditNoteCreated: () => { shouldRefetch = true; },
+                onCancellationCreated: () => { shouldRefetch = true; },
                 onRequestOpen: (kind, id): void => {
                     nextOpen = { kind, id };
                 },

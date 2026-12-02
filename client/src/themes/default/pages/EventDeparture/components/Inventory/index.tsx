@@ -107,7 +107,13 @@ const EventDepartureInventory = defineComponent({
         awaitedMaterials(): Array<AwaitedMaterial<false>> {
             return this.event.materials.map(
                 (eventMaterial: EventMaterial): AwaitedMaterial<false> => {
-                    const { id, name, reference, quantity, material } = eventMaterial;
+                    const {
+                        id,
+                        name,
+                        reference,
+                        quantity,
+                        material,
+                    } = eventMaterial;
 
                     return {
                         id,
@@ -116,6 +122,7 @@ const EventDepartureInventory = defineComponent({
                         category_id: material.category_id,
                         sub_category_id: material.sub_category_id,
                         tags: material.tags,
+                        properties: material.properties,
                         park_id: material.park_id,
                         awaitedQuantity: quantity,
                     };
@@ -125,8 +132,8 @@ const EventDepartureInventory = defineComponent({
 
         isComplete(): boolean {
             return this.awaitedMaterials.every((material: AwaitedMaterial) => {
-                const materialInventory = this.inventory.find(({ id }: InventoryMaterial) => material.id === id);
-                return materialInventory ? materialInventory.actual === material.awaitedQuantity : false;
+                const _inventory = this.inventory.find(({ id }: InventoryMaterial) => material.id === id);
+                return _inventory !== undefined && _inventory.actual === material.awaitedQuantity;
             });
         },
 
@@ -272,8 +279,8 @@ const EventDepartureInventory = defineComponent({
                     materials={awaitedMaterials}
                     displayGroup={displayGroup}
                     errors={errors ?? undefined}
-                    onChange={handleChange}
                     locked={isDone || [InventoryLock.STATE]}
+                    onChange={handleChange}
                     withComments
                     strict
                 />

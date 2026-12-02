@@ -1,0 +1,92 @@
+[
+    {
+        "id": 21,
+        "xid": "8893a7fb-d9fc-47f3-9a63-4d53b6d4e968",
+        "reporting_id": 1,
+        "date": "2020-06-16 12:30:50",
+        "status": "SUBMITTED",
+        "payload": null,
+        "created_at": "2020-06-16 12:30:50"
+    },
+    {
+        "id": 2,
+        "xid": "657b3afa-2233-4994-b108-53b30d90e7b3",
+        "reporting_id": 1,
+        "date": "2020-06-16 12:30:55",
+        "status": "ISSUED",
+        "payload": null,
+        "created_at": "2020-06-16 12:30:55"
+    },
+    {
+        "id": 3,
+        "xid": "3248d0c3-58df-4e88-82a2-5adf4d8dcc68",
+        "reporting_id": 1,
+        "date": "2020-06-16 12:30:55",
+        "status": "RECEIVED",
+        "payload": null,
+        "created_at": "2020-06-16 12:30:55"
+    },
+    {
+        "id": 4,
+        "xid": "5c29866d-4928-48d3-8f1f-3a4bd381f8a9",
+        "reporting_id": 1,
+        "date": "2020-06-16 13:00:00",
+        "status": "APPROVED",
+        "payload": null,
+        "created_at": "2020-06-16 13:00:00"
+    },
+    {
+        "id": 5,
+        "xid": "500e2e36-48e2-4314-9062-e2c3fc0e8f66",
+        "reporting_id": 1,
+        "date": "2020-06-16 16:00:00",
+        "status": "PAYMENT_SENT",
+        "payload": null,
+        "created_at": "2020-06-16 16:00:00"
+    },
+    {
+        "id": 6,
+        "xid": "fa464814-eb3d-4cbe-ad8a-6032026f2fbb",
+        "reporting_id": 1,
+        "date": "2020-06-20 17:00:00",
+        "status": "PAYMENT_RECEIVED",
+        "payload": null,
+        "created_at": "2020-06-20 17:00:00"
+    },
+    {
+        "id": 7,
+        "xid": "a1d2f3b4-1111-4a2b-9c3d-100000000001",
+        "reporting_id": 3,
+        "date": "2021-06-01 10:00:05",
+        "status": "SUBMITTED",
+        "payload": null,
+        "created_at": "2021-06-01 10:00:05"
+    },
+    {
+        "id": 8,
+        "xid": "a1d2f3b4-1111-4a2b-9c3d-100000000002",
+        "reporting_id": 3,
+        "date": "2021-06-02 09:00:00",
+        "status": "REJECTED",
+        "payload": null,
+        "created_at": "2021-06-02 09:00:00"
+    },
+    {
+        "id": 9,
+        "xid": "a1d2f3b4-1111-4a2b-9c3d-100000000003",
+        "reporting_id": 4,
+        "date": "2021-02-15 10:00:05",
+        "status": "SUBMITTED",
+        "payload": null,
+        "created_at": "2021-02-15 10:00:05"
+    },
+    {
+        "id": 10,
+        "xid": "a1d2f3b4-1111-4a2b-9c3d-100000000004",
+        "reporting_id": 4,
+        "date": "2021-02-16 09:00:00",
+        "status": "APPROVED",
+        "payload": null,
+        "created_at": "2021-02-16 09:00:00"
+    }
+]

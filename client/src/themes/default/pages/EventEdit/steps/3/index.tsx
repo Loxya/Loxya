@@ -26,7 +26,7 @@ import AssignmentEdition from './modals/AssignmentEdition';
 import type { Role } from '@/stores/api/roles';
 import type { Filters } from './components/Filters';
 import type { PropType } from 'vue';
-import type { TechnicianWithEvents, TechnicianEvent } from '@/stores/api/technicians';
+import type { TechnicianWithAssignments, TechnicianEvent } from '@/stores/api/technicians';
 import type {
     EventDetails,
     EventTechnician,
@@ -46,7 +46,7 @@ type Props = {
 };
 
 type Data = {
-    technicians: TechnicianWithEvents[],
+    technicians: TechnicianWithAssignments[],
     isFetched: boolean,
     isLoading: boolean,
     hasCriticalError: boolean,
@@ -86,13 +86,13 @@ const EventEditStepTechnicians = defineComponent({
                 .setFullDays(false);
         },
 
-        filteredTechnicians(): TechnicianWithEvents[] {
+        filteredTechnicians(): TechnicianWithAssignments[] {
             const { technicians, filters } = this;
             const search = filters.search.filter(
                 (term: string) => term.trim().length > 1,
             );
 
-            return technicians.filter((technician: TechnicianWithEvents): boolean => {
+            return technicians.filter((technician: TechnicianWithAssignments): boolean => {
                 // - Recherche textuelle.
                 if (search.length > 0) {
                     const isMatching = search.some((term: string) => (
@@ -137,13 +137,17 @@ const EventEditStepTechnicians = defineComponent({
         },
 
         groups(): TimelineGroup[] {
-            return this.filteredTechnicians.map((technician: TechnicianWithEvents) => (
+            return this.filteredTechnicians.map((technician: TechnicianWithAssignments) => (
                 { id: technician.id, name: technician.full_name }
             ));
         },
 
         assignments(): TimelineItem[] {
             const { __, event } = this;
+
+            const withIcon = (iconName: string | null, text: string): string => (
+                iconName ? `<i class="fas fa-${iconName}"></i> ${text}` : text
+            );
 
             const eventSlots: TimelineItem[] = event.technicians.map((assignment: EventTechnician) => {
                 const eventInfos = (event.location ?? '').length > 0
@@ -166,8 +170,8 @@ const EventEditStepTechnicians = defineComponent({
                 };
             });
 
-            const otherSlots: TimelineItem[] = this.technicians.flatMap((technician: TechnicianWithEvents) => (
-                technician.events.map((assignment: TechnicianEvent) => {
+            const otherSlots: TimelineItem[] = this.technicians.flatMap((technician: TechnicianWithAssignments) => {
+                const events = technician.events.map((assignment: TechnicianEvent) => {
                     const eventInfos = (assignment.event.location ?? '').length > 0
                         ? `${assignment.event.title} (${assignment.event.location!})`
                         : assignment.event.title;
@@ -178,15 +182,17 @@ const EventEditStepTechnicians = defineComponent({
                         : formattedPeriod;
 
                     return {
-                        id: assignment.id,
-                        summary: `${eventInfos}\n${assignmentInfos}`,
+                        id: `event-${assignment.id}`,
+                        summary: withIcon('calendar-alt', `${eventInfos}\n${assignmentInfos}`),
                         period: assignment.period,
                         group: technician.id,
-                        type: 'background',
+                        type: 'background' as const,
                         editable: false,
                     };
-                })
-            ));
+                });
+
+                return events;
+            });
 
             return [...eventSlots, ...otherSlots];
         },
@@ -214,7 +220,7 @@ const EventEditStepTechnicians = defineComponent({
             }
         },
 
-        async handleCreateTechnicianAssignment(date: DateTime, technician: TechnicianWithEvents) {
+        async handleCreateTechnicianAssignment(date: DateTime, technician: TechnicianWithAssignments) {
             await this.$modal.show(AssignmentCreation, {
                 event: this.event,
                 technician,
@@ -260,8 +266,8 @@ const EventEditStepTechnicians = defineComponent({
             }
 
             const requestedTime = event.snappedTime;
-            const technician: TechnicianWithEvents | undefined = this.technicians.find(
-                ({ id }: TechnicianWithEvents) => id === event.group,
+            const technician: TechnicianWithAssignments | undefined = this.technicians.find(
+                ({ id }: TechnicianWithAssignments) => id === event.group,
             );
             if (technician === undefined) {
                 return;
@@ -302,6 +308,8 @@ const EventEditStepTechnicians = defineComponent({
                     ({ id }: EventTechnician) => id === item.id,
                 );
                 if (!existingAssignment) {
+                    this.isLoading = false;
+                    finish(false);
                     return;
                 }
 
@@ -342,7 +350,7 @@ const EventEditStepTechnicians = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('technician-item.confirm-permanently-delete'),
-                confirmButtonText: __('global.yes-permanently-delete'),
+                action: __('global.yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 finish(false);

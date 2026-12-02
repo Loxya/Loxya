@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -28,20 +29,21 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Collection<array-key, Material> $materials
  * @property-read Collection<array-key, Property> $properties
  */
+#[Table('categories')]
 final class Category extends BaseModel implements Serializable
 {
     use Serializer;
 
     // - Types de sérialisation.
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
+            'name' => V::custom($this->checkName(...)),
         ];
     }
 
@@ -51,7 +53,7 @@ final class Category extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(2, 96)
@@ -73,18 +75,21 @@ final class Category extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<SubCategory, $this> */
     public function subCategories(): HasMany
     {
         return $this->hasMany(SubCategory::class)
             ->orderBy('name');
     }
 
+    /** @return HasMany<Material, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class)
             ->orderBy('id');
     }
 
+    /** @return BelongsToMany<Property, $this> */
     public function properties(): BelongsToMany
     {
         return $this->belongsToMany(Property::class, 'property_categories')
@@ -111,12 +116,12 @@ final class Category extends BaseModel implements Serializable
     ];
 
     /** @return Collection<array-key, SubCategory> */
-    public function getSubCategoriesAttribute(): Collection
+    protected function getSubCategoriesAttribute(): Collection
     {
         return $this->getRelationValue('subCategories');
     }
 
-    public function getHasSubCategoriesAttribute(): bool
+    protected function getHasSubCategoriesAttribute(): bool
     {
         return $this->subCategories->isNotEmpty();
     }
@@ -135,6 +140,7 @@ final class Category extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         return dbTransaction(function () use ($data) {

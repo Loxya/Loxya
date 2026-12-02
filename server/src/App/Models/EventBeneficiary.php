@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -13,22 +14,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Event $event
  * @property int $beneficiary_id
  * @property-read Beneficiary $beneficiary
+ * @property int $position
  */
+#[Table('event_beneficiaries')]
 final class EventBeneficiary extends BasePivot
 {
-    protected $table = 'event_beneficiaries';
-
     // ------------------------------------------------------
     // -
     // -    Relations
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
     }
 
+    /** @return BelongsTo<Beneficiary, $this> */
     public function beneficiary(): BelongsTo
     {
         return $this->belongsTo(Beneficiary::class);
@@ -43,5 +46,6 @@ final class EventBeneficiary extends BasePivot
     protected $casts = [
         'event_id' => 'integer',
         'beneficiary_id' => 'integer',
+        'position' => 'integer',
     ];
 }

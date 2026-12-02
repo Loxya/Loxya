@@ -199,15 +199,7 @@ const EventDeparture = defineComponent({
                 return false;
             }
 
-            return (
-                // - Un événement archivé n'est pas modifiable.
-                !this.event.is_archived &&
-
-                // - Un événement ne peut être modifié que si son inventaire de retour
-                //   n'a pas été effectué (sans quoi celui-ci n'aurait plus aucun sens,
-                //   d'autant que le stock global a pu être impacté suite à cet inventaire).
-                !this.event.is_return_inventory_done
-            );
+            return this.event.is_editable;
         },
 
         isComplete(): boolean {
@@ -217,8 +209,8 @@ const EventDeparture = defineComponent({
 
             const { event, inventory } = this;
             return event.materials.every((material: EventMaterial) => {
-                const quantities = inventory.find(({ id }: InventoryMaterial) => material.id === id);
-                return quantities ? quantities.actual === material.quantity : false;
+                const _inventory = inventory.find(({ id }: InventoryMaterial) => material.id === id);
+                return _inventory !== undefined && _inventory.actual === material.quantity;
             });
         },
 
@@ -304,7 +296,7 @@ const EventDeparture = defineComponent({
 
             const isConfirmed = await confirm({
                 title: __('confirm-terminate-title'),
-                confirmButtonText: __('global.terminate-inventory'),
+                action: __('global.terminate-inventory'),
                 text: willMoveMobilizationStartDate
                     ? __('confirm-terminate-with-mobilization-adjustment-text')
                     : __('confirm-terminate-text'),
@@ -367,7 +359,7 @@ const EventDeparture = defineComponent({
             if (this.isDirty) {
                 const isConfirmed = await confirm({
                     title: __('confirm-unsaved-edit-material-title'),
-                    confirmButtonText: __('global.confirm'),
+                    action: __('global.confirm'),
                     text: __('confirm-unsaved-edit-material-text'),
                 });
                 if (!isConfirmed) {
@@ -578,7 +570,6 @@ const EventDeparture = defineComponent({
                     {isEditable && (
                         <Footer
                             class="EventDeparture__footer"
-                            event={event}
                             isSaving={isSaving}
                             canTerminate={canTerminate}
                             onSave={handleSave}

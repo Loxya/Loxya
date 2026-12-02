@@ -24,6 +24,7 @@ import type {
     DurationUnitsObjectType,
 } from '@/utils/rawDatetime';
 
+/** Une valeur utilisable comme valeur d'entrée. */
 export type DateTimeInput = string | number | DateTime | Date;
 
 /**

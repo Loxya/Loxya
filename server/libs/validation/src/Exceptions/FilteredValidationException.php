@@ -12,8 +12,9 @@ namespace Respect\Validation\Exceptions;
  */
 class FilteredValidationException extends ValidationException
 {
-    public const EXTRA = 'extra';
+    public const string EXTRA = 'extra';
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('additionalChars') ? self::EXTRA : self::STANDARD;

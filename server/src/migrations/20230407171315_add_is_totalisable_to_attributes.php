@@ -21,7 +21,7 @@ final class AddIsTotalisableToAttributes extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sattributes', $prefix))
+            ->update($prefix . 'attributes')
             ->set(['is_totalisable' => '0'])
             ->where(['type IN' => ['integer', 'float']])
             ->execute();

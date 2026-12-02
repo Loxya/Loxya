@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Services\Auth;
 
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Loxya\Http\Request;
@@ -16,7 +17,7 @@ use Respect\Validation\Rules\KeySet;
 
 final class JWT implements AuthenticatorInterface
 {
-    private const TOKEN_TYPE_USER = 'user';
+    private const string TOKEN_TYPE_USER = 'user';
 
     public function isEnabled(): bool
     {
@@ -43,17 +44,32 @@ final class JWT implements AuthenticatorInterface
 
         $cookieName = Config::get('auth.cookie');
         $shouldSecureCookie = Config::isSslEnabled();
+        $shouldPartitionCookie = $shouldSecureCookie && PHP_VERSION_ID >= 80_500;
 
         setcookie($cookieName, '', [
-            'expires' => time() - 42_000,
+            'expires' => Carbon::now()->subSeconds(42_000)->getTimestamp(),
             'path' => '/',
             'secure' => $shouldSecureCookie,
             'httponly' => false,
 
             // - Note: Permet la création de cookies lorsque Loxya est
-            //   intégré dans des systèmes tiers (e.g. Notion).
+            //         intégré dans des systèmes tiers (e.g. Notion).
             'samesite' => $shouldSecureCookie ? 'None' : 'Lax',
+            ...($shouldPartitionCookie ? ['partitioned' => true] : []),
         ]);
+
+        // - Note: Si le partitionnement est activé, supprime aussi l'éventuel
+        //         cookie non partitionné laissé par les versions antérieures,
+        //         sans quoi la déconnexion ne serait pas complète.
+        if ($shouldPartitionCookie) {
+            setcookie($cookieName, '', [
+                'expires' => Carbon::now()->subSeconds(42_000)->getTimestamp(),
+                'path' => '/',
+                'secure' => $shouldSecureCookie,
+                'httponly' => false,
+                'samesite' => 'None',
+            ]);
+        }
     }
 
     // ------------------------------------------------------
@@ -66,10 +82,8 @@ final class JWT implements AuthenticatorInterface
     {
         // - Tente de récupérer le token dans les headers HTTP.
         $header = $request->getNormalizedHeaderLine('Authorization');
-        if (!empty($header)) {
-            if (preg_match('/Bearer\s+(.*)$/i', $header, $matches)) {
-                return $matches[1];
-            }
+        if (!empty($header) && preg_match('/Bearer\s+(.*)$/i', $header, $matches)) {
+            return $matches[1];
         }
 
         if (!$request->isApi()) {
@@ -140,6 +154,7 @@ final class JWT implements AuthenticatorInterface
 
         $cookieName = Config::get('auth.cookie');
         $shouldSecureCookie = Config::isSslEnabled();
+        $shouldPartitionCookie = $shouldSecureCookie && PHP_VERSION_ID >= 80_500;
 
         setcookie($cookieName, $token, [
             'expires' => 0,
@@ -148,9 +163,24 @@ final class JWT implements AuthenticatorInterface
             'httponly' => false,
 
             // - Note: Permet la création de cookies lorsque Loxya est
-            //   intégré dans des systèmes tiers (e.g. Notion).
+            //         intégré dans des systèmes tiers (e.g. Notion).
             'samesite' => $shouldSecureCookie ? 'None' : 'Lax',
+            ...($shouldPartitionCookie ? ['partitioned' => true] : []),
         ]);
+
+
+        // - Note: Si le partitionnement est activé, supprime l'éventuel cookie
+        //         non partitionné laissé par les versions antérieures, sans
+        //         quoi c'est le cookie non partitionné qui serait lu.
+        if ($shouldPartitionCookie) {
+            setcookie($cookieName, '', [
+                'expires' => Carbon::now()->subSeconds(42_000)->getTimestamp(),
+                'path' => '/',
+                'secure' => $shouldSecureCookie,
+                'httponly' => false,
+                'samesite' => 'None',
+            ]);
+        }
 
         return $token;
     }

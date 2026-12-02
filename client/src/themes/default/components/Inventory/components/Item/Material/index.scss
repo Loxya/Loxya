@@ -93,6 +93,7 @@
 
     &__awaited-quantity {
         display: none;
+        align-items: baseline;
         justify-content: flex-end;
         width: 140px;
         color: globals.$text-soft-color;

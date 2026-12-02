@@ -24,8 +24,7 @@ use function sprintf;
  */
 final class Not extends AbstractRule
 {
-    /** @var Validatable */
-    private $rule;
+    private Validatable $rule;
 
     public function __construct(Validatable $rule)
     {
@@ -37,6 +36,7 @@ final class Not extends AbstractRule
         return $this->rule;
     }
 
+    #[\Override]
     public function setName(string $name): Validatable
     {
         $this->rule->setName($name);
@@ -55,6 +55,7 @@ final class Not extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if ($this->validate($input)) {

@@ -1,4 +1,5 @@
 import './index.scss';
+import omit from 'lodash/omit';
 import isEqual from 'lodash/isEqual';
 import config from '@/globals/config';
 import { defineComponent } from 'vue';
@@ -8,11 +9,13 @@ import { Group } from '@/stores/api/groups';
 import Fragment from '@/components/Fragment';
 import formatAmount from '@/utils/formatAmount';
 import { DayReadableFormat } from '@/utils/day';
-import apiInvoices from '@/stores/api/invoices';
+import apiInvoices, { InvoiceStatus } from '@/stores/api/invoices';
 import mergeDifference from '@/utils/mergeDifference';
 import { DEBOUNCE_WAIT_DURATION } from '@/globals/constants';
 import { HttpCode, RequestError } from '@/globals/requester';
 import Page from '@/themes/default/components/Page';
+import Icon from '@/themes/default/components/Icon';
+import Alert from '@/themes/default/components/Alert';
 import Button from '@/themes/default/components/Button';
 import Dropdown from '@/themes/default/components/Dropdown';
 import { ServerTable } from '@/themes/default/components/Table';
@@ -71,12 +74,14 @@ const Invoices = defineComponent({
         cancelScreenSizeObserver: undefined,
     }),
     data(): Data {
+        // - Filtres par défaut.
         const filters: Filters = {
             search: [],
             status: [],
             date: null,
             dueDate: null,
             amount: null,
+            withIssues: false,
         };
 
         // - Filtres sauvegardés.
@@ -84,7 +89,7 @@ const Invoices = defineComponent({
         if (!session.disable_search_persistence) {
             const savedFilters = getPersistedFilters(FILTERS_PERSISTENCE_KEY, FiltersSchema);
             if (savedFilters !== null) {
-                Object.assign(filters, savedFilters);
+                Object.assign(filters, omit(savedFilters, ['withIssues']));
             }
         } else {
             clearPersistedFilters(FILTERS_PERSISTENCE_KEY);
@@ -118,9 +123,24 @@ const Invoices = defineComponent({
             return !session.disable_search_persistence;
         },
 
+        failuresCount(): number {
+            if (!config.features.eInvoicing) {
+                return 0;
+            }
+            return this.$store.getters['invoicesStats/failuresCount'];
+        },
+
+        issuesCount(): number {
+            if (!config.features.eInvoicing) {
+                return 0;
+            }
+            return this.$store.getters['invoicesStats/issuesCount'];
+        },
+
         hasActiveFilters(): boolean {
             const { appliedFilters } = this;
             return (
+                appliedFilters.withIssues ||
                 appliedFilters.search.length > 0 ||
                 appliedFilters.status.length > 0 ||
                 appliedFilters.date !== null ||
@@ -151,16 +171,48 @@ const Invoices = defineComponent({
                     sortable: true,
                     sticky: true,
                     defaultSortDesc: true,
-                    render: (h: CreateElement, invoice: Invoice) => {
-                        if (invoice.number === undefined) {
-                            return (
-                                <span class="Invoices__table__cell__empty">
-                                    {'\u2014'}
-                                </span>
-                            );
-                        }
-                        return invoice.number;
-                    },
+                    render: (h: CreateElement, invoice: Invoice) => (
+                        <span
+                            class={['Invoices__number', {
+                                'Invoices__number--empty': invoice.number === undefined,
+                            }]}
+                        >
+                            {invoice.has_issues && (
+                                <Icon
+                                    name="exclamation-triangle"
+                                    class={['Invoices__number__warning', {
+                                        'Invoices__number__warning--danger': invoice.has_failures,
+                                    }]}
+                                    tooltip={{
+                                        placement: 'right',
+                                        content: ((): string => {
+                                            if (invoice.has_failures) {
+                                                return __('issue-tooltip.with-failures');
+                                            }
+                                            if (invoice.status === InvoiceStatus.DISPUTED) {
+                                                return __('issue-tooltip.disputed');
+                                            }
+                                            if (invoice.status === InvoiceStatus.REPORTING_STALLED) {
+                                                return __('issue-tooltip.stalled');
+                                            }
+                                            if (invoice.status === InvoiceStatus.REPORTING_UNDELIVERED) {
+                                                return __('issue-tooltip.undelivered');
+                                            }
+
+                                            // - Une facture déjà transmise qui reste à traiter
+                                            //   n'a plus que ses encaissements à déclarer.
+                                            return invoice.is_reported
+                                                ? __('issue-tooltip.unreported-payments')
+                                                : __('issue-tooltip.without-failures');
+                                        })(),
+                                    }}
+                                />
+                            )}
+                            <span class="Invoices__number__value">
+                                {invoice.number ?? '\u{2014}'}
+                            </span>
+                        </span>
+                    ),
                 },
                 {
                     key: 'date',
@@ -175,7 +227,7 @@ const Invoices = defineComponent({
                         if (invoice.date === undefined) {
                             return (
                                 <span class="Invoices__table__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -202,7 +254,7 @@ const Invoices = defineComponent({
                         }
                         return (
                             <span class="Invoices__table__cell__empty">
-                                {'\u2014'}
+                                {'\u{2014}'}
                             </span>
                         );
                     },
@@ -243,7 +295,7 @@ const Invoices = defineComponent({
                     sortable: true,
                     render: (h: CreateElement, invoice: Invoice) => (
                         invoice.is_credit_note
-                            ? formatAmount(invoice.total_without_taxes.neg(), invoice.currency)
+                            ? formatAmount(invoice.total_without_taxes.negated(), invoice.currency)
                             : formatAmount(invoice.total_without_taxes, invoice.currency)
                     ),
                 },
@@ -257,7 +309,7 @@ const Invoices = defineComponent({
                     sortable: true,
                     render: (h: CreateElement, invoice: Invoice) => (
                         invoice.is_credit_note
-                            ? formatAmount(invoice.total_with_taxes.neg(), invoice.currency)
+                            ? formatAmount(invoice.total_with_taxes.negated(), invoice.currency)
                             : formatAmount(invoice.total_with_taxes, invoice.currency)
                     ),
                 },
@@ -306,7 +358,8 @@ const Invoices = defineComponent({
                 this.refreshTableDebounced!();
 
                 if (this.shouldPersistSearch) {
-                    persistFilters(FILTERS_PERSISTENCE_KEY, this.filters);
+                    const persistingFilters = omit(this.filters, ['withIssues']);
+                    persistFilters(FILTERS_PERSISTENCE_KEY, persistingFilters);
                 }
             },
             deep: true,
@@ -325,6 +378,9 @@ const Invoices = defineComponent({
 
         // - Suit la taille du viewport pour adapter l'affichage.
         this.cancelScreenSizeObserver = observeScreenSize(this.handleScreenSizeChange);
+
+        // - Récupère le nombre de factures nécessitant une action.
+        this.$store.dispatch('invoicesStats/boot');
     },
     beforeDestroy() {
         this.refreshTableDebounced?.cancel();
@@ -359,8 +415,11 @@ const Invoices = defineComponent({
                 return;
             }
 
-            // - On actualise le tableau suite à la création.
+            // - On actualise le tableau ...
             this.refreshTable();
+
+            // ... et le compteur d'anomalies suite à la création.
+            this.$store.dispatch('invoicesStats/fetch');
 
             await this.openDetails('invoice', newInvoice.id);
         },
@@ -368,6 +427,10 @@ const Invoices = defineComponent({
         handleConfigureColumns() {
             const $table = this.$refs.table as ServerTableRef;
             $table?.showColumnsSelector();
+        },
+
+        handleShowIssues() {
+            this.filters.withIssues = true;
         },
 
         handleFiltersChange(newFilters: Filters) {
@@ -381,6 +444,11 @@ const Invoices = defineComponent({
             const newStatuses = mergeDifference(this.filters.status, newFilters.status);
             if (!isEqual(this.filters.status, newStatuses)) {
                 this.filters.status = newStatuses;
+            }
+
+            // - Uniquement les factures à traiter.
+            if (this.filters.withIssues !== newFilters.withIssues) {
+                this.filters.withIssues = newFilters.withIssues;
             }
 
             // - Date d'émission.
@@ -470,7 +538,11 @@ const Invoices = defineComponent({
             }
 
             if (shouldRefetch) {
+                // - On actualise le tableau ...
                 this.refreshTable();
+
+                // ... et le compteur d'anomalies (alerte + menu).
+                this.$store.dispatch('invoicesStats/fetch');
             }
         },
 
@@ -497,11 +569,14 @@ const Invoices = defineComponent({
             $options,
             isMobile,
             isLoading,
+            issuesCount,
+            failuresCount,
             hasContent,
             hasCriticalError,
             hasActiveFilters,
             userCanCreate,
             handleCreate,
+            handleShowIssues,
             handleShowDetails,
             handleFiltersChange,
             handleFiltersSubmit,
@@ -559,11 +634,38 @@ const Invoices = defineComponent({
                             return null;
                         }
                         return (
-                            <FiltersPanel
-                                values={filters}
-                                onChange={handleFiltersChange}
-                                onSubmit={handleFiltersSubmit}
-                            />
+                            <Fragment>
+                                {(issuesCount > 0 && !filters.withIssues) && (
+                                    <Alert
+                                        type="warning"
+                                        class="Invoices__warning"
+                                        action={{
+                                            label: __('issues-alert.action'),
+                                            onClick: handleShowIssues,
+                                        }}
+                                    >
+                                        {((): string => {
+                                            // - Aucune anomalie : uniquement des transmissions en attente.
+                                            if (failuresCount === 0) {
+                                                return __('issues-alert.message.base', {}, issuesCount);
+                                            }
+
+                                            // - Uniquement des anomalies avérées.
+                                            if (failuresCount === issuesCount) {
+                                                return __('issues-alert.message.failures', {}, issuesCount);
+                                            }
+
+                                            // - Transmissions en attente et au moins une anomalie.
+                                            return __('issues-alert.message.mixed');
+                                        })()}
+                                    </Alert>
+                                )}
+                                <FiltersPanel
+                                    values={filters}
+                                    onChange={handleFiltersChange}
+                                    onSubmit={handleFiltersSubmit}
+                                />
+                            </Fragment>
                         );
                     },
                 }}

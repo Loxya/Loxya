@@ -14,26 +14,28 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class Attachment implements XmlSerializable, XmlDeserializable
 {
-    private $filePath;
+    private ?string $filePath = null;
 
-    private $externalReference;
+    private ?string $externalReference = null;
 
-    private $base64Content;
+    private ?string $base64Content = null;
 
-    private $fileName;
+    private ?string $fileName = null;
 
-    private $mimeType;
+    private ?string $mimeType = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
     /**
-     * @throws Exception exception when the mime type cannot be determined
-     *
-     * @return string
+     * @throws Exception Exception when the mime type cannot be determined
      */
     public function getFilePathMimeType(): string
     {
+        if ($this->filePath === null) {
+            throw new Exception('Could not determine mime_type of undefined file path.');
+        }
+
         $mimeType = mime_content_type($this->filePath);
         if ($mimeType !== false) {
             return $mimeType;
@@ -42,39 +44,23 @@ class Attachment implements XmlSerializable, XmlDeserializable
         throw new Exception('Could not determine mime_type of ' . $this->filePath);
     }
 
-    /**
-     * @return string
-     */
     public function getFilePath(): ?string
     {
         return $this->filePath;
     }
 
-    /**
-     * @param string $filePath
-     *
-     * @return static
-     */
-    public function setFilePath(string $filePath)
+    public function setFilePath(?string $filePath): static
     {
         $this->filePath = $filePath;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getExternalReference(): ?string
     {
         return $this->externalReference;
     }
 
-    /**
-     * @param string $externalReference
-     *
-     * @return static
-     */
-    public function setExternalReference(string $externalReference)
+    public function setExternalReference(?string $externalReference): static
     {
         $this->externalReference = $externalReference;
         return $this;
@@ -85,14 +71,7 @@ class Attachment implements XmlSerializable, XmlDeserializable
         return $this->base64Content;
     }
 
-    /**
-     * @param string $base64Content Base64 encoded base64Content
-     * @param ?string $fileName
-     * @param ?string $mimeType
-     *
-     * @return static
-     */
-    public function setBase64Content(string $base64Content, ?string $fileName, ?string $mimeType)
+    public function setBase64Content(string $base64Content, ?string $fileName, ?string $mimeType): static
     {
         $this->base64Content = $base64Content;
         $this->fileName = $fileName;
@@ -101,39 +80,23 @@ class Attachment implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return ?string
-     */
     public function getFileName(): ?string
     {
         return $this->fileName;
     }
 
-    /**
-     * @param ?string $fileName
-     *
-     * @return static
-     */
-    public function setFileName(?string $fileName)
+    public function setFileName(?string $fileName): static
     {
         $this->fileName = $fileName;
         return $this;
     }
 
-    /**
-     * @return ?string
-     */
     public function getMimeType(): ?string
     {
         return $this->mimeType;
     }
 
-    /**
-     * @param ?string $mimeType
-     *
-     * @return static
-     */
-    public function setMimeType(?string $mimeType)
+    public function setMimeType(?string $mimeType): static
     {
         $this->mimeType = $mimeType;
         return $this;
@@ -143,10 +106,8 @@ class Attachment implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->filePath === null && $this->externalReference === null && $this->base64Content === null) {
             throw new InvalidArgumentException(
@@ -167,10 +128,6 @@ class Attachment implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -207,12 +164,8 @@ class Attachment implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

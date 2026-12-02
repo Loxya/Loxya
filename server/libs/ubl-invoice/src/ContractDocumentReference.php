@@ -11,25 +11,17 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class ContractDocumentReference implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string|null
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string|null $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
@@ -37,10 +29,6 @@ class ContractDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -51,12 +39,8 @@ class ContractDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = keyValue($reader);
 

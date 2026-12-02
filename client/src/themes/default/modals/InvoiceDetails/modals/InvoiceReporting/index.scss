@@ -1,0 +1,312 @@
+@use '~@/themes/default/style/globals';
+@use 'sass:color';
+@use 'sass:map';
+@use 'sass:math';
+
+.InvoiceReportingModal {
+    $marker-size: 22px;
+    $dot-size-default: 8px;
+    $dot-size-current: 12px;
+    $dot-size-issue: 20px;
+    $halo-size: 4px;
+    $line-gap: 6px;
+
+    display: flex;
+    flex-direction: column;
+
+    &__header {
+        display: flex;
+        align-items: center;
+        padding: globals.$spacing-medium globals.$spacing-large;
+        background-color: globals.$bg-color-emphasis;
+        gap: globals.$spacing-medium;
+        user-select: none;
+
+        &__heading {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+
+            &__main {
+                display: flex;
+                align-items: center;
+                gap: globals.$spacing-small;
+            }
+
+            &__title {
+                overflow: hidden;
+                min-width: 0;
+                margin: 0;
+                font-size: 1.3rem;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+
+            &__subtitle {
+                margin: 0;
+                color: globals.$text-soft-color;
+            }
+        }
+
+        &__close-button {
+            flex: 0 0 auto;
+        }
+    }
+
+    &__body {
+        padding:
+            globals.$spacing-medium
+            globals.$spacing-large
+            globals.$spacing-large;
+    }
+
+    &__timeline {
+        @extend %reset-list;
+
+        &__step {
+            $sub-block: &;
+
+            position: relative;
+            display: flex;
+            padding-bottom: globals.$spacing-large;
+            column-gap: globals.$spacing-medium;
+
+            &:last-child {
+                padding-bottom: 0;
+            }
+
+            // - Fil reliant chaque étape à la suivante, d'une puce à l'autre.
+            &:not(:last-child)::before {
+                content: '';
+                position: absolute;
+                top: math.div($marker-size + $dot-size-default, 2) + $line-gap;
+                left: math.div($marker-size, 2) - 1px;
+                bottom: -1 * (math.div($marker-size - $dot-size-default, 2) - $line-gap);
+                width: 2px;
+                border-radius: 1px;
+                background-color: globals.$divider-color;
+            }
+
+            &:has(+ #{$sub-block}--current)::before {
+                bottom: -1 * (math.div($marker-size - $dot-size-current, 2) - $halo-size - $line-gap);
+            }
+
+            &:has(+ #{$sub-block}--current#{$sub-block}--issue)::before {
+                bottom: -1 * (math.div($marker-size - $dot-size-issue, 2) - $halo-size - $line-gap);
+            }
+
+            &__marker {
+                flex: none;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: $marker-size;
+                height: $marker-size;
+
+                &::before {
+                    content: '';
+                    width: $dot-size-default;
+                    height: $dot-size-default;
+                    border-radius: 50%;
+                    background-color: color.adjust(globals.$divider-color, $lightness: 12%);
+                }
+
+                // - L'icône est rendue à une taille où elle tombe sur des pixels entiers,
+                //   puis réduite autour de son centre : elle reste ainsi exactement centrée.
+                &__icon {
+                    font-size: 16px;
+                    transform: scale(0.6);
+                }
+            }
+
+            &__content {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            &__heading {
+                display: flex;
+                align-items: center;
+                min-height: $marker-size;
+                column-gap: globals.$spacing-medium;
+            }
+
+            &__label {
+                flex: 1;
+                overflow: hidden;
+                font-size: 1.15rem;
+                font-weight: 600;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+
+            &__date {
+                flex: none;
+                color: globals.$text-soft-color;
+                font-variant-numeric: tabular-nums;
+            }
+
+            &__description {
+                margin: 0;
+                color: globals.$text-soft-color;
+            }
+
+            &__reason {
+                @extend %reset-dl;
+
+                display: flex;
+                flex-direction: column;
+                margin-top: 10px;
+                padding: 12px globals.$spacing-medium;
+                border-radius: globals.$border-radius-large;
+                background-color: globals.$bg-color-emphasis-light;
+                gap: 12px;
+
+                &__item {
+                    &__label {
+                        color: globals.$text-soft-color;
+                        font-size: 0.8rem;
+                        font-weight: 600;
+                        letter-spacing: 0.08em;
+                        text-transform: uppercase;
+                    }
+
+                    &__value {
+                        @extend %reset-dd;
+
+                        margin: 6px 0 0;
+                        color: globals.$text-base-color;
+                        font-size: 1.05rem;
+                        white-space: pre-line;
+                        word-break: break-word;
+                    }
+                }
+            }
+
+            //
+            // - État: Statut courant.
+            //
+
+            &--current {
+                &:not(:last-child)::before {
+                    top: math.div($marker-size + $dot-size-current, 2) + $halo-size + $line-gap;
+                }
+
+                #{$sub-block}__marker::before {
+                    width: $dot-size-current;
+                    height: $dot-size-current;
+                    background-color: var(--color);
+                    box-shadow: 0 0 0 $halo-size var(--halo-color);
+                }
+
+                #{$sub-block}__label {
+                    color: var(--color);
+                }
+
+                #{$sub-block}__date {
+                    color: globals.$text-base-color;
+                }
+
+                //
+                // - Avec soucis
+                //
+
+                &#{$sub-block}--warning {
+                    #{$sub-block}__reason {
+                        background-color: globals.$bg-color-emphasis-warning;
+                    }
+
+                    #{$sub-block}__reason__item__label {
+                        color: globals.$color-emphasis-warning-emphasis;
+                    }
+
+                    #{$sub-block}__reason__item__value {
+                        color: globals.$color-emphasis-warning-base;
+                    }
+                }
+
+                &#{$sub-block}--danger {
+                    #{$sub-block}__reason {
+                        background-color: globals.$bg-color-emphasis-danger;
+                    }
+
+                    #{$sub-block}__reason__item__label {
+                        color: globals.$color-emphasis-danger-emphasis;
+                    }
+
+                    #{$sub-block}__reason__item__value {
+                        color: globals.$color-emphasis-danger-base;
+                    }
+                }
+
+                &#{$sub-block}--issue {
+                    &:not(:last-child)::before {
+                        top: math.div($marker-size + $dot-size-issue, 2) + $halo-size + $line-gap;
+                    }
+
+                    #{$sub-block}__marker {
+                        width: $dot-size-issue;
+                        height: $dot-size-issue;
+                        margin: math.div($marker-size - $dot-size-issue, 2);
+                        border-radius: 50%;
+                        background-color: var(--issue-color);
+                        color: globals.$text-base-color;
+                        box-shadow: 0 0 0 $halo-size var(--halo-color);
+
+                        &::before {
+                            display: none;
+                        }
+                    }
+                }
+
+                // stylelint-disable-next-line scss/dollar-variable-first-in-block, order/order
+                $variants: (
+                    default: (
+                        color: globals.$level-default-color,
+                        halo: globals.$level-default-background-color,
+                        issue: globals.$level-default-emphasis-color,
+                    ),
+                    info: (
+                        color: globals.$level-info-color,
+                        halo: globals.$level-info-background-color,
+                        issue: globals.$level-info-emphasis-color,
+                    ),
+                    success: (
+                        color: globals.$level-success-color,
+                        halo: globals.$level-success-background-color,
+                        issue: globals.$level-success-emphasis-color,
+                    ),
+                    warning: (
+                        color: globals.$level-warning-color,
+                        halo: globals.$level-warning-background-color,
+                        issue: globals.$level-warning-emphasis-color,
+                    ),
+                    danger: (
+                        color: globals.$level-danger-color,
+                        halo: globals.$level-danger-background-color,
+                        issue: globals.$level-danger-emphasis-color,
+                    ),
+                );
+
+                @each $name, $variant in $variants {
+                    &#{$sub-block}--#{$name} {
+                        --color: #{map.get($variant, color)};
+                        --halo-color: #{map.get($variant, halo)};
+                        --issue-color: #{map.get($variant, issue)};
+                    }
+                }
+            }
+        }
+    }
+
+    &__empty {
+        margin: 0;
+        color: globals.$text-muted-color;
+        font-size: 1.1rem;
+        font-style: italic;
+        text-align: center;
+    }
+}

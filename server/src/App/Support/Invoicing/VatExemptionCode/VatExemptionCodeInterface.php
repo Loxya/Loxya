@@ -20,6 +20,13 @@ interface VatExemptionCodeInterface extends \BackedEnum
      */
     public function isCustom(): bool;
 
+    /**
+     * Indique si l'opération ainsi exonérée est hors du champ de la réforme
+     * de la facturation électronique : elle ne donne lieu ni à facture
+     * électronique, ni à transmission de données.
+     */
+    public function isOutOfReportingScope(): bool;
+
     // ------------------------------------------------------
     // -
     // -    Méthodes utilitaires

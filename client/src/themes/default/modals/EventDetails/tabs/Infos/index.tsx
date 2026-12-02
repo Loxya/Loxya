@@ -102,11 +102,20 @@ const EventDetailsInfos = defineComponent({
             return mainBeneficiary.email;
         },
 
+        canViewProfiles(): boolean {
+            return this.$store.getters['auth/is']([
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+            ]);
+        },
+
         isTeamMember(): boolean {
             return this.$store.getters['auth/is']([
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 
@@ -151,15 +160,7 @@ const EventDetailsInfos = defineComponent({
         isEditable(): boolean {
             const { event } = this;
 
-            return (
-                // - Un événement archivé n'est pas modifiable.
-                !event.is_archived &&
-
-                // - Un événement ne peut être modifié que si son inventaire de retour
-                //   n'a pas été effectué (sans quoi celui-ci n'aurait plus aucun sens,
-                //   d'autant que le stock global a pu être impacté suite à cet inventaire).
-                !event.is_return_inventory_done
-            );
+            return event.is_editable;
         },
 
         isOverdue(): boolean {
@@ -233,6 +234,7 @@ const EventDetailsInfos = defineComponent({
             uniqueTechnicians,
             hasMaterials,
             isTeamMember,
+            canViewProfiles,
             wasOverdue,
             isEditable,
             isOverdue,
@@ -378,7 +380,7 @@ const EventDetailsInfos = defineComponent({
                             <ul class="EventDetailsInfos__summary__technicians">
                                 {uniqueTechnicians.map(({ id, technician }: EventTechnician) => (
                                     <li key={id} class="EventDetailsInfos__summary__technicians__item">
-                                        {!isTeamMember ? technician.full_name : (
+                                        {!canViewProfiles ? technician.full_name : (
                                             <router-link
                                                 to={{ name: 'view-technician', params: { id: technician.id } }}
                                                 title={__('action-view')}

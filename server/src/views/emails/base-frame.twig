@@ -1,7 +1,15 @@
 {% extends 'emails/base.twig' %}
 
 {% block head %}
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+
     <style type="text/css" rel="stylesheet" media="all">
+        :root {
+            color-scheme: light dark;
+            supported-color-schemes: light dark;
+        }
+
         body {
             margin: 0;
             padding: 0;
@@ -30,13 +38,15 @@
 
         .body {
             background-color: #fff;
-            padding: 20px;
+            padding: 14px 20px 20px;
             border-radius: 8px;
             box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            color: #333;
         }
         .body__header {
-            font-size: 22px;
             margin-bottom: 20px;
+            font-size: 22px;
+            text-align: center;
         }
         .body__footer {
             margin-top: 25px;
@@ -54,6 +64,7 @@
             .body {
                 background-color: #333;
                 box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+                color: #fff;
             }
             .body__footer {
                 color: #ccc;

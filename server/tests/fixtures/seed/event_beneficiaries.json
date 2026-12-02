@@ -13,5 +13,10 @@
         "id": 3,
         "event_id": 5,
         "beneficiary_id": 1
+    },
+    {
+        "id": 4,
+        "event_id": 9,
+        "beneficiary_id": 1
     }
 ]

@@ -7,11 +7,10 @@ declare(strict_types=1);
 
 namespace Respect\Validation\Rules;
 
+use Carbon\CarbonImmutable;
 use Respect\Validation\Helpers\CanValidateDateTime;
-use function date;
 use function date_parse_from_format;
 use function is_scalar;
-use function strtotime;
 use function vsprintf;
 
 /**
@@ -23,14 +22,11 @@ abstract class AbstractAge extends AbstractRule
 {
     use CanValidateDateTime;
 
-    /** @var int */
-    private $age;
+    private int $age;
 
-    /** @var string|null */
-    private $format;
+    private ?string $format;
 
-    /** @var int */
-    private $baseDate;
+    private int $baseDate;
 
     /**
      * Should compare the current base date with the given one.
@@ -46,7 +42,7 @@ abstract class AbstractAge extends AbstractRule
     {
         $this->age = $age;
         $this->format = $format;
-        $this->baseDate = (int) date('Ymd') - $this->age * 10_000;
+        $this->baseDate = (int) CarbonImmutable::now()->format('Ymd') - $this->age * 10_000;
     }
 
     /**
@@ -67,12 +63,14 @@ abstract class AbstractAge extends AbstractRule
 
     private function isValidWithoutFormat(string $dateTime): bool
     {
-        $timestamp = strtotime($dateTime);
+        $timestamp = CarbonImmutable::parse($dateTime)->getTimestamp();
         if ($timestamp === false) {
             return false;
         }
 
-        return $this->compare($this->baseDate, (int) date('Ymd', $timestamp));
+        $timezone = date_default_timezone_get();
+        $date = CarbonImmutable::createFromTimestamp($timestamp, $timezone);
+        return $this->compare($this->baseDate, (int) $date->format('Ymd'));
     }
 
     private function isValidWithFormat(string $format, string $dateTime): bool

@@ -20,8 +20,7 @@ use const YESEXPR;
  */
 final class Yes extends AbstractRule
 {
-    /** @var bool */
-    private $useLocale;
+    private bool $useLocale;
 
     /**
      * Initializes the rule.

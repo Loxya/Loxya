@@ -52,6 +52,10 @@
         "value": "operation"
     },
     {
+        "key": "calendar.keepColorWhenPast",
+        "value": "0"
+    },
+    {
         "key": "returnInventory.mode",
         "value": "start-empty"
     },

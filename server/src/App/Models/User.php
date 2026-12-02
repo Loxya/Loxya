@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -62,25 +63,26 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Collection<array-key, Event> $events
  * @property-read array<string, mixed> $settings
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('users')]
 final class User extends BaseModel implements Serializable
 {
     use Serializer;
     use SoftDeletes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
-    public const SERIALIZE_SETTINGS = 'settings';
-    public const SERIALIZE_SESSION = 'session';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_SETTINGS = 'settings';
+    public const string SERIALIZE_SESSION = 'session';
 
     /** Type de session utilisateur lié. */
-    public const SESSION_TYPE = 'user';
+    public const string SESSION_TYPE = 'user';
 
     // - Champs spécifiques aux settings utilisateur.
-    public const SETTINGS_ATTRIBUTES = [
+    public const array SETTINGS_ATTRIBUTES = [
         'language',
         'default_bookings_view',
         'default_technicians_view',
@@ -101,10 +103,10 @@ final class User extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'pseudo' => V::custom([$this, 'checkPseudo']),
-            'email' => V::custom([$this, 'checkEmail']),
-            'group' => V::custom([$this, 'checkGroup']),
-            'password' => V::custom([$this, 'checkPassword']),
+            'pseudo' => V::custom($this->checkPseudo(...)),
+            'email' => V::custom($this->checkEmail(...)),
+            'group' => V::custom($this->checkGroup(...)),
+            'password' => V::custom($this->checkPassword(...)),
             'language' => V::nullable(V::in(array_keys(I18n::AVAILABLE_LANGUAGES))),
             'default_bookings_view' => V::nullable(V::enumValue(BookingViewMode::class)),
             'default_technicians_view' => V::nullable(V::enumValue(TechniciansViewMode::class)),
@@ -119,7 +121,7 @@ final class User extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkPseudo(mixed $value)
+    protected function checkPseudo(mixed $value): mixed
     {
         V::notEmpty()
             ->alnum('-', '_', '.')
@@ -137,7 +139,7 @@ final class User extends BaseModel implements Serializable
         return !$alreadyExists ?: 'user-pseudo-already-in-use';
     }
 
-    public function checkPassword(mixed $value)
+    protected function checkPassword(mixed $value): mixed
     {
         V::notEmpty()->stringType()->check($value);
 
@@ -153,7 +155,7 @@ final class User extends BaseModel implements Serializable
         return V::anyOf($rawPasswordRule, V::hashed());
     }
 
-    public function checkGroup(mixed $value)
+    protected function checkGroup(mixed $value): mixed
     {
         return V::create()
             ->notEmpty()
@@ -161,12 +163,13 @@ final class User extends BaseModel implements Serializable
                 Group::ADMINISTRATION,
                 Group::SUPERVISION,
                 Group::OPERATION,
+                Group::SCHEDULING,
                 Group::READONLY_PLANNING_GENERAL,
             ])
             ->validate($value);
     }
 
-    public function checkEmail(mixed $value)
+    protected function checkEmail(mixed $value): mixed
     {
         V::notEmpty()
             ->email()
@@ -190,11 +193,13 @@ final class User extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasOne<Person, $this> */
     public function person(): HasOne
     {
         return $this->hasOne(Person::class);
     }
 
+    /** @return HasMany<Event, $this> */
     public function events(): HasMany
     {
         return $this->hasMany(Event::class)
@@ -233,7 +238,7 @@ final class User extends BaseModel implements Serializable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getFirstNameAttribute(): string
+    protected function getFirstNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -244,7 +249,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->first_name;
     }
 
-    public function getLastNameAttribute(): string
+    protected function getLastNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -255,7 +260,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->last_name;
     }
 
-    public function getFullNameAttribute(): string
+    protected function getFullNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -266,7 +271,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->full_name;
     }
 
-    public function getPhoneAttribute(): string|null
+    protected function getPhoneAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -277,7 +282,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->phone;
     }
 
-    public function getStreetAttribute(): string|null
+    protected function getStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -288,7 +293,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->street;
     }
 
-    public function getAdditionalStreetAttribute(): string|null
+    protected function getAdditionalStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -299,7 +304,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->additional_street;
     }
 
-    public function getPostalCodeAttribute(): string|null
+    protected function getPostalCodeAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -310,7 +315,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->postal_code;
     }
 
-    public function getAdministrativeAreaAttribute(): string|null
+    protected function getAdministrativeAreaAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -321,7 +326,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->administrative_area;
     }
 
-    public function getLocalityAttribute(): string|null
+    protected function getLocalityAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -332,7 +337,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->locality;
     }
 
-    public function getCountryAttribute(): Country
+    protected function getCountryAttribute(): Country
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -343,7 +348,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->country;
     }
 
-    public function getAddressAttribute(): Address
+    protected function getAddressAttribute(): Address
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -354,7 +359,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->address;
     }
 
-    public function getBeneficiaryAttribute(): Beneficiary|null
+    protected function getBeneficiaryAttribute(): Beneficiary|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -365,7 +370,7 @@ final class User extends BaseModel implements Serializable
         return $this->person->beneficiary;
     }
 
-    public function getTechnicianAttribute(): Technician|null
+    protected function getTechnicianAttribute(): Technician|null
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS)) {
             return null;
@@ -404,6 +409,7 @@ final class User extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         if ($options['validate'] ?? true) {
@@ -432,7 +438,13 @@ final class User extends BaseModel implements Serializable
         'group',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -446,37 +458,32 @@ final class User extends BaseModel implements Serializable
         }
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
-        $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where(static function (Builder $query) use ($term) {
+        $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
+        return $query->where(static fn (Builder $query) => (
             $query
-                ->orWhere(static function (Builder $subQuery) use ($term) {
-                    $subQuery
-                        ->orWhere('pseudo', 'LIKE', $term)
-                        ->orWhere('email', 'LIKE', $term);
-                })
-                ->orWhereHas('person', static function (Builder $subQuery) use ($term) {
-                    $subQuery
-                        ->where('first_name', 'LIKE', $term)
-                        ->orWhere('last_name', 'LIKE', $term)
-                        ->orWhereRaw('CONCAT(last_name, \' \', first_name) LIKE ?', [$term])
-                        ->orWhereRaw('CONCAT(first_name, \' \', last_name) LIKE ?', [$term]);
-                });
-        });
+                ->orWhere(static fn (Builder $subQuery) => (
+                    $subQuery->whereAny(['pseudo', 'email'], 'LIKE', $safeTerm)
+                ))
+                ->orWhereHas('person', static fn (Builder $subQuery) => (
+                    $subQuery->search($term)
+                ))
+        ));
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
-    {
-        Assert::inArray($column, ['full_name', 'pseudo', 'email', 'group'], "Invalid order field.");
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
-
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
         if ($column !== 'full_name') {
-            return $query->orderBy($column, $direction);
+            return parent::scopeOrderBy($query, $column, $direction);
         }
 
         $subQuery = Person::selectRaw('CONCAT(last_name, \' \', first_name) as full_name')
             ->whereColumn('user_id', 'users.id');
 
-        return $query->orderBy($subQuery, $direction);
+        return $query->naturalOrderBy($subQuery, $direction);
     }
 
     // ------------------------------------------------------
@@ -485,6 +492,7 @@ final class User extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         if (empty($data['password'])) {
@@ -590,10 +598,11 @@ final class User extends BaseModel implements Serializable
 
         // - Crée un pseudo avec la première lettre du prénom,
         //   un point et le nom complete (e.g. `g.dupont`).
-        $pseudo = $basePseudo = vsprintf('%s.%s', [
+        $basePseudo = vsprintf('%s.%s', [
             substr(Str::slugify($firstName, ''), 0, 1),
             substr(Str::slugify($lastName), 0, 90),
         ]);
+        $pseudo = $basePseudo;
 
         // - Si le pseudo existe déjà, ajoute un nombre à la fin (e.g. `g.dupont2`).
         $doExists = static fn (string $pseudo) => (
@@ -636,6 +645,7 @@ final class User extends BaseModel implements Serializable
             'cas_identifier',
             'saml2_identifier',
             'notifications_enabled',
+            'maintenances_notifications_enabled',
             'created_at',
             'updated_at',
             'deleted_at',

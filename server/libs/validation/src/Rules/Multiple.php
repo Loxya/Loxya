@@ -17,8 +17,7 @@ use const FILTER_VALIDATE_INT;
  */
 final class Multiple extends AbstractRule
 {
-    /** @var int */
-    private $multipleOf;
+    private int $multipleOf;
 
     public function __construct(int $multipleOf)
     {

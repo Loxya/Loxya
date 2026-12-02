@@ -1,14 +1,16 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import cloneDeep from 'lodash/cloneDeep';
 import config from '@/globals/config';
 import { v4 as createUuid } from 'uuid';
 import { computed, defineComponent, markRaw } from 'vue';
 import formatAmount from '@/utils/formatAmount';
+import stringCompare from '@/utils/stringCompare';
 import TaxRegime from '@/utils/invoicing/tax-regime';
 import hasBillingChanged from './utils/hasBillingChanged';
 import LegalEntityType from '@/stores/api/@enums/legal-entity-type';
 import getMaterialsDataFactory from './utils/getMaterialsData';
+import getStaticMaterialsDataFactory from './utils/getStaticMaterialsData';
 import getExtrasDataFactory from './utils/getExtrasData';
 import Input from '@/themes/default/components/Input';
 import Materials from './components/Materials';
@@ -52,6 +54,7 @@ import type {
     RawExtraBillingData,
     RawMaterialBillingData,
     DiscountTaxSpecial,
+    DiscountTaxStandard,
     TotalTaxStandard,
     TotalTaxSpecial,
 } from './_types';
@@ -133,7 +136,7 @@ const getExtraDefaults = (): RawExtraBillingData => ({
     description: null,
     quantity: 1,
     unit_price: null,
-    discount_rate: markRaw(new Decimal(0)),
+    discount_rate: markRaw(Decimal.zero()),
     tax_regime: undefined,
     tax_exemption_code: undefined,
     tax_id: undefined,
@@ -146,7 +149,9 @@ const BillingEditor = defineComponent({
     provide(this: any) {
         return {
             [IsCompactKey as symbol]: computed(() => this.isCompact),
-            [IsStandaloneKey as symbol]: computed(() => this.isStandalone),
+            [IsStandaloneKey as symbol]: computed(() => (
+                this.isStandalone && this.materials.length === 0
+            )),
         };
     },
     props: {
@@ -276,6 +281,12 @@ const BillingEditor = defineComponent({
         },
 
         materials(): BillingMaterial[] {
+            // - En contexte autonome, le matériel est figé (non modifiable).
+            if (this.context.entity === STANDALONE_ENTITY) {
+                const getStaticMaterialsData = getStaticMaterialsDataFactory(this.effectiveCurrency);
+                return getStaticMaterialsData(this.context.materials ?? []);
+            }
+
             if (this.booking === undefined) {
                 return [];
             }
@@ -285,7 +296,7 @@ const BillingEditor = defineComponent({
 
         extras(): BillingExtra[] {
             const getExtrasData = getExtrasDataFactory(this.allTaxes, this.defaultTaxId);
-            return getExtrasData(this.booking, this.data.extras, this.effectiveBuyer);
+            return getExtrasData(this.context, this.data.extras, this.effectiveBuyer);
         },
 
         totalWithoutGlobalDiscount(): Decimal {
@@ -293,36 +304,53 @@ const BillingEditor = defineComponent({
 
             return [materials, extras].flat()
                 .reduce(
+                    // NOTE: On prend bien ici le total AVEC remise de chaque ligne car cet
+                    //       attribut retourne le total sans remise GLOBALE uniquement.
                     (currentTotal: Decimal, line: BillingMaterial | BillingExtra) => (
                         currentTotal.plus(line.total_without_taxes)
                     ),
-                    new Decimal(0),
+                    Decimal.zero(),
                 )
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                .toScale(2, RoundingMode.HALF_UP);
         },
 
         globalDiscountRate(): Decimal {
             return this.data.global_discount_rate;
         },
 
+        globalDiscountBase(): Decimal {
+            const { materials, extras } = this;
+
+            return [materials, extras].flat()
+                .reduce(
+                    (currentTotal: Decimal, line: BillingMaterial | BillingExtra) => (
+                        // - Pas de remise sur une ligne négative.
+                        currentTotal.plus(Decimal.max(line.total_without_taxes, 0))
+                    ),
+                    Decimal.zero(),
+                )
+                .toScale(2, RoundingMode.HALF_UP);
+        },
+
         globalDiscountBreakdown(): DiscountData[] {
             // - Lorsqu'il y a un seul régime de taxe globale ...
             if (this.globalTaxRegime !== null) {
-                const base = this.totalWithoutGlobalDiscount;
-                if (base.lessThanOrEqualTo(0) || this.globalDiscountRate.isZero()) {
+                const { globalDiscountBase } = this;
+
+                if (globalDiscountBase.isLessThanOrEqualTo(0) || this.globalDiscountRate.isZero()) {
                     return [];
                 }
 
-                const value = base
-                    .times(this.globalDiscountRate.dividedBy(100).toDecimalPlaces(6))
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                const value = globalDiscountBase
+                    .multipliedBy(this.globalDiscountRate.dividedBy(100, 6))
+                    .toScale(2, RoundingMode.HALF_UP);
 
-                const total = base
+                const total = globalDiscountBase
                     .minus(value)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 return [{
-                    base,
+                    base: globalDiscountBase,
                     value,
                     total,
                     tax: {
@@ -340,7 +368,7 @@ const BillingEditor = defineComponent({
 
         totalGlobalDiscount(): Decimal {
             if (this.globalDiscountBreakdown.length === 0) {
-                return new Decimal(0).toDecimalPlaces(2);
+                return Decimal.zero().toScale(2);
             }
 
             return this.globalDiscountBreakdown
@@ -348,15 +376,25 @@ const BillingEditor = defineComponent({
                     (total: Decimal, item: DiscountData) => (
                         total.plus(item.value)
                     ),
-                    new Decimal(0),
+                    Decimal.zero(),
                 )
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                .toScale(2, RoundingMode.HALF_UP);
+        },
+
+        totalDeductions(): Decimal {
+            return this.totalWithoutGlobalDiscount
+                .minus(this.globalDiscountBase)
+                .toScale(2, RoundingMode.HALF_UP);
+        },
+
+        hasDeductions(): boolean {
+            return !this.totalDeductions.isZero();
         },
 
         totalWithoutTaxes(): Decimal {
             return this.totalWithoutGlobalDiscount
                 .minus(this.totalGlobalDiscount)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                .toScale(2, RoundingMode.HALF_UP);
         },
 
         globalTaxRegime(): TaxRegime.EXEMPTED | TaxRegime.OUT_OF_SCOPE | null {
@@ -395,55 +433,38 @@ const BillingEditor = defineComponent({
             }
 
             const discountBreakdown = this.getGlobalDiscountBreakdownRaw()!;
-            const rawTaxes = [this.materials, this.extras].flat().reduce(
-                (currentTaxes, line: BillingMaterial | BillingExtra) => {
-                    const taxRegime = line.tax_regime.current!;
-                    const taxes = line.taxes.current ?? [];
-
-                    // - Exemptions "explicites" ou la ligne n'a pas de taxe définie
-                    //   avec un régime standard, si c'est le cas, elle est exemptée sans motif.
-                    if (taxRegime !== TaxRegime.STANDARD || taxes.length === 0) {
-                        const regime = taxRegime === TaxRegime.STANDARD
-                            ? TaxRegime.EXEMPTED
-                            : taxRegime;
-
-                        if (currentTaxes.has(regime)) {
-                            return currentTaxes;
-                        }
-
-                        const discountData = discountBreakdown.get(regime);
-                        if (discountData === undefined) {
-                            throw new Error('Unexpected missing discount entry for a billing line.');
-                        }
-
-                        return currentTaxes.set(regime, {
-                            type: discountData.tax.type as Exclude<TaxRegime, TaxRegime.STANDARD>,
-                            reason: (discountData.tax as DiscountTaxSpecial).reason,
-                            base: discountData.total,
+            const rawTaxes = [...discountBreakdown].reduce(
+                (
+                    currentTaxes: Map<string, Omit<TotalTaxStandard, 'total'> | TotalTaxSpecial>,
+                    [groupIdentifier, group]: [string, DiscountData],
+                ) => {
+                    // - Exemptions.
+                    if (!Array.isArray(group.tax) && group.tax.type !== TaxRegime.STANDARD) {
+                        currentTaxes.set(groupIdentifier, {
+                            type: group.tax.type,
+                            reason: group.tax.reason,
+                            base: group.total,
                         });
+                        return currentTaxes;
                     }
 
                     // - Taxes normales.
-                    taxes.forEach((tax: LineTax) => {
+                    const components: DiscountTaxStandard[] = Array.isArray(group.tax) ? group.tax : [group.tax];
+                    components.forEach((tax: DiscountTaxStandard) => {
                         const identifier = JSON.stringify([
-                            taxRegime,
-                            tax.name ?? null,
+                            tax.type, tax.name ?? null,
                             tax.value.toFixed(3),
                         ]);
-                        if (currentTaxes.has(identifier)) {
-                            return;
+                        if (!currentTaxes.has(identifier)) {
+                            currentTaxes.set(identifier, {
+                                ...tax,
+                                base: Decimal.zero(),
+                            });
                         }
+                        const currentTax = currentTaxes.get(identifier)!;
 
-                        const discountData = discountBreakdown.get(identifier);
-                        if (discountData === undefined) {
-                            throw new Error('Unexpected missing discount entry for a billing line.');
-                        }
-
-                        currentTaxes.set(identifier, {
-                            ...tax,
-                            type: taxRegime,
-                            base: discountData.total,
-                        });
+                        currentTax.base = currentTax.base
+                            .plus(group.total);
                     });
 
                     return currentTaxes;
@@ -458,30 +479,40 @@ const BillingEditor = defineComponent({
                     }
 
                     const total = rawTax.base
-                        .times(rawTax.value.dividedBy(100).toDecimalPlaces(5))
-                        .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                        .multipliedBy(rawTax.value.dividedBy(100, 5))
+                        .toScale(2, RoundingMode.HALF_UP);
 
                     return { ...rawTax, total };
                 })
                 .sort((a, b) => {
                     const aIsExemption = a.type !== TaxRegime.STANDARD;
                     const bIsExemption = b.type !== TaxRegime.STANDARD;
-
                     if (aIsExemption || bIsExemption) {
                         if (aIsExemption !== bIsExemption) {
                             return aIsExemption ? 1 : -1;
                         }
-                        return a.type < b.type ? -1 : (a.type > b.type ? 1 : 0);
+
+                        // - Type.
+                        if (a.type !== b.type) {
+                            return a.type < b.type ? -1 : 1;
+                        }
+
+                        // - Raison d'exemption.
+                        /* eslint-disable unicorn/require-array-sort-compare */
+                        const aReason = (a as TotalTaxSpecial).reason.toSorted().join(',');
+                        const bReason = (b as TotalTaxSpecial).reason.toSorted().join(',');
+                        return aReason < bReason ? -1 : (aReason > bReason ? 1 : 0);
+                        /* eslint-enable unicorn/require-array-sort-compare */
                     }
 
-                    const result = (a.name ?? '').localeCompare(b.name ?? '');
-                    return result !== 0 ? result : b.value.comparedTo(a.value);
+                    const result = stringCompare(a.name ?? '', b.name ?? '', true);
+                    return result !== 0 ? result : b.value.compareTo(a.value);
                 });
         },
 
         totalTaxes(): Decimal {
             if (this.isVatExempted || this.globalTaxRegime !== null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return this.totalTaxesBreakdown!.reduce(
@@ -491,21 +522,21 @@ const BillingEditor = defineComponent({
                     }
                     return total.plus(tax.total);
                 },
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
 
         totalWithTaxes(): Decimal {
             return (this.totalTaxesBreakdown ?? [])
                 .reduce(
-                    (currentTotal: Decimal, tax: TotalTax) => (
+                    (current: Decimal, tax: TotalTax) => (
                         tax.type === TaxRegime.STANDARD
-                            ? currentTotal.plus(tax.total)
-                            : currentTotal
+                            ? current.plus(tax.total)
+                            : current
                     ),
                     this.totalWithoutTaxes,
                 )
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                .toScale(2, RoundingMode.HALF_UP);
         },
 
         // ------------------------------------------------------
@@ -711,7 +742,7 @@ const BillingEditor = defineComponent({
             // - Pour un extra non persisté, le rollback est effectué localement.
             if (!wasPersisted) {
                 if (index !== -1) {
-                    this.$set(this.data.extras, index, result as RawExtraBillingData);
+                    this.$set(this.data.extras, index, result);
                 }
                 this.$emit('change', this.values);
 
@@ -770,7 +801,10 @@ const BillingEditor = defineComponent({
             if (!/^\d+(?:\.\d+)?$/.test(rawValue)) {
                 return;
             }
-            const value = markRaw(Decimal.max(Decimal.min(rawValue, 100), 0));
+            const value = markRaw(
+                Decimal.max(Decimal.min(rawValue, 100), 0)
+                    .toScale(4, RoundingMode.DOWN),
+            );
 
             this.data.global_discount_rate = value;
             this.$emit('change', this.values);
@@ -782,7 +816,10 @@ const BillingEditor = defineComponent({
             if (!/^\d+(?:\.\d+)?$/.test(rawValue)) {
                 rawValue = '0';
             }
-            const value = markRaw(Decimal.max(Decimal.min(rawValue, 100), 0));
+            const value = markRaw(
+                Decimal.max(Decimal.min(rawValue, 100), 0)
+                    .toScale(4, RoundingMode.HALF_UP),
+            );
 
             this.data.global_discount_rate = value;
             this.$emit('change', this.values);
@@ -792,21 +829,23 @@ const BillingEditor = defineComponent({
             // - Si l'entrée n'est pas (encore) un nombre valide, on ne fait rien.
             //   (l'événement `onChange` se chargera de remettre le champ en ordre
             //    si jamais le blur est atteint sans correction de l'entrée)
-            if (!/^\d+(?:\.\d+)?$/.test(rawValue)) {
+            if (!/^-?\d+(?:\.\d+)?$/.test(rawValue)) {
                 return;
             }
-            const value = Decimal.max(Decimal.min(rawValue, this.totalWithoutGlobalDiscount), 0);
+            const value = Decimal.max(
+                Decimal.min(rawValue, this.totalWithoutGlobalDiscount),
+                this.totalDeductions,
+            );
 
-            if (this.totalWithoutGlobalDiscount.isZero()) {
-                this.data.global_discount_rate = markRaw(new Decimal(0));
+            if (this.globalDiscountBase.isZero()) {
+                this.data.global_discount_rate = markRaw(Decimal.zero());
                 this.$emit('change', this.values);
                 return;
             }
 
             const discountAmount = this.totalWithoutGlobalDiscount.minus(value);
-            const discountRate = discountAmount.times(100)
-                .dividedBy(this.totalWithoutGlobalDiscount)
-                .toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+            const discountRate = discountAmount.multipliedBy(100)
+                .dividedBy(this.globalDiscountBase, 4, RoundingMode.HALF_UP);
 
             this.data.global_discount_rate = markRaw(Decimal.max(Decimal.min(discountRate, 100), 0));
             this.$emit('change', this.values);
@@ -815,21 +854,23 @@ const BillingEditor = defineComponent({
         handleChangeTotalWithoutTaxes(rawValue: string) {
             rawValue = rawValue.trim().replaceAll(',', '.');
             rawValue = rawValue.endsWith('.') ? `${rawValue}0` : rawValue;
-            if (!/^\d+(?:\.\d+)?$/.test(rawValue)) {
+            if (!/^-?\d+(?:\.\d+)?$/.test(rawValue)) {
                 rawValue = this.totalWithoutGlobalDiscount.toString();
             }
-            const value = Decimal.max(Decimal.min(rawValue, this.totalWithoutGlobalDiscount), 0);
+            const value = Decimal.max(
+                Decimal.min(rawValue, this.totalWithoutGlobalDiscount),
+                this.totalDeductions,
+            );
 
-            if (this.totalWithoutGlobalDiscount.isZero()) {
-                this.data.global_discount_rate = markRaw(new Decimal(0));
+            if (this.globalDiscountBase.isZero()) {
+                this.data.global_discount_rate = markRaw(Decimal.zero());
                 this.$emit('change', this.values);
                 return;
             }
 
             const discountAmount = this.totalWithoutGlobalDiscount.minus(value);
-            const discountRate = discountAmount.times(100)
-                .dividedBy(this.totalWithoutGlobalDiscount)
-                .toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+            const discountRate = discountAmount.multipliedBy(100)
+                .dividedBy(this.globalDiscountBase, 4, RoundingMode.HALF_UP);
 
             this.data.global_discount_rate = markRaw(Decimal.max(Decimal.min(discountRate, 100), 0));
             this.$emit('change', this.values);
@@ -875,14 +916,20 @@ const BillingEditor = defineComponent({
             if (!raw && this.globalDiscountRate.isZero()) {
                 return [];
             }
-            const globalDiscountRate = this.globalDiscountRate.dividedBy(100)
-                .toDecimalPlaces(6);
+            const globalDiscountRate = this.globalDiscountRate.dividedBy(100, 6);
 
-            const groups = new Map<string, Omit<DiscountData, 'value' | 'total'>>();
-            const lines = [this.materials, this.extras].flat();
+            const lines = [this.materials, this.extras].flat()
+                .filter((line: BillingMaterial | BillingExtra) => (
+                    !('will_be_hidden' in line) ||
+                    !line.will_be_hidden
+                ));
+
+            const groups = new Map<string, Omit<DiscountData, 'value' | 'total'> & { deduction: Decimal }>();
             lines.forEach((line: BillingMaterial | BillingExtra) => {
+                const isDeduction = line.total_without_taxes.isNegative();
+
                 // - Pas de remise sur une ligne négative.
-                if (!raw && line.total_without_taxes.lessThanOrEqualTo(0)) {
+                if (!raw && line.total_without_taxes.isLessThanOrEqualTo(0)) {
                     return;
                 }
 
@@ -892,7 +939,7 @@ const BillingEditor = defineComponent({
 
                 const taxRegime = line.tax_regime.current!;
                 const taxes = (line.taxes.current ?? []).toSorted(
-                    (a: LineTax, b: LineTax) => a.value.comparedTo(b.value),
+                    (a: LineTax, b: LineTax) => a.value.compareTo(b.value),
                 );
 
                 // - Exemptions "explicites" ou la ligne n'a pas de taxe à taux définie
@@ -903,78 +950,79 @@ const BillingEditor = defineComponent({
                         ? [taxRegime, line.tax_exemption_code.current]
                         : [TaxRegime.EXEMPTED, null];
 
-                    if (!groups.has(regime)) {
-                        groups.set(regime, {
-                            base: new Decimal(0),
+                    // - Chaque motif d'exemption a sa propre ligne de taxe (ventilation).
+                    const identifier = JSON.stringify([regime, exemptionCode]);
+                    if (!groups.has(identifier)) {
+                        groups.set(identifier, {
+                            base: Decimal.zero(),
+                            deduction: Decimal.zero(),
                             tax: {
                                 type: regime as Exclude<TaxRegime, TaxRegime.STANDARD>,
                                 reason: [],
                             },
                         });
                     }
-                    const group = groups.get(regime)!;
+                    const group = groups.get(identifier)!;
 
-                    // - Ajoute la raison à la liste des raison d'exemption pour ce régime.
                     const groupTax = group.tax as DiscountTaxSpecial;
                     if (exemptionCode !== null && !groupTax.reason.includes(exemptionCode)) {
                         groupTax.reason.push(exemptionCode);
                     }
 
-                    // - Met à jour la base.
-                    group.base = group.base.plus(line.total_without_taxes);
+                    group.base = group.base
+                        .plus(line.total_without_taxes);
+
+                    if (isDeduction) {
+                        group.deduction = group.deduction
+                            .plus(line.total_without_taxes);
+                    }
 
                     return;
                 }
 
-                const taxesCount = taxes.length;
-                const distributedBase = line.total_without_taxes
-                    .dividedBy(taxesCount)
-                    .toDecimalPlaces(8, Decimal.ROUND_DOWN);
-
-                let allocatedBase = new Decimal(0);
-                taxes.forEach((tax: LineTax, index: number) => {
-                    const isLast = index === taxesCount - 1;
-
-                    const identifier = JSON.stringify([
-                        taxRegime,
+                const identifier = JSON.stringify([
+                    taxRegime,
+                    ...taxes.map((tax: LineTax) => [
                         tax.name ?? null,
                         tax.value.toFixed(3),
-                    ]);
-                    if (!groups.has(identifier)) {
-                        groups.set(identifier, {
-                            base: new Decimal(0),
-                            tax: {
-                                ...tax,
-                                type: taxRegime,
-                            },
-                        });
-                    }
-                    const group = groups.get(identifier)!;
+                    ]),
+                ]);
+                if (!groups.has(identifier)) {
+                    groups.set(identifier, {
+                        base: Decimal.zero(),
+                        deduction: Decimal.zero(),
+                        tax: taxes.length <= 1
+                            ? { ...[...taxes].shift()!, type: taxRegime }
+                            : taxes.map((tax: LineTax) => ({ ...tax, type: taxRegime })),
+                    });
+                }
+                const group = groups.get(identifier)!;
 
-                    // - Met à jour la base.
-                    group.base = group.base.plus(distributedBase);
-                    allocatedBase = allocatedBase.plus(distributedBase);
+                group.base = group.base
+                    .plus(line.total_without_taxes);
 
-                    // - Reliquat ajouté au groupe du plus gros taux (qui est le dernier vu le tri plus haut).
-                    if (isLast) {
-                        const baseRemainder = line.total_without_taxes.minus(allocatedBase);
-                        group.base = group.base.plus(baseRemainder);
-                    }
-                });
+                if (isDeduction) {
+                    group.deduction = group.deduction
+                        .plus(line.total_without_taxes);
+                }
             });
 
             const result = new Map<string, DiscountData>((
-                [...groups.entries()]
+                [...groups]
                     .map(([key, group]): [string, DiscountData] => {
-                        const base = group.base.toDecimalPlaces(2);
+                        const base = group.base.toScale(2, RoundingMode.HALF_UP);
 
-                        const value = Decimal.max(group.base, 0)
-                            .times(globalDiscountRate)
-                            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                        // - On récupère la base brute en ré-integrant les déductions.
+                        //   (donc on obtient la somme des lignes positives uniquement)
+                        const rawBase = base.minus(group.deduction);
+
+                        const value = rawBase
+                            .multipliedBy(globalDiscountRate)
+                            .toScale(2, RoundingMode.HALF_UP);
 
                         const total = base
                             .minus(value)
-                            .toDecimalPlaces(2);
+                            .toScale(2, RoundingMode.HALF_UP);
 
                         return [key, {
                             base,
@@ -984,7 +1032,7 @@ const BillingEditor = defineComponent({
                         }];
                     })
                     .sort(([, a], [, b]) => (
-                        b.value.comparedTo(a.value)
+                        b.value.compareTo(a.value)
                     ))
             ));
 
@@ -1000,6 +1048,7 @@ const BillingEditor = defineComponent({
         },
     },
     render() {
+        const { $scopedSlots: slots } = this;
         const {
             __,
             data,
@@ -1017,6 +1066,10 @@ const BillingEditor = defineComponent({
             totalTaxesBreakdown,
             totalWithoutGlobalDiscount,
             globalDiscountRate,
+            globalDiscountBase,
+            totalGlobalDiscount,
+            totalDeductions,
+            hasDeductions,
             totalWithoutTaxes,
             totalWithTaxes,
             handleChangeMaterial,
@@ -1040,7 +1093,7 @@ const BillingEditor = defineComponent({
         return (
             <div class={classNames}>
                 <div class="BillingEditor__lists">
-                    {!isStandalone && (
+                    {(!isStandalone || materials.length > 0) && (
                         <div class="BillingEditor__lists__item BillingEditor__lists__item--materials">
                             <h2 class="BillingEditor__lists__item__title">{__('lists.materials.title')}</h2>
                             <div class="BillingEditor__lists__item__content">
@@ -1058,9 +1111,10 @@ const BillingEditor = defineComponent({
                         </div>
                     )}
                     <div class="BillingEditor__lists__item BillingEditor__lists__item--extras">
-                        {!isStandalone && (
+                        {(!isStandalone || materials.length > 0) && (
                             <h2 class="BillingEditor__lists__item__title">{__('lists.extras.title')}</h2>
                         )}
+                        {slots.beforeExtras?.(undefined)}
                         <div class="BillingEditor__lists__item__content">
                             <Extras
                                 buyer={buyer}
@@ -1084,10 +1138,13 @@ const BillingEditor = defineComponent({
                 <div class="BillingEditor__totals">
                     <dl class="BillingEditor__totals__item BillingEditor__totals__item--grand-total">
                         <dt class="BillingEditor__totals__item__label">
-                            {__('subtotal')}
+                            {!hasDeductions ? __('subtotal') : __('subtotal-without-deductions')}
                         </dt>
                         <dd class="BillingEditor__totals__item__value">
-                            {formatAmount(totalWithoutGlobalDiscount, currency)}
+                            {formatAmount(
+                                !hasDeductions ? totalWithoutGlobalDiscount : globalDiscountBase,
+                                currency,
+                            )}
                         </dd>
                     </dl>
                     <dl class="BillingEditor__totals__item">
@@ -1109,6 +1166,26 @@ const BillingEditor = defineComponent({
                             />
                         </dd>
                     </dl>
+                    {(hasDeductions && !totalGlobalDiscount.isZero()) && (
+                        <dl class="BillingEditor__totals__item">
+                            <dt class="BillingEditor__totals__item__label">
+                                {__('global-discount')}
+                            </dt>
+                            <dd class="BillingEditor__totals__item__value">
+                                {formatAmount(totalGlobalDiscount.negated(), currency)}
+                            </dd>
+                        </dl>
+                    )}
+                    {hasDeductions && (
+                        <dl class="BillingEditor__totals__item">
+                            <dt class="BillingEditor__totals__item__label">
+                                {__('other-deductions')}
+                            </dt>
+                            <dd class="BillingEditor__totals__item__value">
+                                {formatAmount(totalDeductions, currency)}
+                            </dd>
+                        </dl>
+                    )}
                     <dl class="BillingEditor__totals__item BillingEditor__totals__item--grand-total">
                         <dt class="BillingEditor__totals__item__label">
                             {!isVatExempted ? __('total-without-taxes') : __('total')}
@@ -1118,7 +1195,7 @@ const BillingEditor = defineComponent({
                                 type="number"
                                 value={totalWithoutTaxes.toString()}
                                 step={0.01}
-                                min={0}
+                                min={totalDeductions.toNumber()}
                                 max={totalWithoutGlobalDiscount.toNumber()}
                                 onInput={handleInputTotalWithoutTaxes}
                                 onChange={handleChangeTotalWithoutTaxes}
@@ -1179,7 +1256,11 @@ const BillingEditor = defineComponent({
     },
 });
 
-export type { BillingContext, StandaloneContext, BillingData };
+export type {
+    BillingContext,
+    StandaloneContext,
+    BillingData,
+};
 
 export { default as getEmbeddedBilling } from './utils/getEmbeddedBilling';
 export { default as hasBillingChanged } from './utils/hasBillingChanged';

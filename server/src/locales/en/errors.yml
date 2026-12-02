@@ -2,7 +2,7 @@ critical:
     title: An error occurred
     content: |-
         An unexpected error occurred and the request could not be processed.
-        If the problem persists, please contact our technical support.
+        If the problem persists, please contact Loxya technical support.
 
 not-installed:
     title: Installation incomplete

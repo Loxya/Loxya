@@ -1,7 +1,7 @@
 import './index.scss';
 import DateTime from '@/utils/datetime';
 import { defineComponent, markRaw } from 'vue';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import Button from '@/themes/default/components/Button';
 
 import type { PropType, Raw } from 'vue';
@@ -74,9 +74,9 @@ const TechnicianViewAssignmentItemGroupRole = defineComponent({
         totalAssignmentsDuration(): Decimal {
             return this.data.assignments.reduce(
                 (total: Decimal, { period }: TechnicianEvent) => (
-                    period.asHours(true).add(total)
+                    period.asHours(true).plus(total)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
     },

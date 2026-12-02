@@ -65,6 +65,7 @@ return [
         '/estimates/{id:[0-9]+}[/]' => 'EstimateController:getOne',
 
         '/invoices[/]' => 'InvoiceController:getAll',
+        '/invoices/stats[/]' => 'InvoiceController:getStats',
         '/invoices/{id:[0-9]+}[/]' => 'InvoiceController:getOne',
 
         '/bookings[/]' => 'BookingController:getAll',
@@ -79,6 +80,8 @@ return [
     ],
     'post' => [
         '/session[/]' => 'AuthController:loginWithForm',
+
+        '/monitoring[/]' => 'MonitoringController:relay',
 
         '/password-reset[/]' => 'PasswordController:requestReset',
         '/password-reset/set[/]' => 'PasswordController:finalizeReset',
@@ -123,13 +126,12 @@ return [
         '/estimates/{id:[0-9]+}/invoices[/]' => 'EstimateController:createInvoice',
 
         '/invoices[/]' => 'InvoiceController:create',
-        '/invoices/{id:[0-9]+}/credit-note[/]' => 'InvoiceController:createCreditNote',
+        '/invoices/{id:[0-9]+}/cancel[/]' => 'InvoiceController:cancel',
         '/invoices/{id:[0-9]+}/payments[/]' => 'InvoiceController:addPayment',
-
-        sprintf(
-            '/bookings/{entity:(?:%s)}/{id:[0-9]+}/lists[/]',
-            implode('|', array_keys(BookingController::BOOKING_TYPES)),
-        ) => 'BookingController:createList',
+        '/invoices/{id:[0-9]+}/report[/]' => 'InvoiceController:report',
+        '/invoices/{id:[0-9]+}/payments/{paymentId:[0-9]+}/report[/]' => (
+            'InvoiceController:reportPayment'
+        ),
 
         sprintf(
             '/bookings/{entity:(?:%s)}/{id:[0-9]+}/report[/]',
@@ -188,11 +190,14 @@ return [
 
         '/settings[/]' => 'SettingController:update',
 
+        '/estimates/{id:[0-9]+}[/]' => 'EstimateController:update',
         '/estimates/{id:[0-9]+}/status[/]' => 'EstimateController:updateStatus',
         '/estimates/{id:[0-9]+}/finalize[/]' => 'EstimateController:finalize',
 
         '/invoices/{id:[0-9]+}/status[/]' => 'InvoiceController:updateStatus',
         '/invoices/{id:[0-9]+}/finalize[/]' => 'InvoiceController:finalize',
+        '/invoices/{id:[0-9]+}/mark-delivered[/]' => 'InvoiceController:markDelivered',
+        '/invoices/{id:[0-9]+}/mark-manually-handled[/]' => 'InvoiceController:markManuallyHandled',
 
         sprintf(
             '/bookings/{entity:(?:%s)}/{id:[0-9]+}/materials[/]',

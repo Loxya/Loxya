@@ -16,7 +16,7 @@ use Loxya\Contracts\PeriodInterface;
 use Loxya\Support\Validation\Validator as V;
 
 /** Une période. */
-final class Period implements PeriodInterface, Arrayable, \JsonSerializable
+final readonly class Period implements PeriodInterface, Arrayable, \JsonSerializable
 {
     /** La date de début de la période. */
     private CarbonImmutable $start;
@@ -119,7 +119,7 @@ final class Period implements PeriodInterface, Arrayable, \JsonSerializable
         }
 
         $startDate = $this->getStartDate()->startOfDay();
-        return max($startDate->diffInDays($endDate), 1);
+        return max((int) $startDate->diffInDays($endDate, absolute: true), 1);
     }
 
     /**
@@ -150,7 +150,7 @@ final class Period implements PeriodInterface, Arrayable, \JsonSerializable
         //   liés aux périodes qui chevauchent un changement d'heure.
         $startDateUtc = $startDate->shiftTimezone('UTC');
         $endDateUtc = $endDate->shiftTimezone('UTC');
-        return max($startDateUtc->diffInHours($endDateUtc), 1);
+        return max((int) $startDateUtc->diffInHours($endDateUtc, absolute: true), 1);
     }
 
     /**
@@ -406,15 +406,15 @@ final class Period implements PeriodInterface, Arrayable, \JsonSerializable
         }
 
         return new CalendarTimeSpan(
-            new CalendarDateTime($this->getStartDate(), false),
-            new CalendarDateTime($this->getEndDate(), false),
+            new CalendarDateTime($this->getStartDate(), applyTimeZone: false),
+            new CalendarDateTime($this->getEndDate(), applyTimeZone: false),
         );
     }
 
     /**
      * Permet de récupérer la période sous forme d'une entité serializable en JSON.
      *
-     * @return array La période sous forme d'une serializable JSON.
+     * @return array La période sous forme d'un serializable JSON.
      */
     public function jsonSerialize(): mixed
     {

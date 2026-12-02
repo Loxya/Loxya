@@ -10,7 +10,7 @@ import testHandler from '../scripts/test.js';
 
 // - Fait échouer le script en cas de promesse rejetée non gérée,
 //   au lieu de les ignorer silencieusement.
-process.on('unhandledRejection', (err) => { throw err; });
+process.on('unhandledRejection', (error) => { throw error; });
 
 yargs()
     .command({

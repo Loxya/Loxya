@@ -27,7 +27,7 @@ const data: Record<string, Partial<RawAddressingData>> = {
         format: (
             `%${AddressField.ADDRESS_LINE1}\n` +
             `%${AddressField.ADDRESS_LINE2}\n` +
-            `%${AddressField.ADMINISTRATIVE_AREA}`
+            `%${AddressField.LOCALITY}, %${AddressField.ADMINISTRATIVE_AREA}`
         ),
         requiredFields: [AddressField.ADDRESS_LINE1, AddressField.ADMINISTRATIVE_AREA],
         administrativeAreaType: AdministrativeAreaType.EMIRATE,
@@ -473,9 +473,11 @@ const data: Record<string, Partial<RawAddressingData>> = {
             `%${AddressField.ADDRESS_LINE1}\n` +
             `%${AddressField.ADDRESS_LINE2}\n` +
             `%${AddressField.LOCALITY}\n` +
+            `%${AddressField.ADMINISTRATIVE_AREA}\n` +
             `%${AddressField.POSTAL_CODE}`
         ),
         requiredFields: [AddressField.ADDRESS_LINE1, AddressField.LOCALITY, AddressField.POSTAL_CODE],
+        administrativeAreaType: AdministrativeAreaType.COUNTY,
         localityType: LocalityType.TOWN_CITY,
     },
     GE: {
@@ -545,7 +547,6 @@ const data: Record<string, Partial<RawAddressingData>> = {
         format: (
             `%${AddressField.ADDRESS_LINE1}\n` +
             `%${AddressField.ADDRESS_LINE2}\n` +
-            `\n` +
             `%${AddressField.LOCALITY}\n` +
             `%${AddressField.POSTAL_CODE}`
         ),
@@ -555,8 +556,9 @@ const data: Record<string, Partial<RawAddressingData>> = {
         format: (
             `%${AddressField.ADDRESS_LINE1}\n` +
             `%${AddressField.ADDRESS_LINE2}\n` +
-            `%${AddressField.POSTAL_CODE}- %${AddressField.LOCALITY}`
+            `%${AddressField.POSTAL_CODE}- %${AddressField.LOCALITY}, %${AddressField.ADMINISTRATIVE_AREA}`
         ),
+        administrativeAreaType: AdministrativeAreaType.DEPARTMENT,
     },
     GU: {
         format: (
@@ -1216,6 +1218,7 @@ const data: Record<string, Partial<RawAddressingData>> = {
             `%${AddressField.ADMINISTRATIVE_AREA}`
         ),
         requiredFields: [AddressField.ADDRESS_LINE1, AddressField.LOCALITY, AddressField.ADMINISTRATIVE_AREA],
+        administrativeAreaType: AdministrativeAreaType.REGION,
         localityType: LocalityType.DISTRICT,
     },
     PF: {

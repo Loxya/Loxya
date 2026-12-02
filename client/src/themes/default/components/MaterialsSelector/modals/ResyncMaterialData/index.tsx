@@ -1,13 +1,16 @@
 import './index.scss';
 import formatAmount from '@/utils/formatAmount';
+import omit from 'lodash/omit';
 import { defineComponent } from 'vue';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import getUnsyncedData from '../../utils/getUnsyncedData';
 import apiBookings, { BookingEntity } from '@/stores/api/bookings';
+import { Group } from '@/stores/api/groups';
 import isMaterialResyncable from '../../utils/isMaterialResyncable';
 import Fragment from '@/components/Fragment';
 import Button from '@/themes/default/components/Button';
 import StateMessage, { State } from '@/themes/default/components/StateMessage';
+import { BookableEntity } from '../../_types';
 
 import type { MaterialResynchronizableField } from '@/stores/api/bookings';
 import type { PropType } from 'vue';
@@ -15,7 +18,7 @@ import type { Bookable, EmbeddedMaterial, SourceMaterial } from '../../_types';
 import type { UnsyncedData, UnsyncedDataValue } from '../../utils/getUnsyncedData';
 
 type Props = {
-    /** Le bookable ({@see {@link Bookable}}). */
+    /** Le bookable (voir {@link Bookable}). */
     bookable: Bookable,
 
     /** Matériel dont on veut resynchroniser les données. */
@@ -62,7 +65,14 @@ const ResyncMaterialDataModal = defineComponent({
     computed: {
         unsyncedData(): UnsyncedData {
             const { material, withBilling } = this;
-            return getUnsyncedData(material, withBilling);
+            const unsyncedData = getUnsyncedData(material, withBilling);
+
+            // - Le groupe "planification" n'a pas accès à la facturation : il
+            //   ne peut pas resynchroniser les données qui y sont liées.
+            if (withBilling && this.$store.getters['auth/is'](Group.SCHEDULING)) {
+                return omit(unsyncedData, ['unit_price', 'degressive_rate']) as UnsyncedData;
+            }
+            return unsyncedData;
         },
 
         isAlreadySync(): boolean {
@@ -143,12 +153,17 @@ const ResyncMaterialDataModal = defineComponent({
             this.isSaving = true;
 
             try {
-                const updatedMaterial: EmbeddedMaterial = await apiBookings.resynchronizeMaterial(
-                    BookingEntity.EVENT,
-                    bookable.id,
-                    material.id,
-                    selection,
-                );
+                const updatedMaterial: EmbeddedMaterial = await (() => {
+                    if ([BookingEntity.EVENT, BookableEntity.EVENT].includes(bookable.entity)) {
+                        return apiBookings.resynchronizeMaterial(
+                            BookingEntity.EVENT,
+                            bookable.id,
+                            material.id,
+                            selection,
+                        );
+                    }
+                    throw new Error(`Unsupported bookable entity: ${bookable.entity}`);
+                })();
 
                 this.$toasted.success(__('selected-data-resynchronized'));
                 this.$emit('close', updatedMaterial);
@@ -221,7 +236,7 @@ const ResyncMaterialDataModal = defineComponent({
 
                                             if (field === 'unit_replacement_price') {
                                                 const value = (unsyncedDatum as Required<UnsyncedData>['unit_replacement_price']).current;
-                                                return formatAmount(value ?? new Decimal(0), currency);
+                                                return formatAmount(value ?? Decimal.zero(), currency);
                                             }
 
                                             return (unsyncedDatum.current as Decimal | string).toString();
@@ -237,7 +252,7 @@ const ResyncMaterialDataModal = defineComponent({
 
                                             if (field === 'unit_replacement_price') {
                                                 const value = (unsyncedDatum as Required<UnsyncedData>['unit_replacement_price']).base;
-                                                return formatAmount(value ?? new Decimal(0), currency);
+                                                return formatAmount(value ?? Decimal.zero(), currency);
                                             }
 
                                             return (unsyncedDatum.base as Decimal | string).toString();

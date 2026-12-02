@@ -10,8 +10,8 @@ type TimelineInstance = InstanceType<typeof Timeline>;
 type TimelineInstanceMember = keyof TimelineInstance;
 type TimelineInstanceState = keyof TimelineInstance['$data'];
 
-const arrayDiff = (arr1: Array<string | number>, arr2: Array<string | number>): Array<string | number> => (
-    arr1.filter((x: string | number) => !arr2.includes(x))
+const arrayDiff = (array1: Array<string | number>, array2: Array<string | number>): Array<string | number> => (
+    array1.filter((x: string | number) => !array2.includes(x))
 );
 
 export const mountVisData = (vm: TimelineInstance, prop: TimelineInstanceMember, stateProp: TimelineInstanceState): DataSet | undefined => {

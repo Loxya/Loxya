@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Tests\Listeners;
 
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Carbon;
 use Loxya\Events\LoginEvent;
 use Loxya\Models\User;
 use Loxya\Services\Auth;
@@ -20,10 +20,8 @@ final class LoginTest extends TestCase
         // - On reset l'état connecté.
         Auth\Test::$user = null;
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $setCodeCache = static function (string $email, string|null $code) use ($cache) {
+        $setCodeCache = static function (string $email, string|null $code) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
 
             $now = CarbonImmutable::now();

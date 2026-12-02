@@ -16,7 +16,7 @@
         "tax_regime": "S",
         "tax_exemption_code": null,
         "taxes": [
-            { "value": "20.000" }
+            { "name": "T.V.A.", "is_rate": true, "value": "20.000" }
         ],
         "unit_replacement_price": "19400.00",
         "total_replacement_price": "19400.00",

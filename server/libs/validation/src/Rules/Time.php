@@ -7,13 +7,12 @@ declare(strict_types=1);
 
 namespace Respect\Validation\Rules;
 
+use Carbon\CarbonImmutable;
 use Respect\Validation\Exceptions\ComponentException;
 use Respect\Validation\Helpers\CanValidateDateTime;
-use function date;
 use function is_scalar;
 use function preg_match;
 use function sprintf;
-use function strtotime;
 
 /**
  * Validates whether an input is a time or not
@@ -24,11 +23,9 @@ final class Time extends AbstractRule
 {
     use CanValidateDateTime;
 
-    /** @var string */
-    private $format;
+    private string $format;
 
-    /** @var string */
-    private $sample;
+    private string $sample;
 
     /**
      * Initializes the rule.
@@ -42,7 +39,7 @@ final class Time extends AbstractRule
         }
 
         $this->format = $format;
-        $this->sample = date($format, strtotime('23:59:59'));
+        $this->sample = CarbonImmutable::parse('23:59:59')->format($format);
     }
 
     /**

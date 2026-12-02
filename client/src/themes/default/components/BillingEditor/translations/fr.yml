@@ -1,5 +1,8 @@
 subtotal: Sous total
+subtotal-without-deductions: Sous-total hors déductions
 discount-rate: Remise en %
+global-discount: Remise globale
+other-deductions: Autres déductions
 total-without-taxes: Total H.T.
 total-vat: Total T.V.A.
 tax: Taxe
@@ -14,7 +17,7 @@ tax-state:
     exempted:
         label:
             default: Exempté
-            other: Autre exemption…
+            other: Autre exemption...
         reason:
             none: Sans motif
     reverse-charge: Auto-liquidation

@@ -10,7 +10,7 @@ use Loxya\Contracts\Mailable;
  */
 final class PasswordReset extends Mailable
 {
-    protected const VIEW = 'password-reset';
+    protected const string VIEW = 'password-reset';
 
     public function __construct(
         public readonly string $code,

@@ -10,7 +10,7 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./client }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: actions/setup-node@v4
               with: { node-version-file: '.nvmrc' }
             - run: npm ci
@@ -21,7 +21,7 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./client }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: actions/setup-node@v4
               with: { node-version-file: '.nvmrc' }
             - run: npm ci
@@ -32,7 +32,7 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./client }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: actions/setup-node@v4
               with: { node-version-file: '.nvmrc' }
             - run: npm ci
@@ -43,7 +43,7 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./client }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: actions/setup-node@v4
               with: { node-version-file: '.nvmrc' }
             - run: npm ci
@@ -54,10 +54,10 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./server }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: shivammathur/setup-php@v2
               with:
-                  php-version : 8.1
+                  php-version : 8.3
                   extensions  : dom, mbstring, pdo, intl-74.2, simplexml
                   coverage    : none
             - run: composer install --no-interaction --no-progress
@@ -68,10 +68,10 @@ jobs:
         runs-on  : ubuntu-latest
         defaults : { run: { working-directory: ./server }}
         steps    :
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: shivammathur/setup-php@v2
               with:
-                  php-version : 8.1
+                  php-version : 8.3
                   extensions  : dom, mbstring, pdo, intl-74.2, simplexml
                   coverage    : none
             - run: composer install --no-interaction --no-progress
@@ -88,7 +88,7 @@ jobs:
             DB_PORT: 3306
         strategy:
             matrix:
-                php: [8.1, 8.3]
+                php: [8.3, 8.5]
         defaults: { run: { working-directory: ./server }}
         services:
             mysql:
@@ -100,7 +100,7 @@ jobs:
                     - 3306
                 options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v6
             - uses: actions/setup-node@v4
               with: { node-version-file: '.nvmrc' }
             - run: |
@@ -113,6 +113,6 @@ jobs:
                   extensions  : dom, mbstring, pdo, intl-76.1, simplexml
                   coverage    : xdebug
             - run: composer install --no-interaction --no-progress
-            - run: ./vendors/bin/phpunit -d --without-creating-snapshots
+            - run: CREATE_SNAPSHOTS=false ./vendors/bin/phpunit
               env:
                   DB_PORT: ${{ job.services.mysql.ports[3306] }}

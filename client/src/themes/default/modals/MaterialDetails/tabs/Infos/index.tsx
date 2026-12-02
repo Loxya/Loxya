@@ -24,6 +24,32 @@ const MaterialDetailsModalInfos = defineComponent({
         },
     },
     computed: {
+        stockQuantity(): number {
+            const { material } = this;
+            return material.stock_quantity;
+        },
+
+        outOfOrderQuantity(): number {
+            const { material } = this;
+            return material.out_of_order_quantity;
+        },
+
+        availableQuantity(): number {
+            const { material } = this;
+            return typeof material.available_quantity !== 'number'
+                ? material.available_quantity.scoped
+                : material.available_quantity;
+        },
+
+        uncertainQuantity(): number {
+            const { material } = this;
+            return material.uncertain_quantity;
+        },
+
+        pessimisticQuantity(): number {
+            return this.availableQuantity - this.uncertainQuantity;
+        },
+
         isBillingEnabled(): boolean {
             return config.billingMode !== BillingMode.NONE;
         },
@@ -37,11 +63,13 @@ const MaterialDetailsModalInfos = defineComponent({
             return !!country.hasSimpleVatSystem;
         },
 
-        isRemainingLow(): boolean {
-            if (!('available_quantity' in this.material)) {
-                return false;
-            }
-            return this.material.available_quantity < this.material.stock_quantity;
+        hasUnavailabilities(): boolean {
+            const { stockQuantity, pessimisticQuantity } = this;
+            return pessimisticQuantity < stockQuantity;
+        },
+
+        hasUncertainQuantity(): boolean {
+            return this.uncertainQuantity > 0;
         },
 
         categoryName(): string | null {
@@ -146,19 +174,22 @@ const MaterialDetailsModalInfos = defineComponent({
             replacementPrice,
             taxName,
             parkName,
+            stockQuantity,
+            outOfOrderQuantity,
+            availableQuantity,
+            hasUnavailabilities,
+            pessimisticQuantity,
             categoryName,
             subCategoryName,
             degressiveRateName,
+            hasUncertainQuantity,
             isSimpleVatSystem,
             isBillingEnabled,
             isTaxesEnabled,
-            isRemainingLow,
         } = this;
         const {
             picture,
             description,
-            stock_quantity: stockQuantity,
-            out_of_order_quantity: outOfOrderQuantity,
             is_hidden_on_bill: isHiddenOnBill,
             is_discountable: isDiscountable,
             properties,
@@ -230,7 +261,7 @@ const MaterialDetailsModalInfos = defineComponent({
                             ]}
                         >
                             <dt class="MaterialDetailsModalInfos__infos__item__label">
-                                {__('global.label-colon', { label: __('global.out-of-order-qty') })}
+                                {__('global.label-colon', { label: __('global.out-of-order-quantity') })}
                             </dt>
                             <dd class="MaterialDetailsModalInfos__infos__item__value">
                                 {outOfOrderQuantity}
@@ -240,22 +271,25 @@ const MaterialDetailsModalInfos = defineComponent({
                             class={[
                                 'MaterialDetailsModalInfos__infos__item',
                                 'MaterialDetailsModalInfos__infos__item--remaining-quantity',
-                                { 'MaterialDetailsModalInfos__infos__item--warning': isRemainingLow },
+                                { 'MaterialDetailsModalInfos__infos__item--warning': hasUnavailabilities },
                             ]}
                         >
                             <dt class="MaterialDetailsModalInfos__infos__item__label">
-                                {__('global.label-colon', { label: __('global.remaining-qty-today') })}
+                                {__('global.label-colon', { label: __('global.remaining-quantity') })}
                             </dt>
                             <dd class="MaterialDetailsModalInfos__infos__item__value">
                                 {(() => {
-                                    if (!('available_quantity' in material)) {
-                                        return (
-                                            <span class="MaterialDetailsModalInfos__infos__item__empty">
-                                                {__('global.loading')}
-                                            </span>
-                                        );
+                                    if (!hasUncertainQuantity) {
+                                        return availableQuantity;
                                     }
-                                    return material.available_quantity;
+
+                                    return (
+                                        <span
+                                            class="MaterialDetailsModalInfos__uncertain-quantity"
+                                        >
+                                            {pessimisticQuantity}-{availableQuantity}
+                                        </span>
+                                    );
                                 })()}
                             </dd>
                         </div>

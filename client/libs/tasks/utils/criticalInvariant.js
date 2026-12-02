@@ -1,12 +1,12 @@
 import colors from 'picocolors';
 
-const criticalInvariant = (condition, msg) => {
+const criticalInvariant = (condition, message) => {
     if (condition) {
         return;
     }
 
     // eslint-disable-next-line prefer-template
-    console.error(colors.red(msg) + '\n\n');
+    console.error(colors.red(message) + '\n\n');
     process.exit(1);
 };
 

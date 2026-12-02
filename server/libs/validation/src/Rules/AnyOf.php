@@ -20,6 +20,7 @@ final class AnyOf extends AbstractComposite
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $validators = $this->getRules();
@@ -52,6 +53,7 @@ final class AnyOf extends AbstractComposite
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         foreach ($this->getRules() as $v) {

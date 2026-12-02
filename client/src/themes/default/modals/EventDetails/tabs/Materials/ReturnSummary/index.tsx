@@ -29,6 +29,7 @@ const EventDetailsReturnSummary = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 

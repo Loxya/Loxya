@@ -12,7 +12,7 @@ class HttpTooManyRequestsException extends HttpSpecializedException
     protected $code = StatusCode::STATUS_TOO_MANY_REQUESTS;
     protected $message = 'Too many requests.';
 
-    private const METADATA_RETRY_AT = 'retryAt';
+    private const string METADATA_RETRY_AT = 'retryAt';
 
     public function __construct(
         ServerRequestInterface $request,

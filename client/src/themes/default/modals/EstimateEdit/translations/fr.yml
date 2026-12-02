@@ -1,0 +1,94 @@
+title:
+    create: Nouveau devis
+    update: Modification du devis
+
+saved:
+    create: Le devis a bien été créé.
+    update: Le devis a bien été modifié.
+
+resync:
+    confirm:
+        action: Oui, remplacer les lignes
+        enable:
+            event: >-
+                Toutes les lignes actuelles du devis seront remplacées par celles
+                de la facturation de l'événement. Voulez-vous continuer ?
+            reservation: >-
+                Toutes les lignes actuelles du devis seront remplacées par celles
+                de la facturation de la réservation. Voulez-vous continuer ?
+        disable: >-
+            Les lignes seront remplacées par celles enregistrées dans le devis,
+            vos modifications en cours seront perdues. Voulez-vous continuer ?
+
+actions:
+    next-step: Étape suivante
+    prev-step: Étape précédente
+
+steps:
+    buyer-and-lines:
+        title: Contenu
+        fields:
+            buyer:
+                label: Acheteur
+                placeholder: Rechercher un bénéficiaire...
+                restore: Rétablir l'acheteur
+                change: Changer
+                not-estimable:
+                    label: Incomplet
+                    tooltip:
+                        with-company: >-
+                            Aucun devis ne peut être établi pour ce bénéficiaire en l'état,
+                            des informations obligatoires sont manquantes ou invalides
+                            sur la fiche de l'entreprise liée.
+                        without-company: >-
+                            Aucun devis ne peut être établi pour ce bénéficiaire en l'état,
+                            des informations obligatoires sont manquantes ou invalides
+                            sur sa fiche.
+
+            resync:
+                label: Resynchroniser avec les données actuelles
+                help:
+                    standalone: >-
+                        Les informations de l'acheteur et de votre organisation
+                        figées dans ce devis seront remplacées par leurs valeurs actuelles.
+                    event: >-
+                        Les informations de l'acheteur et de votre organisation, le matériel
+                        et les lignes additionnelles du devis seront remplacés par leurs
+                        valeurs actuelles, issues de l'événement d'origine.
+                    reservation: >-
+                        Les informations de l'acheteur et de votre organisation, le matériel
+                        et les lignes additionnelles du devis seront remplacés par leurs
+                        valeurs actuelles, issues de la réservation d'origine.
+
+            sync-booking-extras:
+                label:
+                    event: Synchroniser l'événement avec les lignes du devis
+                    reservation: Synchroniser la réservation avec les lignes du devis
+                help: >-
+                    Les lignes additionnelles de la facturation d'origine seront
+                    remplacées par celles de ce devis lors de l'enregistrement.
+
+            lines:
+                label: Lignes du devis
+
+    other-informations:
+        title: Autres informations
+        action:
+            create: Créer le devis
+            update: Enregistrer le devis
+
+        warnings:
+            obsolete-due-date:
+                "La date d'échéance inscrite dans ce devis est dépassée, il est donc considéré comme obsolète.\n
+                Pensez à la supprimer pour repartir sur le délai de validité normal, ou à la remplacer par une nouvelle date."
+
+        fields:
+            special-mentions: Mentions spéciales
+            lang:
+                label: Langue du devis
+                options:
+                    fr: Français
+                    en: Anglais
+            due-date:
+                label: Date d'échéance
+                placeholder: "Validité de {days} jours"

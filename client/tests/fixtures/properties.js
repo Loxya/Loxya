@@ -56,7 +56,7 @@ const data = [
         categories: [],
     },
     {
-        id: 6,
+        id: 8,
         name: `Prix d'achat`,
         entities: [
             PropertyEntity.MATERIAL,
@@ -67,7 +67,7 @@ const data = [
         categories: [],
     },
     {
-        id: 7,
+        id: 9,
         name: `Lieu d'usage`,
         entities: [
             PropertyEntity.MATERIAL,

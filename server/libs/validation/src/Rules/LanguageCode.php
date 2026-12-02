@@ -22,15 +22,15 @@ use function sprintf;
  */
 final class LanguageCode extends AbstractEnvelope
 {
-    public const ALPHA2 = 'alpha-2';
-    public const ALPHA3 = 'alpha-3';
+    public const string ALPHA2 = 'alpha-2';
+    public const string ALPHA3 = 'alpha-3';
 
-    public const AVAILABLE_SETS = [self::ALPHA2, self::ALPHA3];
+    public const array AVAILABLE_SETS = [self::ALPHA2, self::ALPHA3];
 
     /**
      * @see http://www.loc.gov/standards/iso639-2/ISO-639-2_utf-8.txt
      */
-    public const LANGUAGE_CODES = [
+    public const array LANGUAGE_CODES = [
         // phpcs:disable Squiz.PHP.CommentedOutCode.Found
         ['aa', 'aar'], // Afar
         ['ab', 'abk'], // Abkhazian
@@ -533,7 +533,7 @@ final class LanguageCode extends AbstractEnvelope
             throw new ComponentException(sprintf('"%s" is not a valid language set for ISO 639', $set));
         }
 
-        parent::__construct(new In($this->getHaystack($index), true), ['set' => $set]);
+        parent::__construct(new In($this->getHaystack($index), compareIdentical: true), ['set' => $set]);
     }
 
     /**

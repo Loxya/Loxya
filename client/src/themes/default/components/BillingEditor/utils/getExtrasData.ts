@@ -1,22 +1,25 @@
 import pick from 'lodash/pick';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import TaxRegime from '@/utils/invoicing/tax-regime';
 import areTaxesEqualsFactory from './areLineTaxesEquals';
+import { STANDALONE_ENTITY } from '../_constants';
 
 import type { Tax as LiveTax } from '@/stores/api/taxes';
 import type VatExemptionCode from '@/utils/invoicing/vat-exemption-code';
-import type { Booking, BookingExtra } from '@/stores/api/bookings';
+import type { BookingExtra, ExtraBillingData } from '@/stores/api/bookings';
 import type {
     LineTax,
     Buyer,
     BillingExtra,
+    BillingContext,
     UnsyncedDataValue,
     RawExtraBillingData,
 } from '../_types';
 
 const getExtrasData = (allTaxes: LiveTax[], defaultTaxId: LiveTax['id'] | null) => (
-    (booking: Booking<true> | undefined, pendingData: RawExtraBillingData[], buyer: Buyer | null): BillingExtra[] => {
+    (context: BillingContext, pendingData: RawExtraBillingData[], buyer: Buyer | null): BillingExtra[] => {
+        const booking = context.entity !== STANDALONE_ENTITY ? context : undefined;
         const { isVatExempted } = config.organization;
         const areTaxesEquals = areTaxesEqualsFactory();
 
@@ -24,6 +27,13 @@ const getExtrasData = (allTaxes: LiveTax[], defaultTaxId: LiveTax['id'] | null) 
             pendingData.map((data: RawExtraBillingData): BillingExtra => {
                 const savedExtra: BookingExtra | undefined = booking?.extras.find(
                     (_extra: BookingExtra) => _extra.uuid === data.uuid,
+                );
+
+                // - Sans booking, la ligne enregistrée est celle fournie par le contexte.
+                const savedLine: BookingExtra | ExtraBillingData | undefined = (
+                    context.entity !== STANDALONE_ENTITY ? savedExtra : (
+                        context.saved_lines?.find((_line: ExtraBillingData) => _line.uuid === data.uuid)
+                    )
                 );
 
                 // - Un extra persisté nécessite un booking pour pouvoir
@@ -37,22 +47,22 @@ const getExtrasData = (allTaxes: LiveTax[], defaultTaxId: LiveTax['id'] | null) 
                 );
 
                 const totalWithoutDiscount = data.unit_price === null
-                    ? new Decimal(0)
+                    ? Decimal.zero()
                     : data.unit_price
-                        .times(data.quantity)
-                        .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                        .multipliedBy(data.quantity)
+                        .toScale(2, RoundingMode.HALF_UP);
 
                 const discountRate: Decimal = data !== undefined
                     ? data.discount_rate
-                    : new Decimal(0);
+                    : Decimal.zero();
 
                 const totalDiscount = totalWithoutDiscount
-                    .times(discountRate.dividedBy(100).toDecimalPlaces(6))
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .multipliedBy(discountRate.dividedBy(100, 6))
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 const totalWithoutTaxes = totalWithoutDiscount
                     .minus(totalDiscount)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 const taxRegime: UnsyncedDataValue<TaxRegime | null> = (() => {
                     const base: TaxRegime | null = (() => {
@@ -217,11 +227,11 @@ const getExtrasData = (allTaxes: LiveTax[], defaultTaxId: LiveTax['id'] | null) 
                             return null;
                         }
 
-                        // - Si l'extra a été persisté et que la taxe n'a pas changée, on utilise les
-                        //   données persisté dans l'extra, sinon on utilise les données live.
+                        // - Si la ligne a été persisté et que la taxe n'a pas changée, on utilise les
+                        //   données persisté dans la ligne, sinon on utilise les données live.
                         if (
-                            savedExtra !== undefined &&
-                            data.tax_id === savedExtra.tax_id &&
+                            savedLine !== undefined &&
+                            data.tax_id === savedLine.tax_id &&
                             data.taxes !== undefined
                         ) {
                             return data.taxes ?? [];

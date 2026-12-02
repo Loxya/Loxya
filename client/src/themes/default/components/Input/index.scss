@@ -135,14 +135,14 @@
 
     &--invalid {
         &:not(&--focused) {
-            /* stylelint-disable selector-class-pattern */
+            /* stylelint-disable scss/selector-class-pattern */
             #{$block}__input,
             #{$block}__addon {
                 border-color: globals.$input-error-border-color;
                 background-color: globals.$input-error-background-color;
                 color: globals.$input-error-text-color;
             }
-            /* stylelint-enable selector-class-pattern */
+            /* stylelint-enable scss/selector-class-pattern */
         }
     }
 }

@@ -6,24 +6,168 @@ title:
         invoice: "Invoice of {date} at {hour}"
         credit-note: "Credit note of {date} at {hour}"
 
+tooltips:
+    buyer-not-invoiceable:
+        invoice:
+            This beneficiary's billing information is incomplete or
+            invalid. Complete their record to be able to issue a credit note.
+        credit-note:
+            This beneficiary's billing information is incomplete or invalid.
+            Complete their record to be able to issue an internal invoice.
+    buyer-trashed:
+        invoice:
+            This beneficiary has been deleted. Restore them to be able to issue a credit note.
+        credit-note:
+            This beneficiary has been deleted. Restore them to be able to issue an internal invoice.
+    transmission-required-before-cancelling:
+        This invoice must be transmitted before it can
+        be cancelled, as payments are attached to it.
+
 actions:
-    create-credit-note: Create a credit note for this invoice
+    create-cancellation:
+        invoice: Create a credit note for this invoice
+        credit-note: Cancel this credit note via an internal invoice
     finalize: Finalize the invoice
     delete: Delete the draft
     download-ubl: Download as UBL
+    report:
+        default: Transmit electronically
+        data-only: Declare to the authorities
+    retry-report:
+        default: Retry transmission
+        data-only: Retry declaration
+    retry-report-payments:
+        - Retry payment transmission
+        - Retry payments transmission
+    mark-as-reported:
+        invoice: Mark as transmitted manually
+        credit-note: Mark as transmitted manually
+    mark-as-delivered:
+        invoice: Mark as sent to the client
+        credit-note: Mark as sent to the client
+    mark-as-manually-handled:
+        invoice: Mark as manually handled
+        credit-note: Mark as manually handled
 
 confirm-delete: Do you really want to delete this invoice draft?
 deleted: The draft has been successfully deleted.
 
-confirm-create-credit-note: |-
-    Are you sure you want to create a credit note for this invoice?
+confirm-create-cancellation:
+    invoice: |-
+        Are you sure you want to create a credit note for this invoice?
 
-    The credit note will be created directly (without going through the draft
-    step) and the invoice will be marked as "cancelled". Do you want to continue?
+        The credit note will be created directly (without going through the draft
+        step) and the invoice will be marked as "cancelled". Do you want to continue?
+    credit-note: |-
+        Are you sure you want to cancel this credit note via an internal invoice?
 
-confirm-finalize: >-
-    Finalizing will produce the official invoice document.
-    This action cannot be undone, do you want to continue?
+        The internal invoice will be created directly and the credit note will be marked
+        as "cancelled": the original invoice will then become active again. Do you
+        want to continue?
+
+confirm-finalize:
+    without-transmission:
+        "Finalizing will produce the official invoice document.\n\n
+        This action cannot be undone, do you want to continue?"
+    with-transmission:
+        default:
+            "Finalizing will produce the official invoice document and
+            trigger its electronic transmission.\n\n
+            This action cannot be undone, do you want to continue?"
+        data-only:
+            "Finalizing will produce the official invoice document and automatically
+            declare its data to the authorities.\n\n
+            As the client cannot receive their invoice electronically, sending
+            it will remain up to you.\n\n
+            This action cannot be undone, do you want to continue?"
+
+confirm-transmit-on-sent:
+    with-subscription:
+        default:
+            invoice:
+                "Marking this invoice as “sent” will also trigger its electronic
+                transmission.\n\n
+                This action cannot be undone, do you want to continue?"
+            credit-note:
+                "Marking this credit note as “sent” will also trigger its electronic
+                transmission.\n\n
+                This action cannot be undone, do you want to continue?"
+        data-only:
+            invoice:
+                "Marking this invoice as “sent” will also declare its data to the
+                authorities.\n\n
+                As the client cannot receive their invoice electronically, sending
+                it remains up to you.\n\n
+                This action cannot be undone, do you want to continue?"
+            credit-note:
+                "Marking this credit note as “sent” will also declare its data to the
+                authorities.\n\n
+                As the client cannot receive this credit note electronically, sending
+                it remains up to you.\n\n
+                This action cannot be undone, do you want to continue?"
+    without-subscription:
+        invoice:
+            "Warning: marking this invoice as “sent” will also declare it as transmitted
+            by you through a third-party platform.\n\n
+            Without an active subscription, Loxya cannot automatically transmit it to the
+            authorities (nor its payments). This must therefore be handled on your side,
+            or by subscribing to Loxya.\n\n
+            This action cannot be undone, do you want to continue?"
+        credit-note:
+            "Warning: marking this credit note as “sent” will also declare it as
+            transmitted by you through a third-party platform.\n\n
+            Without an active subscription, Loxya cannot automatically transmit it to the
+            authorities (nor its refunds). This must therefore be handled on your side,
+            or by subscribing to Loxya.\n\n
+            This action cannot be undone, do you want to continue?"
+
+confirm-mark-delivered:
+    invoice: >-
+        By confirming, you declare that you have sent this invoice to the client
+        by your own means. It will no longer be flagged as still to be delivered.
+    credit-note: >-
+        By confirming, you declare that you have sent this credit note to the client
+        by your own means. It will no longer be flagged as still to be delivered.
+
+confirm-mark-manually-handled:
+    invoice: >-
+        By confirming, you indicate that you are handling the situation of this
+        invoice yourself: it will no longer be flagged as an issue.
+    credit-note: >-
+        By confirming, you indicate that you are handling the situation of this
+        credit note yourself: it will no longer be flagged as an issue.
+
+confirm-mark-reported:
+    invoice:
+        "By marking this invoice as transmitted manually, you declare that you have
+        handled its electronic transmission to the authorities yourself through a
+        third-party platform, including the reporting of its (future) payments.\n\n
+        This action cannot be undone, do you want to continue?"
+    credit-note:
+        "By marking this credit note as transmitted manually, you declare that you have
+        handled its electronic transmission to the authorities yourself through a
+        third-party platform, including the reporting of its (future) refunds.\n\n
+        This action cannot be undone, do you want to continue?"
+
+confirm-report:
+    default:
+        invoice:
+            "The electronic transmission of the invoice will be carried out.\n\n
+            This action cannot be undone, do you want to continue?"
+        credit-note:
+            "The electronic transmission of the credit note will be carried out.\n\n
+            This action cannot be undone, do you want to continue?"
+    data-only:
+        invoice:
+            "This invoice's data will be declared to the authorities.\n\n
+            As the client cannot receive their invoice electronically, sending
+            it remains up to you.\n\n
+            This action cannot be undone, do you want to continue?"
+        credit-note:
+            "This credit note's data will be declared to the authorities.\n\n
+            As the client cannot receive this credit note electronically, sending
+            it remains up to you.\n\n
+            This action cannot be undone, do you want to continue?"
 
 issue-date: Issue date
 expiry-date:
@@ -36,6 +180,485 @@ payment-terms:
         - "Payment due in {days} day"
         - "Payment due in {days} days"
 
+reporting:
+    title: Electronic transmission
+    preview:
+        show-history: View full tracking
+        previous-steps:
+            - "+\_{count} previous status"
+            - "+\_{count} previous statuses"
+        states:
+            declared:
+                invoice: Declared to the authorities
+                credit-note: Declared to the authorities
+            not-transmitted:
+                invoice: Not transmitted
+                credit-note: Not transmitted
+    errors:
+        transmission-failed:
+            invoice:
+                "The electronic transmission of the invoice could not be completed.\n
+                Please try again later, or contact Loxya support if the problem persists."
+            credit-note:
+                "The electronic transmission of the credit note could not be completed.\n
+                Please try again later, or contact Loxya support if the problem persists."
+    alerts:
+        transmission-failed:
+            default:
+                invoice:
+                    "The electronic transmission of this invoice failed.\n\n
+                    Reach out to a member of the team to resolve the issue. In the meantime,
+                    the document remains downloadable below to be sent manually to the client."
+                credit-note:
+                    "The electronic transmission of this credit note failed.\n\n
+                    Reach out to a member of the team to resolve the issue. In the meantime,
+                    the document remains downloadable below to be sent manually to the client."
+            with-subscription:
+                invoice:
+                    "The electronic transmission of this invoice failed.\n\n
+                    You can retry it using the button below, and contact Loxya support if the
+                    problem persists. In the meantime, the document remains downloadable to be
+                    sent manually to the client."
+                credit-note:
+                    "The electronic transmission of this credit note failed.\n\n
+                    You can retry it using the button below, and contact Loxya support if the
+                    problem persists. In the meantime, the document remains downloadable to be
+                    sent manually to the client."
+            without-verified-identity:
+                invoice:
+                    "The electronic transmission of this invoice failed.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified: the transmission can only be retried once that is done. In
+                    the meantime, the document remains downloadable to be sent manually to
+                    the client."
+                credit-note:
+                    "The electronic transmission of this credit note failed.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified: the transmission can only be retried once that is done. In
+                    the meantime, the document remains downloadable to be sent manually to
+                    the client."
+            without-subscription:
+                invoice:
+                    "The electronic transmission of this invoice failed.\n\n
+                    Transmit it through a third-party platform then mark it as transmitted
+                    below. In the meantime, the document remains downloadable to be sent
+                    manually to the client."
+                credit-note:
+                    "The electronic transmission of this credit note failed.\n\n
+                    Transmit it through a third-party platform then mark it as transmitted
+                    below. In the meantime, the document remains downloadable to be sent
+                    manually to the client."
+        not-reported:
+            default:
+                default:
+                    invoice:
+                        "This invoice has not been transmitted electronically yet.\n
+                        To have it transmitted, please reach out to a member of the team."
+                    credit-note:
+                        "This credit note has not been transmitted electronically yet.\n
+                        To have it transmitted, please reach out to a member of the team."
+                with-subscription:
+                    invoice:
+                        "This invoice has not been transmitted electronically yet.\n
+                        You can transmit it using the button at the bottom of this window."
+                    credit-note:
+                        "This credit note has not been transmitted electronically yet.\n
+                        You can transmit it using the button at the bottom of this window."
+                without-subscription:
+                    invoice:
+                        "This invoice has not been transmitted electronically yet.\n\n
+                        You can subscribe to have Loxya handle it, or transmit it through a
+                        third-party platform then mark it as transmitted below."
+                    credit-note:
+                        "This credit note has not been transmitted electronically yet.\n\n
+                        You can subscribe to have Loxya handle it, or transmit it through a
+                        third-party platform then mark it as transmitted below."
+            data-only:
+                default:
+                    invoice:
+                        "This invoice's data has not been declared to the authorities yet.\n
+                        To have it declared, please reach out to a member of the team.\n\n
+                        As this invoice relies on data transmission only, sending the
+                        document to the client is not handled by Loxya."
+                    credit-note:
+                        "This credit note's data has not been declared to the authorities yet.\n
+                        To have it declared, please reach out to a member of the team.\n\n
+                        As this credit note relies on data transmission only, sending the
+                        document to the client is not handled by Loxya."
+                with-subscription:
+                    invoice:
+                        "This invoice's data has not been declared to the authorities yet.\n
+                        You can declare it using the button at the bottom of this window.\n\n
+                        As this invoice relies on data transmission only, sending the
+                        document to the client remains up to you."
+                    credit-note:
+                        "This credit note's data has not been declared to the authorities yet.\n
+                        You can declare it using the button at the bottom of this window.\n\n
+                        As this credit note relies on data transmission only, sending the
+                        document to the client remains up to you."
+                without-subscription:
+                    invoice:
+                        "This invoice's data has not been declared to the authorities yet.\n\n
+                        You can subscribe to have Loxya handle it, or declare it through a
+                        third-party platform then mark it as transmitted below.\n\n
+                        As this invoice relies on data transmission only, this declaration
+                        does not replace sending the document to the client."
+                    credit-note:
+                        "This credit note's data has not been declared to the authorities yet.\n\n
+                        You can subscribe to have Loxya handle it, or declare it through a
+                        third-party platform then mark it as transmitted below.\n\n
+                        As this credit note relies on data transmission only, this declaration
+                        does not replace sending the document to the client."
+        payments-not-reported:
+            default:
+                invoice:
+                    "Some payments for this invoice have not been transmitted to the authorities yet.\n
+                    To have them transmitted, please reach out to a member of the team."
+                credit-note:
+                    "Some refunds for this credit note have not been transmitted to the authorities yet.\n
+                    To have them transmitted, please reach out to a member of the team."
+            with-subscription:
+                invoice:
+                    "Some payments for this invoice have not been transmitted to the authorities yet.\n
+                    You can transmit them using the button at the bottom of this window."
+                credit-note:
+                    "Some refunds for this credit note have not been transmitted to the authorities yet.\n
+                    You can transmit them using the button at the bottom of this window."
+            without-verified-identity:
+                invoice:
+                    "Some payments for this invoice have not been transmitted to the authorities yet.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified, you will then be able to transmit them from this window."
+                credit-note:
+                    "Some refunds for this credit note have not been transmitted to the authorities yet.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified, you will then be able to transmit them from this window."
+            without-subscription:
+                invoice:
+                    "Some payments for this invoice have not been transmitted to the authorities yet.\n\n
+                    You can subscribe to have Loxya handle it, or transmit them through a
+                    third-party platform then mark them as transmitted below."
+                credit-note:
+                    "Some refunds for this credit note have not been transmitted to the authorities yet.\n\n
+                    You can subscribe to have Loxya handle it, or transmit them through a
+                    third-party platform then mark them as transmitted below."
+        payments-transmission-failed:
+            default:
+                invoice:
+                    "The electronic transmission of some payments for this invoice failed.\n\n
+                    Reach out to a member of the team to resolve the issue."
+                credit-note:
+                    "The electronic transmission of some refunds for this credit note failed.\n\n
+                    Reach out to a member of the team to resolve the issue."
+            with-subscription:
+                invoice:
+                    "The electronic transmission of some payments for this invoice failed.\n\n
+                    You can retry it using the button below, and contact Loxya support if the
+                    problem persists."
+                credit-note:
+                    "The electronic transmission of some refunds for this credit note failed.\n\n
+                    You can retry it using the button below, and contact Loxya support if the
+                    problem persists."
+            without-verified-identity:
+                invoice:
+                    "The electronic transmission of some payments for this invoice failed.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified: the transmission can only be retried once that is done."
+                credit-note:
+                    "The electronic transmission of some refunds for this credit note failed.\n\n
+                    As your organization's identity has not been verified, Loxya cannot
+                    transmit anything on its behalf. Get in touch with Loxya support to have
+                    it verified: the transmission can only be retried once that is done."
+            without-subscription:
+                invoice:
+                    "The electronic transmission of some payments for this invoice failed.\n\n
+                    Transmit them through a third-party platform then mark them as transmitted
+                    below."
+                credit-note:
+                    "The electronic transmission of some refunds for this credit note failed.\n\n
+                    Transmit them through a third-party platform then mark them as transmitted
+                    below."
+        rejected:
+            default:
+                invoice:
+                    "This invoice was rejected during its electronic transmission.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+                credit-note:
+                    "This credit note was rejected during its electronic transmission.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+            resolvable:
+                invoice:
+                    "This invoice was rejected during its electronic transmission.\n\n
+                    To resolve the situation, cancel it by issuing an internal credit note.
+                    You can also see the dedicated section below for more details."
+                credit-note:
+                    "This credit note was rejected during its electronic transmission.\n\n
+                    To resolve the situation, cancel it by issuing an internal invoice. The
+                    original invoice will then become active again, and a new credit note can
+                    be issued for it if needed. You can also see the dedicated section below
+                    for more details."
+            manual:
+                invoice:
+                    "This invoice was rejected during its electronic transmission.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details."
+                credit-note:
+                    "This credit note was rejected during its electronic transmission.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details."
+            manual-with-support:
+                invoice:
+                    "This invoice was rejected during its electronic transmission.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details, or contact Loxya support
+                    to identify the cause of this rejection."
+                credit-note:
+                    "This credit note was rejected during its electronic transmission.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details, or contact Loxya support
+                    to identify the cause of this rejection."
+            resolvable-with-support:
+                invoice:
+                    "This invoice was rejected during its electronic transmission.\n\n
+                    To resolve the situation, cancel it by issuing an internal credit note.
+                    You can also see the dedicated section below for more details, or
+                    contact Loxya support to identify the cause of this rejection."
+                credit-note:
+                    "This credit note was rejected during its electronic transmission.\n\n
+                    To resolve the situation, cancel it by issuing an internal invoice. The
+                    original invoice will then become active again, and a new credit note can
+                    be issued for it if needed. You can also see the dedicated section below
+                    for more details, or contact Loxya support to identify the cause of this
+                    rejection."
+        undelivered:
+            default:
+                invoice:
+                    "This invoice's data was indeed declared to the tax administration, but
+                    the document itself could not be delivered to the client: the electronic
+                    invoicing network was unable to reach them.\n\n
+                    The invoice must therefore be sent to them by another means. It is
+                    downloadable below, and a member of the team will then be able to
+                    indicate that it has been delivered."
+                credit-note:
+                    "This credit note's data was indeed declared to the tax administration,
+                    but the document itself could not be delivered to the client: the
+                    electronic invoicing network was unable to reach them.\n\n
+                    The credit note must therefore be sent to them by another means. It is
+                    downloadable below, and a member of the team will then be able to
+                    indicate that it has been delivered."
+            member:
+                invoice:
+                    "This invoice's data was indeed declared to the tax administration, but
+                    the document itself could not be delivered to the client: the electronic
+                    invoicing network was unable to reach them.\n\n
+                    The invoice must therefore be sent to them by another means. It is
+                    downloadable below, and you will then be able to indicate that it has
+                    been delivered using the button at the bottom of this window."
+                credit-note:
+                    "This credit note's data was indeed declared to the tax administration,
+                    but the document itself could not be delivered to the client: the
+                    electronic invoicing network was unable to reach them.\n\n
+                    The credit note must therefore be sent to them by another means. It is
+                    downloadable below, and you will then be able to indicate that it has
+                    been delivered using the button at the bottom of this window."
+        stalled:
+            default:
+                invoice:
+                    "This invoice seems stuck at a step that should only be a transitional one."
+                credit-note:
+                    "This credit note seems stuck at a step that should only be a transitional one."
+            member:
+                invoice:
+                    "This invoice seems stuck at a step that should only be a transitional
+                    one. Contact Loxya support for help with this."
+                credit-note:
+                    "This credit note seems stuck at a step that should only be a
+                    transitional one. Contact Loxya support for help with this."
+        refused:
+            default:
+                invoice:
+                    "This invoice was refused by the client.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+                credit-note:
+                    "This credit note was refused by the client.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+            resolvable:
+                invoice:
+                    "This invoice was refused by the client.\n\n
+                    To resolve the situation, cancel it by issuing an internal credit note.
+                    You can also see the dedicated section below for more details."
+                credit-note:
+                    "This credit note was refused by the client.\n\n
+                    To resolve the situation, cancel it by issuing an internal invoice. The
+                    original invoice will then become active again, and a new credit note can
+                    be issued for it if needed. You can also see the dedicated section below
+                    for more details."
+            manual:
+                invoice:
+                    "This invoice was refused by the client.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details."
+                credit-note:
+                    "This credit note was refused by the client.\n\n
+                    Its situation requires the issue to be handled manually. Once this is done,
+                    mark it as manually handled so that it is no longer flagged. You can also
+                    see the dedicated section below for more details."
+        disputed:
+            default:
+                invoice:
+                    "The client has not accepted this invoice as it stands.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+                credit-note:
+                    "The client has not accepted this credit note as it stands.\n\n
+                    Reach out to a member of the team to resolve it. You can also see the
+                    dedicated section below for more details."
+            member:
+                invoice:
+                    "The client has not accepted this invoice as it stands.\n\n
+                    Get in touch with them so they can resolve the situation. You can also
+                    see the dedicated section below for more details."
+                credit-note:
+                    "The client has not accepted this credit note as it stands.\n\n
+                    Get in touch with them so they can resolve the situation. You can also
+                    see the dedicated section below for more details."
+            resolvable:
+                invoice:
+                    "The client has not accepted this invoice as it stands.\n\n
+                    Get in touch with them so they can resolve the situation, or cancel it
+                    by issuing a credit note. You can also see the dedicated section below
+                    for more details."
+        data-only:
+            default:
+                invoice:
+                    "This invoice's data has been transmitted to the authorities.\n\n
+                    As this invoice relies on data transmission only, sending the
+                    document to the client is not handled by Loxya."
+                credit-note:
+                    "This credit note's data has been transmitted to the authorities.\n\n
+                    As this credit note relies on data transmission only, sending
+                    the document to the client is not handled by Loxya."
+            member:
+                invoice:
+                    "This invoice's data has been transmitted to the authorities.\n\n
+                    As this invoice relies on data transmission only, sending the
+                    document to the client remains up to you."
+                credit-note:
+                    "This credit note's data has been transmitted to the authorities.\n\n
+                    As this credit note relies on data transmission only, sending
+                    the document to the client remains up to you."
+        manual:
+            default:
+                invoice:
+                    "This invoice has been marked as transmitted manually through a third-party platform.\n
+                    Loxya therefore does not handle its electronic transmission."
+                credit-note:
+                    "This credit note has been marked as transmitted manually through a third-party platform.\n
+                    Loxya therefore does not handle its electronic transmission."
+            member:
+                invoice:
+                    "This invoice has been marked as transmitted by you through a third-party platform.\n
+                    Loxya therefore does not handle its electronic transmission, which remains up to you."
+                credit-note:
+                    "This credit note has been marked as transmitted by you through a third-party platform.\n
+                    Loxya therefore does not handle its electronic transmission, which remains up to you."
+        manual-transmission:
+            not-enrolled:
+                invoice:
+                    "This invoice was finalized without an active subscription.
+                    Loxya therefore does not handle its electronic transmission, which
+                    must be carried out on your side through a third-party platform."
+                credit-note:
+                    "This credit note was finalized without an active subscription.
+                    Loxya therefore does not handle its electronic transmission, which
+                    must be carried out on your side through a third-party platform."
+            fr-chorus-pro:
+                invoice:
+                    "This invoice is addressed to a public entity: it must be deposited
+                    on Chorus Pro, on your side."
+                credit-note:
+                    "This credit note is addressed to a public entity: it must be
+                    deposited on Chorus Pro, on your side."
+            other:
+                invoice:
+                    "The transmission of this invoice goes through a specific channel:
+                    it remains to be carried out on your side."
+                credit-note:
+                    "The transmission of this credit note goes through a specific channel:
+                    it remains to be carried out on your side."
+        internal:
+            invoice:
+                "This invoice is not transmitted electronically because it was issued
+                from a credit note that never went through. It serves an accounting
+                purpose only."
+            credit-note:
+                "This credit note is not transmitted electronically because it was issued
+                from an invoice that never went through. It serves an accounting purpose
+                only."
+        unreportable:
+            invoice:
+                "This invoice does not fall within the scope of electronic invoicing
+                (activity not subject to VAT, exempt operations, etc.).\n
+                It therefore does not have to be transmitted or declared to the authorities."
+            credit-note:
+                "This credit note does not fall within the scope of electronic invoicing
+                (activity not subject to VAT, exempt operations, etc.).\n
+                It therefore does not have to be transmitted or declared to the authorities."
+        unverified-identity:
+            default:
+                invoice:
+                    "Your organization's identity has not been verified yet. Loxya therefore
+                    cannot transmit anything on its behalf for now: get in touch with Loxya
+                    support to have it verified, you will then be able to transmit this
+                    invoice."
+                credit-note:
+                    "Your organization's identity has not been verified yet. Loxya therefore
+                    cannot transmit anything on its behalf for now: get in touch with Loxya
+                    support to have it verified, you will then be able to transmit this
+                    credit note."
+            payments:
+                invoice:
+                    "Your organization's identity has not been verified yet. Loxya therefore
+                    cannot transmit anything on its behalf for now: the payments of this
+                    invoice remain pending. Get in touch with Loxya support to have it
+                    verified, you will then be able to transmit them."
+                credit-note:
+                    "Your organization's identity has not been verified yet. Loxya therefore
+                    cannot transmit anything on its behalf for now: the refunds of this
+                    credit note remain pending. Get in touch with Loxya support to have it
+                    verified, you will then be able to transmit them."
+    cloud-ad:
+        draft:
+            invoice:
+                "Once finalized, this invoice will need to be transmitted electronically.
+                With Loxya Cloud, you can transmit your invoices electronically directly from
+                Loxya. Try it today by checking out the link below."
+            credit-note:
+                "Once finalized, this credit note will need to be transmitted electronically.
+                With Loxya Cloud, you can transmit your invoices electronically directly from
+                Loxya. Try it today by checking out the link below."
+        published:
+            invoice:
+                "With Loxya Cloud, you can transmit your invoices electronically directly from Loxya.
+                Try it today by checking out the link below."
+            credit-note:
+                "With Loxya Cloud, you can transmit your credit notes electronically directly from Loxya.
+                Try it today by checking out the link below."
+
 parent-estimate:
     title: Related estimate
     label:
@@ -43,15 +666,25 @@ parent-estimate:
         without-number: "Estimate of {date} at {hour}"
 
 parent-invoice:
-    title: Original invoice
+    title:
+        invoice: Original invoice
+        credit-note: Original credit note
     label:
-        with-number: "Invoice No.\_{number}"
-        without-number: "Invoice of {date} at {hour}"
+        with-number:
+            invoice: "Invoice No.\_{number}"
+            credit-note: "Credit note No.\_{number}"
+        without-number:
+            invoice: "Invoice of {date} at {hour}"
+            credit-note: "Credit note of {date} at {hour}"
 
 child-invoice:
     title:
-        invoice: Related invoice
-        credit-note: Related credit note
+        invoice:
+            - Related invoice
+            - Related invoices
+        credit-note:
+            - Related credit note
+            - Related credit notes
     label:
         invoice: "Invoice No.\_{number}"
         credit-note: "Credit note No.\_{number}"
@@ -73,9 +706,37 @@ prepayment-invoices:
 payments:
     title: Payments
     add: Add payment
+    details: Payment details
     empty: No payments recorded yet.
     total: Total paid
     remaining: Remaining
+
+    readonly-reason:
+        transmission-error:
+            Recording payments is unavailable until
+            the transmission issue is resolved.
+
+    reporting:
+        statuses:
+            reported: Transmitted
+            reported-manually: Transmitted manually
+            failed: Transmission failed
+            not-reported: Not transmitted
+        actions:
+            report: Retry transmission
+            mark-as-reported: Mark as transmitted manually
+
+    confirm-report: >-
+        The declaration of this payment will be sent to the authorities.
+        Do you want to continue?
+    confirm-report-rejected:
+        "The authorities rejected the content of this declaration: a new attempt is
+        very likely to be rejected the same way.\n\n
+        Feel free to contact Loxya support for help.\n\n
+        Do you still want to retry?"
+    confirm-mark-reported: >-
+        By confirming, this payment will be considered as declared to the authorities
+        by another mean. Loxya will not transmit it. Do you want to continue?
 
     cancel:
         label: Cancel payment
@@ -86,17 +747,48 @@ payments:
 
     settle:
         label: Settle invoice
-        confirm: >-
-            This will add a payment of {amount} matching the remaining balance
-            of this invoice. Do you want to continue?
+        confirm:
+            default: >-
+                This will add a payment of {amount} matching the remaining balance
+                of this invoice. Do you want to continue?
+            without-transmission:
+                "This will add a payment of {amount} matching the remaining
+                balance of this invoice.\n\n
+                As this invoice was transmitted by you through a third-party platform,
+                this payment will not be transmitted electronically by Loxya.\n\n
+                Do you want to continue?"
+            with-transmission:
+                "This will add a payment of {amount} matching the remaining balance of
+                this invoice. This payment will also be transmitted electronically to
+                the authorities.\n\n
+                Do you want to continue?"
+            without-subscription:
+                "This will add a payment of {amount} matching the remaining balance of
+                this invoice.\n\n
+                As there is no active subscription, Loxya cannot transmit it, so it will
+                be recorded as transmitted by you through a third-party platform.\n\n
+                Do you want to continue?"
+            without-verified-identity:
+                "This will add a payment of {amount} matching the remaining balance of
+                this invoice.\n\n
+                As your organization's identity has not been verified yet, Loxya cannot
+                transmit it yet: it will remain pending that verification, and you will
+                then be able to transmit it from this window.\n\n
+                Do you want to continue?"
         error: An unexpected error occurred while adding the payment.
 
 refunds:
     title: Refunds
     add: Add refund
+    details: Refund details
     empty: No refunds recorded yet.
     total: Total refunded
     remaining: Remaining to refund
+
+    readonly-reason:
+        transmission-error:
+            Recording refunds is unavailable until
+            the transmission issue is resolved.
 
     cancel:
         label: Cancel refund
@@ -107,9 +799,32 @@ refunds:
 
     settle:
         label: Settle refund
-        confirm: >-
-            This will record a refund of {amount} matching the remaining balance
-            to refund. Do you want to continue?
+        confirm:
+            default: >-
+                This will record a refund of {amount} matching the remaining balance
+                to refund. Do you want to continue?
+            without-transmission:
+                "This will record a refund of {amount} matching the remaining balance to refund.\n\n
+                As this credit note was transmitted by you through a third-party
+                platform, this refund will not be transmitted electronically by
+                Loxya.\n\n
+                Do you want to continue?"
+            with-transmission:
+                "This will record a refund of {amount} matching the remaining balance to
+                refund. This refund will also be transmitted electronically to the
+                authorities.\n\n
+                Do you want to continue?"
+            without-subscription:
+                "This will record a refund of {amount} matching the remaining balance to refund.\n\n
+                As there is no active subscription, Loxya cannot transmit it, so it will
+                be recorded as transmitted by you through a third-party platform.\n\n
+                Do you want to continue?"
+            without-verified-identity:
+                "This will record a refund of {amount} matching the remaining balance to refund.\n\n
+                As your organization's identity has not been verified yet, Loxya cannot
+                transmit it yet: it will remain pending that verification, and you will
+                then be able to transmit it from this window.\n\n
+                Do you want to continue?"
         error: An unexpected error occurred while recording the refund.
 
 modals:
@@ -120,17 +835,256 @@ modals:
         created:
             payment: The payment has been successfully saved.
             refund: The refund has been successfully saved.
+        manual-transmission-notice:
+            invoice:
+                payment:
+                    "As this invoice was transmitted by you through a third-party platform,
+                    this payment will not be transmitted electronically by Loxya."
+                refund:
+                    "As this invoice was transmitted by you through a third-party platform,
+                    this refund will not be transmitted electronically by Loxya."
+            credit-note:
+                refund:
+                    "As this credit note was transmitted by you through a third-party platform,
+                    this refund will not be transmitted electronically by Loxya."
+        no-subscription-notice:
+            payment:
+                "As there is no active subscription, Loxya cannot transmit this payment,
+                so it will be recorded as transmitted by you through a third-party
+                platform."
+            refund:
+                "As there is no active subscription, Loxya cannot transmit this refund,
+                so it will be recorded as transmitted by you through a third-party
+                platform."
+        unverified-identity-notice:
+            payment:
+                "As your organization's identity has not been verified yet, Loxya cannot
+                transmit this payment electronically yet: it will remain pending that
+                verification, and you will be able to transmit it once it is complete."
+            refund:
+                "As your organization's identity has not been verified yet, Loxya cannot
+                transmit this refund electronically yet: it will remain pending that
+                verification, and you will be able to transmit it once it is complete."
         fields:
-            amount: Amount
+            amount:
+                default: Amount incl. taxes
+                exempted: Amount
             method: Method
             reference:
                 label: Reference
                 placeholder: Transaction reference, check number...
-        taxes-breakdown:
+        breakdown:
             title:
                 default: Breakdown by tax rate
                 simple: Breakdown by VAT rate
+                exempted: Amount breakdown
+            base:
+                default: Base
+                simple: Base excl. VAT
+                exempted: Amount
+            tax:
+                default: Tax
+                simple: VAT
             line: "Rate {rate}%"
+            detail:
+                service: of which services
+                goods: of which goods
         action:
             payment: Save payment
             refund: Save refund
+
+    invoice-reporting:
+        title: Transmission tracking
+        subtitle:
+            invoice: "Invoice No.\_{number}"
+            credit-note: "Credit note No.\_{number}"
+        reason: Reason
+        comment: Attached comment
+        empty: No feedback yet.
+        steps:
+            SUBMITTED:
+                invoice: The invoice has been submitted for transmission.
+                credit-note: The credit note has been submitted for transmission.
+            ISSUED:
+                invoice: The invoice has been sent to the client and to the authorities.
+                credit-note: The credit note has been sent to the client and to the authorities.
+            RECEIVED:
+                invoice: The client's platform has received the invoice.
+                credit-note: The client's platform has received the credit note.
+            MADE_AVAILABLE:
+                invoice: The client can now view the invoice.
+                credit-note: The client can now view the credit note.
+            IN_HAND:
+                invoice: The client has acknowledged the invoice.
+                credit-note: The client has acknowledged the credit note.
+            APPROVED:
+                invoice: The client has accepted the invoice.
+                credit-note: The client has accepted the credit note.
+            PARTIALLY_APPROVED:
+                invoice: The client has only accepted part of the invoice.
+                credit-note: The client has only accepted part of the credit note.
+            DISPUTED:
+                invoice: The client disputes all or part of the invoice.
+                credit-note: The client disputes all or part of the credit note.
+            SUSPENDED:
+                invoice: The client is waiting for supporting documents before processing the invoice.
+                credit-note: The client is waiting for supporting documents before processing the credit note.
+            COMPLETED:
+                invoice: The supporting documents the client was waiting for have been provided.
+                credit-note: The supporting documents the client was waiting for have been provided.
+            REFUSED:
+                invoice: The client has refused the invoice.
+                credit-note: The client has refused the credit note.
+            PAYMENT_SENT:
+                invoice: The client states that they have made a payment.
+                credit-note: A refund has been made to the client.
+            PAYMENT_RECEIVED:
+                invoice: A payment of the invoice has been received.
+                credit-note: A refund has been paid to the client.
+            REJECTED:
+                invoice: The invoice could not be transmitted to the client.
+                credit-note: The credit note could not be transmitted to the client.
+            UNACCEPTABLE:
+                invoice: The invoice is not compliant, it has not been transmitted to the client.
+                credit-note: The credit note is not compliant, it has not been transmitted to the client.
+            CANCELLED:
+                invoice: The invoice is considered cancelled.
+                credit-note: The credit note is considered cancelled.
+
+    payment-details:
+        title:
+            payment: Payment details
+            refund: Refund details
+        reporting:
+            statuses:
+                reported: Transmitted
+                reported-manually: Transmitted manually
+                not-reported: Not transmitted
+                failed: Transmission failed
+            failure:
+                title:
+                    REJECTED: Transmission rejected on {date}
+                    NOT_DELIVERED: Transmission failed on {date}
+                reason: Reason
+                outcomes:
+                    REJECTED: >-
+                        The content of the declaration was rejected: transmitting it again as is
+                        will very likely be rejected the same way. Feel free to contact Loxya
+                        support for help.
+                    NOT_DELIVERED: >-
+                        The declaration could not be delivered to the authorities. You can retry
+                        its transmission, and contact Loxya support if the problem persists.
+                    unknown: >-
+                        The authorities did not specify the nature of the rejection. You can
+                        retry the transmission, and contact Loxya support if the problem persists.
+            modes:
+                pending: Awaiting declaration
+                EINVOICING: Through electronic invoicing
+                EREPORTING: Through data transmission
+                MANUAL: Declared manually
+        amount:
+            payment: Payment amount
+            refund: Refund amount
+        fields:
+            date: Date
+            method: Payment method
+            reference: Reference
+            reporting-mode: Transmission mode
+        transmission:
+            share:
+                credit: Credit
+                debit: Debit
+            auto:
+                share:
+                    included: Transmitted share
+                    excluded: Non-transmitted share
+                help:
+                    default:
+                        payment:
+                            "Only the portion of the payment subject to tax due
+                            on receipt is transmitted."
+                        refund:
+                            "Only the portion of the refund subject to tax due
+                            on receipt is transmitted."
+                    simple:
+                        payment:
+                            "Only the portion of the payment subject to VAT due
+                            on receipt is transmitted."
+                        refund:
+                            "Only the portion of the refund subject to VAT due
+                            on receipt is transmitted."
+                    exempted:
+                        payment:
+                            "Only the portion of the payment to be declared on receipt
+                            is transmitted."
+                        refund:
+                            "Only the portion of the refund to be declared on receipt
+                            is transmitted."
+            pending:
+                share:
+                    included: Share to transmit
+                    excluded: Share not concerned
+                help:
+                    default:
+                        payment:
+                            "Only the portion of the payment subject to tax due
+                            on receipt will be transmitted."
+                        refund:
+                            "Only the portion of the refund subject to tax due
+                            on receipt will be transmitted."
+                    simple:
+                        payment:
+                            "Only the portion of the payment subject to VAT due
+                            on receipt will be transmitted."
+                        refund:
+                            "Only the portion of the refund subject to VAT due
+                            on receipt will be transmitted."
+                    exempted:
+                        payment:
+                            "Only the portion of the payment to be declared on receipt
+                            will be transmitted."
+                        refund:
+                            "Only the portion of the refund to be declared on receipt
+                            will be transmitted."
+            manual:
+                share:
+                    included: Share to transmit
+                    excluded: Share not concerned
+                help:
+                    default:
+                        payment:
+                            "Only the portion of the payment subject to tax due
+                            on receipt must be transmitted."
+                        refund:
+                            "Only the portion of the refund subject to tax due
+                            on receipt must be transmitted."
+                    simple:
+                        payment:
+                            "Only the portion of the payment subject to VAT due
+                            on receipt must be transmitted."
+                        refund:
+                            "Only the portion of the refund subject to VAT due
+                            on receipt must be transmitted."
+                    exempted:
+                        payment:
+                            "Only the portion of the payment to be declared on receipt
+                            must be transmitted."
+                        refund:
+                            "Only the portion of the refund to be declared on receipt
+                            must be transmitted."
+        breakdown:
+            title:
+                default: Breakdown by tax rate
+                simple: Breakdown by VAT rate
+                exempted: Amount breakdown
+            base:
+                default: Base
+                simple: Base excl. VAT
+                exempted: Amount
+            tax:
+                default: Tax
+                simple: VAT
+            line: "Rate {rate}%"
+            detail:
+                service: of which services
+                goods: of which goods

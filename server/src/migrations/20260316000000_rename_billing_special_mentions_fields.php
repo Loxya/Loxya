@@ -16,7 +16,7 @@ final class RenameBillingSpecialMentionsFields extends AbstractMigration
 
             $rows = $this->getSelectBuilder()
                 ->select(['key', 'value'])
-                ->from(sprintf('%ssettings', $prefix))
+                ->from($prefix . 'settings')
                 ->whereInList('key', [$titleKey, $contentKey])
                 ->execute()->fetchAll('assoc');
 
@@ -32,7 +32,7 @@ final class RenameBillingSpecialMentionsFields extends AbstractMigration
 
             // - Suppression des anciennes clés.
             $this->getDeleteBuilder()
-                ->delete(sprintf('%ssettings', $prefix))
+                ->delete($prefix . 'settings')
                 ->whereInList('key', [$titleKey, $contentKey])
                 ->execute();
 
@@ -56,13 +56,13 @@ final class RenameBillingSpecialMentionsFields extends AbstractMigration
 
             $rawContent = $this->getSelectBuilder()
                 ->select(['value'])
-                ->from(sprintf('%ssettings', $prefix))
+                ->from($prefix . 'settings')
                 ->where(['key' => $key])
                 ->execute()->fetch('assoc');
 
             // - Suppression de l'ancienne clé.
             $this->getDeleteBuilder()
-                ->delete(sprintf('%ssettings', $prefix))
+                ->delete($prefix . 'settings')
                 ->where(['key' => $key])
                 ->execute();
 

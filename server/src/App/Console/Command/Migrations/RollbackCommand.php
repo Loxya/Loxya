@@ -15,6 +15,7 @@ final class RollbackCommand extends CoreRollbackCommand
 {
     use ConfigurationTrait;
 
+    #[\Override]
     protected function configure(): void
     {
         /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -36,6 +37,7 @@ final class RollbackCommand extends CoreRollbackCommand
         /* phpcs:enable Generic.Files.LineLength.TooLong */
     }
 
+    #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         // - Phinx utilise `environment` plutôt que `env`, donc on ajoute l'alias artificiellement.

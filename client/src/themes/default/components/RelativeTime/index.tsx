@@ -2,12 +2,21 @@ import './index.scss';
 import DateTime from '@/utils/datetime';
 import upperFirst from 'lodash/upperFirst';
 import { defineComponent, markRaw } from 'vue';
+import { CLOCK_DRIFT_TOLERANCE } from './_constants';
 
 import type { PropType, Raw } from 'vue';
 
 type Props = {
     /** La date à afficher en temps relatif. */
     date: DateTime,
+
+    /**
+     * Le composant est-il utilisé au milieu d'une phrase ?
+     * Si oui, la première lettre n'est pas mise en majuscule.
+     *
+     * @default false
+     */
+    inSentence?: boolean,
 };
 
 type InstanceProperties = {
@@ -26,6 +35,10 @@ const RelativeTime = defineComponent({
             type: DateTime as PropType<Props['date']>,
             required: true,
         },
+        inSentence: {
+            type: Boolean as PropType<Required<Props>['inSentence']>,
+            default: false,
+        },
     },
     setup: (): InstanceProperties => ({
         nowTimer: undefined,
@@ -39,7 +52,26 @@ const RelativeTime = defineComponent({
         },
 
         relativeTime(): string {
-            return this.date.from(this.now);
+            const { date, now } = this;
+
+            // - En fonction du décalage d'horloge avec le serveur, certaines
+            //   dates peuvent apparaître sous la forme "Dans quelques instants"
+            //   alors qu'elles sont justement passées depuis quelques instants.
+            //   On regarde donc si la différence est positive et de moins d'une
+            //   minute et si c'est le cas, on part du principe que c'est du passé.
+            const isClockDrift = (() => {
+                const advance = date.diff(now);
+                return advance > 0 && advance < CLOCK_DRIFT_TOLERANCE;
+            })();
+
+            return date.from(isClockDrift ? date.add(1, 'milliseconds') : now);
+        },
+    },
+    watch: {
+        date() {
+            // - Le composant peut être réutilisé pour une date plus récente que
+            //   le timestamp courant, qui n'est actualisé qu'une fois par minute.
+            this.now = markRaw(DateTime.now());
         },
     },
     mounted() {
@@ -52,11 +84,11 @@ const RelativeTime = defineComponent({
         }
     },
     render() {
-        const { formattedTime, relativeTime } = this;
+        const { formattedTime, relativeTime, inSentence } = this;
 
         return (
             <span class="RelativeTime" v-tooltip={formattedTime}>
-                {upperFirst(relativeTime)}
+                {inSentence ? relativeTime : upperFirst(relativeTime)}
             </span>
         );
     },

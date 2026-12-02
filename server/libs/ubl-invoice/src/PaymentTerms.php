@@ -11,93 +11,64 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class PaymentTerms implements XmlSerializable, XmlDeserializable
 {
-    private $note;
+    private ?string $note = null;
 
-    private $settlementDiscountPercent;
+    private ?float $settlementDiscountPercent = null;
 
-    private $amount;
+    private ?float $amount = null;
 
-    private $settlementPeriod;
+    private ?SettlementPeriod $settlementPeriod = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getNote(): ?string
     {
         return $this->note;
     }
 
-    /**
-     * @param string $note
-     *
-     * @return static
-     */
-    public function setNote(?string $note)
+    public function setNote(?string $note): static
     {
         $this->note = $note;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getSettlementDiscountPercent(): ?float
     {
         return $this->settlementDiscountPercent;
     }
 
-    /**
-     * @param float $settlementDiscountPercent
-     *
-     * @return static
-     */
-    public function setSettlementDiscountPercent(?float $settlementDiscountPercent)
+    public function setSettlementDiscountPercent(?float $settlementDiscountPercent): static
     {
         $this->settlementDiscountPercent = $settlementDiscountPercent;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getAmount(): ?float
     {
         return $this->amount;
     }
 
-    /**
-     * @param float $amount
-     *
-     * @return static
-     */
-    public function setAmount(?float $amount)
+    public function setAmount(?float $amount): static
     {
         $this->amount = $amount;
         return $this;
     }
 
-    /**
-     * @return SettlementPeriod
-     */
     public function getSettlementPeriod(): ?SettlementPeriod
     {
         return $this->settlementPeriod;
     }
 
-    /**
-     * @param SettlementPeriod $settlementPeriod
-     *
-     * @return static
-     */
-    public function setSettlementPeriod(?SettlementPeriod $settlementPeriod)
+    public function setSettlementPeriod(?SettlementPeriod $settlementPeriod): static
     {
         $this->settlementPeriod = $settlementPeriod;
         return $this;
     }
 
+    /**
+     * The xmlSerialize method is called during xml writing.
+     */
     public function xmlSerialize(Writer $writer): void
     {
         if ($this->note !== null) {
@@ -127,12 +98,8 @@ class PaymentTerms implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

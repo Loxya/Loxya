@@ -17,6 +17,7 @@ final class Dispatcher extends CoreDispatcher
         parent::__construct();
     }
 
+    #[\Override]
     protected function createClassCallable($listener)
     {
         [$class, $method] = (
@@ -39,6 +40,7 @@ final class Dispatcher extends CoreDispatcher
             : [$listener, $method];
     }
 
+    #[\Override]
     protected function resolveSubscriber($subscriber)
     {
         if (is_string($subscriber)) {
@@ -47,6 +49,7 @@ final class Dispatcher extends CoreDispatcher
         return $subscriber;
     }
 
+    #[\Override]
     protected function handlerWantsToBeQueued($class, $arguments)
     {
         $instance = $this->rootContainer->make($class);

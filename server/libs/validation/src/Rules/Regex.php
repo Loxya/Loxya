@@ -19,8 +19,7 @@ use function preg_match;
  */
 final class Regex extends AbstractRule
 {
-    /** @var string */
-    private $regex;
+    private string $regex;
 
     /**
      * Initializes the rule.

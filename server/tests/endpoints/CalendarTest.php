@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Loxya\Models\Enums\PublicCalendarPeriodDisplay;
 use Loxya\Models\Setting;
 

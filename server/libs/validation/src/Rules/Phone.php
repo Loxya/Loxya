@@ -27,8 +27,7 @@ use function sprintf;
  */
 final class Phone extends AbstractRule
 {
-    /** @var ?string */
-    private $countryCode;
+    private ?string $countryCode;
 
     public function __construct(?string $countryCode = null)
     {

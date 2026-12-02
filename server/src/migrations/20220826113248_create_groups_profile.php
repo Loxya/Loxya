@@ -15,7 +15,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $beneficiaryTag = $qb
             ->select(['id', 'name'])
-            ->from(sprintf('%stags', $prefix))
+            ->from($prefix . 'tags')
             ->where(['name' => $defaultTags['beneficiary'] ?? 'Bénéficiaire'])
             ->execute()->fetch('assoc');
 
@@ -23,7 +23,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $technicianTag = $qb
             ->select(['id', 'name'])
-            ->from(sprintf('%stags', $prefix))
+            ->from($prefix . 'tags')
             ->where(['name' => $defaultTags['technician'] ?? 'Technicien'])
             ->execute()->fetch('assoc');
 
@@ -71,8 +71,8 @@ final class CreateGroupsProfile extends AbstractMigration
                     'p.updated_at',
                     'p.deleted_at',
                 ])
-                ->from(['p' => sprintf('%spersons', $prefix)])
-                ->innerJoin(['t' => sprintf('%staggables', $prefix)], [
+                ->from(['p' => $prefix . 'persons'])
+                ->innerJoin(['t' => $prefix . 'taggables'], [
                     't.tag_id' => $beneficiaryTag['id'],
                     't.taggable_type' => 'Robert2\API\Models\Person',
                     't.taggable_id = p.id',
@@ -101,7 +101,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $personBeneficiaryMap = array_column(
             $qb
                 ->select(['id', 'person_id'])
-                ->from(sprintf('%sbeneficiaries', $prefix))
+                ->from($prefix . 'beneficiaries')
                 ->execute()->fetchAll('assoc'),
             'id',
             'person_id',
@@ -125,7 +125,7 @@ final class CreateGroupsProfile extends AbstractMigration
         foreach ($personBeneficiaryMap as $personId => $beneficiaryId) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_beneficiaries', $prefix))
+                ->update($prefix . 'event_beneficiaries')
                 ->set(['beneficiary_id' => $beneficiaryId])
                 ->where(['person_id' => $personId])
                 ->execute();
@@ -170,7 +170,7 @@ final class CreateGroupsProfile extends AbstractMigration
             foreach ($personBeneficiaryMap as $personId => $beneficiaryId) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%s%s', $prefix, $billTableName))
+                    ->update($prefix . $billTableName)
                     ->set(['beneficiary_id' => $beneficiaryId])
                     ->where(['person_id' => $personId])
                     ->execute();
@@ -224,8 +224,8 @@ final class CreateGroupsProfile extends AbstractMigration
                     'p.updated_at',
                     'p.deleted_at',
                 ])
-                ->from(['p' => sprintf('%spersons', $prefix)])
-                ->innerJoin(['t' => sprintf('%staggables', $prefix)], [
+                ->from(['p' => $prefix . 'persons'])
+                ->innerJoin(['t' => $prefix . 'taggables'], [
                     't.tag_id' => $technicianTag['id'],
                     't.taggable_type' => 'Robert2\API\Models\Person',
                     't.taggable_id = p.id',
@@ -253,7 +253,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $personTechnicianMap = array_column(
             $qb
                 ->select(['id', 'person_id'])
-                ->from(sprintf('%stechnicians', $prefix))
+                ->from($prefix . 'technicians')
                 ->execute()->fetchAll('assoc'),
             'id',
             'person_id',
@@ -284,7 +284,7 @@ final class CreateGroupsProfile extends AbstractMigration
         foreach ($personTechnicianMap as $personId => $technicianId) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_technicians', $prefix))
+                ->update($prefix . 'event_technicians')
                 ->where(['person_id' => $personId])
                 ->set('technician_id', $technicianId)
                 ->execute();
@@ -336,7 +336,7 @@ final class CreateGroupsProfile extends AbstractMigration
         if ($beneficiaryTag || $technicianTag) {
             $qb = $this->getDeleteBuilder();
             $qb
-                ->delete(sprintf('%stags', $prefix))
+                ->delete($prefix . 'tags')
                 ->where(static fn ($exp) => (
                     $exp->in('name', array_map(
                         static fn ($tag) => $tag['name'],
@@ -371,7 +371,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $beneficiaryTagId = $qb
             ->select(['id'])
-            ->from(sprintf('%stags', $prefix))
+            ->from($prefix . 'tags')
             ->where(['name' => $beneficiaryTagName])
             ->execute()->fetch('assoc')['id'];
 
@@ -379,7 +379,7 @@ final class CreateGroupsProfile extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $technicianTagId = $qb
             ->select(['id'])
-            ->from(sprintf('%stags', $prefix))
+            ->from($prefix . 'tags')
             ->where(['name' => $technicianTagName])
             ->execute()->fetch('assoc')['id'];
 
@@ -435,14 +435,14 @@ final class CreateGroupsProfile extends AbstractMigration
                 'note',
                 'deleted_at',
             ])
-            ->from(sprintf('%sbeneficiaries', $prefix))
+            ->from($prefix . 'beneficiaries')
             ->execute()->fetchAll('assoc');
 
         $personBeneficiaryMap = [];
         foreach ($beneficiariesData as $beneficiaryData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%spersons', $prefix))
+                ->update($prefix . 'persons')
                 ->set('reference', $beneficiaryData['reference'])
                 ->set('note', $beneficiaryData['note'])
                 ->set('company_id', $beneficiaryData['company_id'])
@@ -484,7 +484,7 @@ final class CreateGroupsProfile extends AbstractMigration
         foreach ($personBeneficiaryMap as $personId => $beneficiaryId) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_beneficiaries', $prefix))
+                ->update($prefix . 'event_beneficiaries')
                 ->set(['person_id' => $personId])
                 ->where(['beneficiary_id' => $beneficiaryId])
                 ->execute();
@@ -529,7 +529,7 @@ final class CreateGroupsProfile extends AbstractMigration
             foreach ($personBeneficiaryMap as $personId => $beneficiaryId) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%s%s', $prefix, $billTableName))
+                    ->update($prefix . $billTableName)
                     ->set(['beneficiary_id' => $personId])
                     ->where(['old_beneficiary_id' => $beneficiaryId])
                     ->execute();
@@ -567,14 +567,14 @@ final class CreateGroupsProfile extends AbstractMigration
                 'note',
                 'deleted_at',
             ])
-            ->from(sprintf('%stechnicians', $prefix))
+            ->from($prefix . 'technicians')
             ->execute()->fetchAll('assoc');
 
         $personTechnicianMap = [];
         foreach ($techniciansData as $technicianData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%spersons', $prefix))
+                ->update($prefix . 'persons')
                 ->where(['id' => $technicianData['person_id']])
                 ->set('note', $technicianData['note'])
                 ->set('nickname', $technicianData['nickname'])
@@ -622,7 +622,7 @@ final class CreateGroupsProfile extends AbstractMigration
         foreach ($personTechnicianMap as $personId => $technicianId) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_technicians', $prefix))
+                ->update($prefix . 'event_technicians')
                 ->set(['technician_id' => $personId])
                 ->where(['old_technician_id' => $technicianId])
                 ->execute();

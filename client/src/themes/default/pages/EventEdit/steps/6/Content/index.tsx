@@ -1,6 +1,7 @@
 import './index.scss';
 import config from '@/globals/config';
 import { defineComponent } from 'vue';
+import { Group } from '@/stores/api/groups';
 import upperFirst from 'lodash/upperFirst';
 import Fragment from '@/components/Fragment';
 import Icon from '@/themes/default/components/Icon';
@@ -35,6 +36,14 @@ const EventEditStepOverviewContent = defineComponent({
         },
     },
     computed: {
+        canViewProfiles(): boolean {
+            return this.$store.getters['auth/is']([
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+            ]);
+        },
+
         isTechniciansEnabled(): boolean {
             return config.features.technicians;
         },
@@ -99,6 +108,7 @@ const EventEditStepOverviewContent = defineComponent({
             hasDescription,
             arePeriodsUnified,
             isTechniciansEnabled,
+            canViewProfiles,
         } = this;
 
         return (
@@ -160,7 +170,7 @@ const EventEditStepOverviewContent = defineComponent({
                                         const { company, full_name: fullName } = beneficiary;
 
                                         const renderName = (): JSX.Element => {
-                                            const name = (
+                                            const name = !canViewProfiles ? <span>{fullName}</span> : (
                                                 <Link
                                                     to={{
                                                         name: 'view-beneficiary',
@@ -208,15 +218,17 @@ const EventEditStepOverviewContent = defineComponent({
                                         >
                                             <div class="EventEditStepOverviewContent__participants__technician">
                                                 <div class="EventEditStepOverviewContent__participants__technician__name">
-                                                    <Link
-                                                        class="EventEditStepOverviewContent__participants__item__values__item__link"
-                                                        to={{
-                                                            name: 'view-technician',
-                                                            params: { id: technician.id.toString() },
-                                                        }}
-                                                    >
-                                                        {technician.name}
-                                                    </Link>
+                                                    {!canViewProfiles ? technician.name : (
+                                                        <Link
+                                                            class="EventEditStepOverviewContent__participants__item__values__item__link"
+                                                            to={{
+                                                                name: 'view-technician',
+                                                                params: { id: technician.id.toString() },
+                                                            }}
+                                                        >
+                                                            {technician.name}
+                                                        </Link>
+                                                    )}
                                                     {!!technician.phone && (
                                                         <Fragment>
                                                             {' '}-{' '}

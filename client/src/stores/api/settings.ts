@@ -48,7 +48,7 @@ const SettingsSchema = z.strictObject({
             title: z.string().nullable(),
             content: z.string().nullable(),
         }).optional(),
-        materialDisplayMode: z.nativeEnum(MaterialDisplayMode),
+        materialDisplayMode: z.enum(MaterialDisplayMode),
         showLegalNumbers: z.boolean(),
         showReplacementPrices: z.boolean(),
         showDescriptions: z.boolean(),
@@ -64,15 +64,16 @@ const SettingsSchema = z.strictObject({
             z.strictObject({
                 enabled: z.literal(true),
                 url: z.string().nullable().optional(),
-                displayedPeriod: z.nativeEnum(PublicCalendarPeriodDisplay),
+                displayedPeriod: z.enum(PublicCalendarPeriodDisplay),
             }),
             z.strictObject({
                 enabled: z.literal(false),
             }),
         ]),
+        keepColorWhenPast: z.boolean(),
     }),
     returnInventory: z.strictObject({
-        mode: z.nativeEnum(ReturnInventoryMode),
+        mode: z.enum(ReturnInventoryMode),
     }),
     billing: z.strictObject({
         defaultDegressiveRate: z.number().nullable(),

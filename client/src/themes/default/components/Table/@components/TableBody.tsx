@@ -28,7 +28,7 @@ type Props<
      * représentant une colonne avec les informations permettant
      * d'afficher son header, de formater son contenu, etc.
      *
-     * Voir {@see {@link RawColumns}} pour le format des données des colonnes.
+     * Voir {@link RawColumns} pour le format des données des colonnes.
      */
     columns: Cs,
 

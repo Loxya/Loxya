@@ -6,7 +6,11 @@ namespace Loxya\Controllers;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Loxya\Http\Request;
 use Loxya\Models\Document;
+use Loxya\Models\Enums\Group;
+use Loxya\Models\Event;
+use Loxya\Services\Auth;
 use Psr\Http\Message\ResponseInterface;
+use Slim\Exception\HttpForbiddenException;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Http\Response;
 use Slim\Psr7\Stream;
@@ -54,6 +58,15 @@ final class DocumentController extends BaseController
     {
         $id = $request->getIntegerAttribute('id');
         $document = Document::findOrFail($id);
+
+        // - Le groupe "scheduling" ne peut supprimer que les documents
+        //   des événements (le reste est en lecture seule).
+        if (
+            Auth::is(Group::SCHEDULING) &&
+            !in_array($document->entity_type, [Event::TYPE], true)
+        ) {
+            throw new HttpForbiddenException($request);
+        }
 
         if (!$document->delete()) {
             throw new \RuntimeException("An unknown error occurred while deleting the document.");

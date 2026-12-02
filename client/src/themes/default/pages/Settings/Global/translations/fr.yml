@@ -14,7 +14,6 @@ categories:
     add-a-subcategory: Ajouter une sous-catégorie
     display-materials-list: Voir la liste du matériel
 
-    name-length-not-valid: Le nom doit avoir une longueur entre 2 et 96 caractères.
     cannot-delete-not-empty: "Impossible de supprimer cette catégorie, car elle n'est pas vide\_!"
 
     #
@@ -109,6 +108,8 @@ calendar:
     enable-public-calendar: "Activer l'accès externe au calendrier\_?"
     public-calendar-url: URL du calendrier externe
     save-to-get-calendar-url: Veuillez sauvegarder vos modifications pour obtenir l'URL.
+    behavior-section-title: Comportement du calendrier
+    keepColorWhenPast: "Conserver la couleur des événements et réservations passés\_?"
     saved: Les paramètres du calendrier ont bien été sauvegardés.
 
     #

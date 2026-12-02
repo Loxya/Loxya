@@ -1,4 +1,4 @@
-import type Decimal from 'decimal.js';
+import type Decimal from '@/utils/decimal';
 import type Currency from '@/utils/currency';
 import type { Tag } from '@/stores/api/tags';
 import type { Park } from '@/stores/api/parks';

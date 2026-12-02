@@ -17,23 +17,22 @@ final class PropertyObserver
 
     public function updated(Property $property): void
     {
-        if ($property->wasChanged('entities')) {
-            $this->handleChangeEntities($property);
-        }
-
-        if ($property->wasChanged('config')) {
-            $this->handleChangeConfig($property);
-        }
+        $this->onUpdateSyncEntities($property);
+        $this->onUpdateSyncConfig($property);
     }
 
     // ------------------------------------------------------
     // -
-    // -    Méthodes internes
+    // -    Event sub-processing
     // -
     // ------------------------------------------------------
 
-    protected function handleChangeEntities(Property $property): void
+    protected function onUpdateSyncEntities(Property $property): void
     {
+        if (!$property->wasChanged('entities')) {
+            return;
+        }
+
         debug(
             "[Event] La caractéristique #%d est maintenant liée aux entités [%s].",
             $property->id,
@@ -59,8 +58,11 @@ final class PropertyObserver
         }
     }
 
-    protected function handleChangeConfig(Property $property): void
+    protected function onUpdateSyncConfig(Property $property): void
     {
+        if (!$property->wasChanged('config')) {
+            return;
+        }
         $prevConfig = $property->getPrevious('config');
 
         $doUpdate = static function (callable $callback) use ($property) {
@@ -85,7 +87,7 @@ final class PropertyObserver
 
         // - Si c'est un changement dans la configuration d'une propriété de type
         //   "Période" et que la précision a changé, on met à jour les matériels
-        //   et unités en conséquence.
+        //   en conséquence.
         if ($property->type === CustomFieldType::PERIOD->value) {
             // - Si la nouvelle précision de la période est libre, on skip.
             if ($property->full_days === null) {
@@ -109,7 +111,7 @@ final class PropertyObserver
 
         // - Si c'est un changement dans la configuration d'une propriété de type
         //   "Liste" et que les options ont changés, on met à jour les matériels
-        //   et unités en conséquence.
+        //   en conséquence.
         if ($property->type === CustomFieldType::LIST->value) {
             $prevOptions = is_array($prevConfig['options'] ?? null)
                 ? $prevConfig['options']

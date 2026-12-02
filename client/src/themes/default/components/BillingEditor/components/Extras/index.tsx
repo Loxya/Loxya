@@ -1,8 +1,8 @@
 import './index.scss';
 import pick from 'lodash/pick';
-import Decimal from 'decimal.js';
 import config from '@/globals/config';
 import isTruthy from '@/utils/isTruthy';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import { defineComponent, inject, markRaw } from 'vue';
 import TaxRegime from '@/utils/invoicing/tax-regime';
 import ProductType from '@/utils/invoicing/product-type';
@@ -279,7 +279,7 @@ const BillingEditorExtras = defineComponent({
                         <InputQuantity
                             value={extra.quantity}
                             limit={{ min: 1, max: 65_000 }}
-                            onChange={(newValue: number) => {
+                            onInput={(newValue: number) => {
                                 handleChangeQuantity(extra.uuid, newValue);
                             }}
                         />
@@ -292,7 +292,7 @@ const BillingEditorExtras = defineComponent({
                             ? __('columns.taxes.simple')
                             : __('columns.taxes.default')
                     ),
-                    render: (extra: BillingExtra) => {
+                    render: (extra: BillingExtra, errors: Record<string, any> | undefined) => {
                         const tax: LineTaxDetail = {
                             regime: extra.tax_regime.current!,
                             exemptionCode: extra.tax_exemption_code.current,
@@ -314,7 +314,7 @@ const BillingEditorExtras = defineComponent({
                                         ? `${_tax.name} (${_tax.value.toString()}%)`
                                         : `${_tax.value.toString()}%`
                                 ))
-                                .join(' +\u00A0');
+                                .join(' +\u{A0}');
 
                             return (
                                 <span class="BillingEditorExtras__item__obsolete-tax">
@@ -348,6 +348,12 @@ const BillingEditorExtras = defineComponent({
                                     value={selected}
                                     options={options}
                                     placeholder={__('component.tax-state.none.inline')}
+                                    invalid={(
+                                        !!errors?.tax_regime ||
+                                        !!errors?.tax_exemption_code ||
+                                        !!errors?.tax_id ||
+                                        !!errors?.taxes
+                                    )}
                                     class="BillingEditorExtras__item__tax__input"
                                     onChange={(newValue: TaxOption | null) => {
                                         handleChangeTax(extra.uuid, newValue);
@@ -464,7 +470,7 @@ const BillingEditorExtras = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, -1_000_000_000_000 + 1), 1_000_000_000_000 - 1)
-                    .toDecimalPlaces(2, Decimal.ROUND_DOWN),
+                    .toScale(2, RoundingMode.DOWN),
             );
 
             const updates: Partial<RawExtraBillingData> = { unit_price: value };
@@ -472,7 +478,7 @@ const BillingEditorExtras = defineComponent({
             // - Les déductions (extras avec prix négatif) sont forcément des services sans remise.
             if (value.isNegative()) {
                 updates.is_service = true;
-                updates.discount_rate = markRaw(new Decimal(0));
+                updates.discount_rate = markRaw(Decimal.zero());
             }
 
             this.$emit('change', { ...datum, ...updates });
@@ -492,7 +498,7 @@ const BillingEditorExtras = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, -1_000_000_000_000 + 1), 1_000_000_000_000 - 1)
-                    .toDecimalPlaces(2, Decimal.ROUND_DOWN),
+                    .toScale(2, RoundingMode.DOWN),
             );
 
             const updates: Partial<RawExtraBillingData> = { unit_price: value };
@@ -500,7 +506,7 @@ const BillingEditorExtras = defineComponent({
             // - Les déductions (extras avec prix négatif) sont forcément des services sans remise.
             if (value.isNegative()) {
                 updates.is_service = true;
-                updates.discount_rate = markRaw(new Decimal(0));
+                updates.discount_rate = markRaw(Decimal.zero());
             }
 
             this.$emit('change', { ...datum, ...updates });
@@ -628,7 +634,7 @@ const BillingEditorExtras = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 100)
-                    .toDecimalPlaces(4, Decimal.ROUND_DOWN),
+                    .toScale(4, RoundingMode.DOWN),
             );
 
             this.$emit('change', { ...datum, discount_rate: value });
@@ -648,7 +654,7 @@ const BillingEditorExtras = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 100)
-                    .toDecimalPlaces(4, Decimal.ROUND_HALF_UP),
+                    .toScale(4, RoundingMode.HALF_UP),
             );
 
             this.$emit('change', { ...datum, discount_rate: value });

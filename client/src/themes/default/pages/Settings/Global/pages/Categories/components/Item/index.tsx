@@ -1,8 +1,9 @@
 import './index.scss';
 import { defineComponent } from 'vue';
 import apiSubcategories from '@/stores/api/subcategories';
-import { confirm, prompt } from '@/utils/alert';
+import { confirm } from '@/utils/alert';
 import Button from '@/themes/default/components/Button';
+import EditSubCategory from '@/themes/default/modals/EditSubCategory';
 import Dropdown from '@/themes/default/components/Dropdown';
 
 import type { PropType } from 'vue';
@@ -17,9 +18,8 @@ type Props = {
      * Fonction appelée lorsque l'utilisateur demande à modifier la catégorie.
      *
      * @param id - Identifiant de la catégorie.
-     * @param previousName - Ancien nom de la catégorie.
      */
-    onEditCategory?(id: CategoryDetails['id'], previousName: string): void,
+    onEditCategory?(id: CategoryDetails['id']): void,
 
     /**
      * Fonction appelée lorsque l'utilisateur demande à supprimer la catégorie.
@@ -78,9 +78,9 @@ const CategoriesGlobalSettingsItem = defineComponent({
         // -
         // ------------------------------------------------------
 
-        handleEditCategory(previousName: string) {
+        handleEditCategory() {
             const { id } = this.category;
-            this.$emit('editCategory', id, previousName);
+            this.$emit('editCategory', id);
         },
 
         handleRemoveCategory() {
@@ -89,19 +89,31 @@ const CategoriesGlobalSettingsItem = defineComponent({
         },
 
         async handleCreateSubCategory() {
-            const name = await this.askForName(null);
-            if (!name) {
+            const { $t: __, category } = this;
+
+            const newSubCategory = await this.$modal.show(EditSubCategory, { parent: category });
+            if (newSubCategory === undefined) {
                 return;
             }
-            this.saveSubCategory(null, name);
+
+            this.$emit('subCategoryChange');
+            this.$toasted.success(__('page.settings.categories.subcategory-saved'));
         },
 
-        async handleEditSubCategory(id: CategoryDetails['id'], previousName: string | null) {
-            const name = await this.askForName(previousName);
-            if (!name) {
+        async handleEditSubCategory(id: SubCategory['id']) {
+            const { $t: __, category } = this;
+            const subCategory = category.sub_categories.find((_subCategory: SubCategory) => _subCategory.id === id);
+            if (subCategory === undefined) {
                 return;
             }
-            this.saveSubCategory(id, name);
+
+            const updatedSubCategory = await this.$modal.show(EditSubCategory, { subCategory });
+            if (updatedSubCategory === undefined) {
+                return;
+            }
+
+            this.$emit('subCategoryChange');
+            this.$toasted.success(__('page.settings.categories.subcategory-saved'));
         },
 
         async handleRemoveSubCategory(id: CategoryDetails['id']) {
@@ -113,7 +125,7 @@ const CategoriesGlobalSettingsItem = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('page.settings.categories.confirm-permanently-delete-subcategory'),
-                confirmButtonText: __('yes-permanently-delete'),
+                action: __('yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 return;
@@ -132,86 +144,17 @@ const CategoriesGlobalSettingsItem = defineComponent({
             }
         },
 
-        // ------------------------------------------------------
-        // -
-        // -    Méthodes internes
-        // -
-        // ------------------------------------------------------
-
-        async askForName(previousName: string | null = null): Promise<string | null> {
-            const { $t: __, category } = this;
-            const { name: categoryName, sub_categories: subCategories } = category;
-            const isCreate = previousName === null;
-            const title = isCreate
-                ? __('page.settings.categories.new-subcategory', { categoryName })
-                : __('page.settings.categories.modify-subcategory');
-
-            // TODO: À migrer vers une vraie modale.
-            //       (qui ne se ferme pas quand on a des erreurs de formulaire notamment)
-            const value = await prompt(title, {
-                placeholder: __('page.settings.categories.subcategory-name'),
-                inputValue: isCreate ? undefined : previousName,
-                confirmButtonText: isCreate ? __('page.settings.categories.create-subcategory') : undefined,
-            });
-
-            if (value === undefined || typeof value !== 'string') {
-                return null;
-            }
-
-            if (value.length < 2 || value.length > 96) {
-                this.$toasted.error(__('page.settings.categories.name-length-not-valid'));
-                return this.askForName(value);
-            }
-
-            if (subCategories.some((subCategory: SubCategory) => subCategory.name === value)) {
-                this.$toasted.error(__('page.settings.categories.subcategory-name-already-exists'));
-                return this.askForName(value);
-            }
-
-            return value;
-        },
-
-        async saveSubCategory(id: SubCategory['id'] | null, name: SubCategory['name']) {
-            const { $t: __, isSaving, category } = this;
-            if (isSaving) {
-                return;
-            }
-
-            const { id: categoryId } = category;
-
-            const request = async (): Promise<void> => {
-                if (id) {
-                    await apiSubcategories.update(id, { name });
-                } else {
-                    await apiSubcategories.create({ name, category_id: categoryId });
-                }
-            };
-
-            this.isSaving = true;
-            try {
-                await request();
-                this.$emit('subCategoryChange');
-                this.$toasted.success(__('page.settings.categories.subcategory-saved'));
-                this.$store.dispatch('categories/refresh');
-            } catch {
-                this.$toasted.error(__('errors.unexpected-while-saving'));
-            } finally {
-                this.isSaving = false;
-            }
-        },
     },
     render() {
+        const { id, name, sub_categories: subCategories } = this.category;
         const {
             $t: __,
-            category,
             handleEditCategory,
             handleRemoveCategory,
             handleCreateSubCategory,
             handleEditSubCategory,
             handleRemoveSubCategory,
         } = this;
-
-        const { id, name, sub_categories: subCategories } = category;
 
         return (
             <li class="CategoriesGlobalSettingsItem">
@@ -239,7 +182,7 @@ const CategoriesGlobalSettingsItem = defineComponent({
                             <Button
                                 icon="edit"
                                 type="default"
-                                onClick={() => { handleEditCategory(name); }}
+                                onClick={() => { handleEditCategory(); }}
                             >
                                 {__('page.settings.categories.modify')}
                             </Button>
@@ -276,7 +219,7 @@ const CategoriesGlobalSettingsItem = defineComponent({
                                         type="primary"
                                         icon="edit"
                                         onClick={() => {
-                                            handleEditSubCategory(subCategoryId, subCategoryName);
+                                            handleEditSubCategory(subCategoryId);
                                         }}
                                     >
                                         {__('page.settings.categories.modify-subcategory')}

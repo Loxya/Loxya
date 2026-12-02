@@ -13,6 +13,7 @@
         "disable_contextual_popovers": true,
         "disable_search_persistence": false,
         "notifications_enabled": true,
+        "maintenances_notifications_enabled": false,
         "created_at": "2021-02-10 12:10:00",
         "updated_at": "2021-02-10 12:10:00",
         "deleted_at": null
@@ -31,6 +32,7 @@
         "disable_contextual_popovers": true,
         "disable_search_persistence": true,
         "notifications_enabled": true,
+        "maintenances_notifications_enabled": false,
         "created_at": "2021-02-10 12:11:00",
         "updated_at": "2021-02-10 12:11:00",
         "deleted_at": null
@@ -49,6 +51,7 @@
         "disable_contextual_popovers": false,
         "disable_search_persistence": false,
         "notifications_enabled": true,
+        "maintenances_notifications_enabled": false,
         "created_at": "2021-02-10 12:12:00",
         "updated_at": "2021-02-10 12:13:00",
         "deleted_at": null
@@ -67,6 +70,7 @@
         "disable_contextual_popovers": false,
         "disable_search_persistence": false,
         "notifications_enabled": false,
+        "maintenances_notifications_enabled": false,
         "created_at": "2021-02-10 12:14:00",
         "updated_at": "2021-02-10 12:14:00",
         "deleted_at": null
@@ -85,6 +89,7 @@
         "disable_contextual_popovers": false,
         "disable_search_persistence": false,
         "notifications_enabled": true,
+        "maintenances_notifications_enabled": false,
         "created_at": "2021-02-10 12:15:00",
         "updated_at": "2021-02-10 12:15:00",
         "deleted_at": null

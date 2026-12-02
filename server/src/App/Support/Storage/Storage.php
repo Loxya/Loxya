@@ -65,7 +65,7 @@ class Storage
      *
      * @return mixed Le retour de la méthode bas-niveau.
      */
-    public function __call($method, array $parameters): mixed
+    public function __call(string $method, array $parameters): mixed
     {
         return $this->driver->{$method}(...$parameters);
     }

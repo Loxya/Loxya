@@ -25,7 +25,7 @@ final class AllowEmptyRentalPrice extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%smaterials', $prefix))
+            ->update($prefix . 'materials')
             ->set('rental_price', 0.0)
             ->whereNull('rental_price')
             ->execute();

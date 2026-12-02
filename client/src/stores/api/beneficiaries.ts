@@ -1,7 +1,7 @@
 import { z } from '@/utils/validation';
 import requester from '@/globals/requester';
 import { UserSchema } from './users';
-import { CompanySchema } from './companies';
+import { CompanySchema, CompanySummarySchema } from './companies';
 import { EstimateSchema } from './estimates';
 import { InvoiceSchema } from './invoices';
 import { BookingExcerptSchema } from './bookings';
@@ -10,6 +10,7 @@ import {
 } from './@schema';
 
 import type { Raw } from 'vue';
+import type { CompanyEdit } from './companies';
 import type { SchemaInfer } from '@/utils/validation';
 import type Country from '@/utils/country';
 import type DateTime from '@/utils/datetime';
@@ -35,28 +36,32 @@ export const BeneficiarySummarySchema = z.strictObject({
     last_name: z.string(),
     full_name: z.string(),
     reference: z.string().nullable(),
-    company: z.lazy(() => CompanySchema).nullable(),
+    company: z.lazy(() => CompanySummarySchema).nullable(),
     email: z.email().nullable(),
+    address: z.string().nullable(),
+    country: z.country(),
 });
 
 export const BeneficiarySchema = BeneficiarySummarySchema.extend({
     user_id: z.number().nullable(),
     phone: z.phone().nullable(),
     company_id: z.number().nullable(),
+    company: z.lazy(() => CompanySchema).nullable(),
     street: z.string().nullable(),
     additional_street: z.string().nullable(),
     postal_code: z.string().nullable(),
     administrative_area: z.string().nullable(),
     locality: z.string().nullable(),
-    country: z.country(),
-    address: z.string().nullable(),
+    is_estimable: z.boolean(),
     is_invoiceable: z.boolean(),
-    is_deleted: z.boolean(),
+    is_deletable: z.boolean().optional(),
+    is_trashed: z.boolean(),
     language: z.string().nullable(),
     note: z.string().nullable(),
 });
 
 export const BeneficiaryDetailsSchema = BeneficiarySchema.extend({
+    is_deletable: z.boolean(),
     user: z.lazy(() => UserSchema).nullable(),
     stats: z.strictObject({
         borrowings: z.number().nonnegative(),
@@ -86,6 +91,7 @@ export type BeneficiaryEdit = {
     email: string | null,
     phone: string | null,
     company_id: number | null,
+    company?: CompanyEdit,
     street: string | null,
     additional_street: string | null,
     postal_code: string | null,
@@ -95,7 +101,7 @@ export type BeneficiaryEdit = {
     user_id?: number,
     pseudo?: string,
     password?: string,
-    note: string | null,
+    note?: string | null,
 };
 
 //

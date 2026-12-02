@@ -50,10 +50,15 @@ const createModalPlugin = (modalComponent: RawComponent): PluginObject<RawCompon
             return;
         }
 
+        let root: Vue | null = null;
         let container: InstanceType<typeof ModalContainer> | null = null;
-        const ensureContainer = (root: Vue): InstanceType<typeof ModalContainer> => {
+        const ensureContainer = (): InstanceType<typeof ModalContainer> | null => {
             if (container !== null) {
                 return container;
+            }
+
+            if (root === null) {
+                return null;
             }
 
             const wrapper = new VueInstance({
@@ -80,8 +85,9 @@ const createModalPlugin = (modalComponent: RawComponent): PluginObject<RawCompon
                 component: ModalComponent<Data, InnerProps>,
                 props: ModalProps<Data, InnerProps> = {} as ModalProps<Data, InnerProps>,
             ): Promise<Data | undefined> => {
-                invariant(container !== null, '[$modal.show] No mounted container.');
-                return container.push(component, props);
+                const currentContainer = ensureContainer();
+                invariant(currentContainer !== null, '[$modal.show] No mounted container.');
+                return currentContainer.push(component, props);
             },
             clear: () => {
                 container?.clear();
@@ -91,11 +97,27 @@ const createModalPlugin = (modalComponent: RawComponent): PluginObject<RawCompon
         Object.defineProperty(VueInstance.prototype, '$modal', {
             get(this: Vue): ModalApi {
                 if (this instanceof VueInstance) {
-                    ensureContainer(this.$root);
+                    root ??= this.$root;
+                    ensureContainer();
                 }
                 return pluginInstance;
             },
         });
+
+        // - Monte le conteneur dès que l'instance racine est montée.
+        //   (Permet de rendre `Vue.modal` disponible sans dépendre d'un
+        //   premier accès à `this.$modal`)
+        VueInstance.mixin({
+            mounted(this: Vue) {
+                if (this.$root === this) {
+                    root ??= this.$root;
+                    ensureContainer();
+                }
+            },
+        });
+
+        // - Expose le service globalement (= `Vue.modal`).
+        VueInstance.modal = pluginInstance;
     },
 });
 

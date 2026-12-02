@@ -2,7 +2,7 @@ import './index.scss';
 import { defineComponent } from 'vue';
 
 import type { PropType } from 'vue';
-import type { TooltipOptions } from 'v-tooltip';
+import type { TooltipOptions } from 'floating-vue';
 
 /** Les différentes variantes disponibles pour les icônes. */
 export enum Variant {
@@ -26,7 +26,7 @@ export type Props = {
     name: string,
 
     /** Quelle variante faut-il utiliser pour l'icône ? */
-    variant?: Variant,
+    variant?: Variant | `${Variant}`,
 
     /** L'icône doit-elle tourner sur elle-même ? */
     spin?: boolean,

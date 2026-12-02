@@ -1,6 +1,6 @@
 import './index.scss';
 import { defineComponent } from 'vue';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import config from '@/globals/config';
 import formatAmount from '@/utils/formatAmount';
 import apiBookings from '@/stores/api/bookings';
@@ -262,7 +262,7 @@ const BillingEditorResyncMaterialDataModal = defineComponent({
 
                                         if (field === 'unit_replacement_price') {
                                             return formatAmount(
-                                                (unsyncedDatum as BillingMaterial['unit_replacement_price']).current ?? new Decimal(0),
+                                                (unsyncedDatum as BillingMaterial['unit_replacement_price']).current ?? Decimal.zero(),
                                                 booking.currency,
                                             );
                                         }
@@ -289,7 +289,7 @@ const BillingEditorResyncMaterialDataModal = defineComponent({
 
                                         if (field === 'unit_replacement_price') {
                                             return formatAmount(
-                                                (unsyncedDatum as BillingMaterial['unit_replacement_price']).base ?? new Decimal(0),
+                                                (unsyncedDatum as BillingMaterial['unit_replacement_price']).base ?? Decimal.zero(),
                                                 booking.currency,
                                             );
                                         }

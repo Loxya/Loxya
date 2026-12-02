@@ -1,0 +1,6 @@
+#!/bin/sh
+
+# - Faux binaire WeasyPrint utilisé pendant les tests.
+#   => On copie un PDF pré-rendu vers le fichier de sortie (= dernier argument)
+for output; do :; done
+cp "$(dirname "$0")/output.pdf" "$output"

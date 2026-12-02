@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Loxya\Config\Config;
 use Loxya\Services\I18n;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Period;
 use Phinx\Migration\AbstractMigration;
 
@@ -113,7 +113,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservation_materials', $prefix))
+                ->update($prefix . 'reservation_materials')
                 ->set('name', $datum['name'])
                 ->set('reference', $datum['reference'])
                 ->set('unit_replacement_price', $datum['replacement_price'])
@@ -150,7 +150,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sreservations', $prefix))
+            ->update($prefix . 'reservations')
             ->set('global_discount_rate', 0)
             ->where(['is_billable' => 1])
             ->execute();
@@ -224,13 +224,13 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevents', $prefix))
+            ->update($prefix . 'events')
             ->set('currency', Config::get('currency'))
             ->execute();
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevents', $prefix))
+            ->update($prefix . 'events')
             ->set('global_discount_rate', 0)
             ->where(['is_billable' => 1])
             ->execute();
@@ -343,7 +343,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_materials', $prefix))
+                ->update($prefix . 'event_materials')
                 ->set('name', $datum['name'])
                 ->set('reference', $datum['reference'])
                 ->set('unit_price', $_isBillingEnabled ? ($datum['rental_price'] ?? 0) : null)
@@ -477,7 +477,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('is_legacy', true)
                 ->set('total_taxes_new', $taxData)
                 ->where(['id' => $datum['id']])
@@ -567,7 +567,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoice_materials', $prefix))
+                ->update($prefix . 'invoice_materials')
                 ->set('discount_rate', 0)
                 ->set('total_discount', 0)
                 ->set('total_without_taxes', $datum['total_without_discount'])
@@ -697,7 +697,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('is_legacy', true)
                 ->set('total_taxes_new', $taxData)
                 ->where(['id' => $datum['id']])
@@ -787,7 +787,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimate_materials', $prefix))
+                ->update($prefix . 'estimate_materials')
                 ->set('discount_rate', 0)
                 ->set('total_discount', 0)
                 ->set('total_without_taxes', $datum['total_without_discount'])
@@ -974,10 +974,10 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
                 [$prefix],
             ))['count']
         ) !== 0;
-        if ($hasNonLegacyInvoices || $hasNonLegacyEstimates) {
+        if ($hasNonLegacyEstimates) {
             throw new \RuntimeException(
                 "Unable to rollback the migration, this would cause the " .
-                "loss of newly generated estimates and/or invoices.",
+                "loss of newly generated estimates.",
             );
         }
         $estimatesData = [];
@@ -1058,7 +1058,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
         foreach ($reservationsData as $id => $datum) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set('degressive_rate', $datum['degressive_rate'])
                 ->set('vat_rate', $datum['vat_rate'])
                 ->where(['id' => $id])
@@ -1153,7 +1153,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
         foreach ($invoicesData as $id => $datum) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('vat_rate', $datum['vat_rate'])
                 ->set('total_discountable', $datum['total_without_discount'])
                 ->set('total_taxes', $datum['total_taxes'])
@@ -1247,7 +1247,7 @@ final class AddTaxesAndCoefficients2 extends AbstractMigration
         foreach ($estimatesData as $id => $datum) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('vat_rate', $datum['vat_rate'])
                 ->set('total_discountable', $datum['total_without_discount'])
                 ->set('total_taxes', $datum['total_taxes'])

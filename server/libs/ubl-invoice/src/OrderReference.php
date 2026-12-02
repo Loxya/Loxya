@@ -13,78 +13,50 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class OrderReference implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
-    private $salesOrderId;
+    private ?string $salesOrderId = null;
 
-    private $issueDate;
+    private ?\DateTime $issueDate = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string|null
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string|null $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
-    public function getSalesOrderId(): string
+    public function getSalesOrderId(): ?string
     {
         return $this->salesOrderId;
     }
 
-    /**
-     * @return DateTime
-     */
+    public function setSalesOrderId(?string $salesOrderId): static
+    {
+        $this->salesOrderId = $salesOrderId;
+        return $this;
+    }
+
     public function getIssueDate(): ?DateTime
     {
         return $this->issueDate;
     }
 
-    /**
-     * @param DateTime $issueDate
-     *
-     * @return static
-     */
-    public function setIssueDate(?DateTime $issueDate)
+    public function setIssueDate(?DateTime $issueDate): static
     {
         $this->issueDate = $issueDate;
         return $this;
     }
 
     /**
-     * @param string $salesOrderId
-     *
-     * @return static
-     */
-    public function setSalesOrderId(?string $salesOrderId)
-    {
-        $this->salesOrderId = $salesOrderId;
-        return $this;
-    }
-
-    /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -103,12 +75,8 @@ class OrderReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

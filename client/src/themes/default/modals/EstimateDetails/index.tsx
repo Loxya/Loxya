@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import DateTime from '@/utils/datetime';
 import { confirm } from '@/utils/alert';
 import { Group } from '@/stores/api/groups';
@@ -18,6 +18,7 @@ import Button from '@/themes/default/components/Button';
 import Pdf from '@/themes/default/components/Pdf';
 
 // - Modales
+import EstimateEditModal from '@/themes/default/modals/EstimateEdit';
 import CreateInvoiceModal from './modals/CreateInvoice';
 
 import type { ComponentRef, PropType, Raw } from 'vue';
@@ -51,6 +52,14 @@ type Props = {
      * @param id - L'identifiant de l'entité à ouvrir.
      */
     onRequestOpen?(kind: 'estimate' | 'invoice', id: number): void,
+
+    /**
+     * Fonction appelée lorsque le contenu du devis a été modifié.
+     *
+     * Le booking lié au devis peut alors avoir été modifié lui
+     * aussi (report de ses lignes additionnelles).
+     */
+    onEdited?(): void,
 
     /**
      * Fonction appelée lorsqu'il y a eu des changements.
@@ -106,6 +115,10 @@ const EstimateDetailsModal = defineComponent({
         },
         onInvoiceCreated: {
             type: Function as PropType<Props['onInvoiceCreated']>,
+            default: undefined,
+        },
+        onEdited: {
+            type: Function as PropType<Props['onEdited']>,
             default: undefined,
         },
         onChange: {
@@ -167,6 +180,13 @@ const EstimateDetailsModal = defineComponent({
                 return false;
             }
             return this.estimate.status === EstimateStatus.OBSOLETE;
+        },
+
+        isEditable(): boolean {
+            if (this.estimate === null || !this.isTeamMember) {
+                return false;
+            }
+            return this.estimate.is_editable;
         },
 
         isDeletable(): boolean {
@@ -245,7 +265,7 @@ const EstimateDetailsModal = defineComponent({
                         ? carry.minus(invoice.total_with_taxes)
                         : carry.plus(invoice.total_with_taxes)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
             return this.estimate.total_with_taxes.minus(billedTotal);
         },
@@ -272,13 +292,17 @@ const EstimateDetailsModal = defineComponent({
 
             return this.estimate.related_invoices.some(
                 (invoice: InvoiceExcerpt) => (
-                    !invoice.is_credit_note &&
+                    !invoice.is_cancellation &&
                     !invoice.is_cancelled
                 ),
             );
         },
 
-        canCreateInvoice(): boolean {
+        isBuyerInvoiceable(): boolean {
+            return this.estimate?.buyer.is_invoiceable ?? false;
+        },
+
+        isInvoiceCreatable(): boolean {
             if (!this.isFetched || this.estimate === null || !this.isTeamMember) {
                 return false;
             }
@@ -300,8 +324,8 @@ const EstimateDetailsModal = defineComponent({
                 return false;
             }
 
-            // - Pas de facture si le bénéficiaire n'est pas facturable.
-            if (buyer.is_deleted || !buyer.is_invoiceable) {
+            // - Pas de facture pour un bénéficiaire supprimé.
+            if (buyer.is_trashed) {
                 return false;
             }
 
@@ -311,10 +335,14 @@ const EstimateDetailsModal = defineComponent({
                     ? (remainingAmount!.isZero() && !hasActiveInvoices)
                     : (
                         estimate.total_with_taxes.isPositive()
-                            ? remainingAmount!.greaterThan(0)
-                            : remainingAmount!.lessThan(0)
+                            ? remainingAmount!.isGreaterThan(0)
+                            : remainingAmount!.isLessThan(0)
                     )
             );
+        },
+
+        canCreateInvoice(): boolean {
+            return this.isInvoiceCreatable && this.isBuyerInvoiceable;
         },
 
         totalTaxes(): Decimal | null {
@@ -325,8 +353,8 @@ const EstimateDetailsModal = defineComponent({
             const { estimate } = this;
             if (estimate.format === BillingFormat.V1 || estimate.format === BillingFormat.V2) {
                 return estimate.total_taxes.reduce(
-                    (acc, tax) => acc.plus(tax.total),
-                    new Decimal(0),
+                    (carry, tax) => carry.plus(tax.total),
+                    Decimal.zero(),
                 );
             }
 
@@ -335,7 +363,7 @@ const EstimateDetailsModal = defineComponent({
             );
 
             if (globalTaxRegime !== null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return totalTaxes!.reduce(
@@ -345,7 +373,7 @@ const EstimateDetailsModal = defineComponent({
                     }
                     return total.plus(tax.total);
                 },
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
 
@@ -419,7 +447,7 @@ const EstimateDetailsModal = defineComponent({
                 return [];
             }
 
-            return [...this.estimate.related_invoices].sort(
+            return this.estimate.related_invoices.toSorted(
                 (a: InvoiceExcerpt, b: InvoiceExcerpt) => {
                     if (a.date !== undefined || b.date !== undefined) {
                         if (a.date === undefined || b.date === undefined) {
@@ -481,6 +509,30 @@ const EstimateDetailsModal = defineComponent({
             }
         },
 
+        async handleEdit() {
+            const { estimate, isEditable } = this;
+            if (estimate === null || !isEditable) {
+                return;
+            }
+
+            const updatedEstimate: EstimateDetails | undefined = (
+                await this.$modal.show(EstimateEditModal, { estimate })
+            );
+            if (updatedEstimate === undefined) {
+                return;
+            }
+            this.estimate = updatedEstimate;
+
+            // - On actualise la preview.
+            const $preview = this.$refs.preview as ComponentRef<typeof Pdf>;
+            $preview?.refresh();
+
+            const { onUpdated, onEdited, onChange } = this.$props;
+            onUpdated?.(this.estimate);
+            onEdited?.();
+            onChange?.();
+        },
+
         async handleFinalize() {
             const { __, estimate, canFinalize, isFinalizing } = this;
             if (estimate === null || !canFinalize || isFinalizing) {
@@ -490,7 +542,7 @@ const EstimateDetailsModal = defineComponent({
             const isConfirmed = await confirm({
                 type: 'warning',
                 text: __('confirm-finalize'),
-                confirmButtonText: __('actions.finalize'),
+                action: __('actions.finalize'),
             });
             if (!isConfirmed) {
                 return;
@@ -520,7 +572,7 @@ const EstimateDetailsModal = defineComponent({
 
         async handleCreateInvoice() {
             const { estimate } = this;
-            if (estimate === null) {
+            if (estimate === null || !this.canCreateInvoice) {
                 return;
             }
 
@@ -567,7 +619,7 @@ const EstimateDetailsModal = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-delete'),
-                confirmButtonText: __('global.yes-delete'),
+                action: __('global.yes-delete'),
             });
             if (!isConfirmed) {
                 return;
@@ -634,10 +686,13 @@ const EstimateDetailsModal = defineComponent({
             isFinalizing,
             isPreviewReady,
             isTeamMember,
+            isEditable,
             isDeletable,
             canFinalize,
             canOpenModal,
+            isInvoiceCreatable,
             canCreateInvoice,
+            isBuyerInvoiceable,
             showRemainingAmount,
             showDetailedTotals,
             remainingAmount,
@@ -646,6 +701,7 @@ const EstimateDetailsModal = defineComponent({
             isStatusEditable,
             hasCriticalError,
             handleClose,
+            handleEdit,
             handleDelete,
             handleFinalize,
             handlePreviewReady,
@@ -897,7 +953,7 @@ const EstimateDetailsModal = defineComponent({
                                                 <span class="EstimateDetails__related-invoices__item__amount">
                                                     {(
                                                         invoice.is_credit_note
-                                                            ? formatAmount(invoice.total_with_taxes.neg(), invoice.currency)
+                                                            ? formatAmount(invoice.total_with_taxes.negated(), invoice.currency)
                                                             : formatAmount(invoice.total_with_taxes, invoice.currency)
                                                     )}
                                                 </span>
@@ -919,13 +975,31 @@ const EstimateDetailsModal = defineComponent({
                             </section>
                         )}
                         <div class="EstimateDetails__actions">
-                            {canCreateInvoice && (
+                            {isEditable && (
+                                <div class="EstimateDetails__actions__line">
+                                    <Button
+                                        type="secondary"
+                                        icon="edit"
+                                        class="EstimateDetails__actions__button"
+                                        onClick={handleEdit}
+                                    >
+                                        {__('actions.edit')}
+                                    </Button>
+                                </div>
+                            )}
+                            {isInvoiceCreatable && (
                                 <div class="EstimateDetails__actions__line">
                                     <Button
                                         type="secondary"
                                         icon="file-invoice-dollar"
-                                        onClick={handleCreateInvoice}
                                         class="EstimateDetails__actions__button"
+                                        disabled={!canCreateInvoice}
+                                        tooltip={(
+                                            !isBuyerInvoiceable
+                                                ? __('tooltips.buyer-not-invoiceable')
+                                                : undefined
+                                        )}
+                                        onClick={handleCreateInvoice}
                                     >
                                         {__('actions.create-invoice')}
                                     </Button>

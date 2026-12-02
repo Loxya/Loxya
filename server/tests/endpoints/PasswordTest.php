@@ -3,10 +3,11 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Loxya\Errors\Enums\ApiErrorCode;
+use Loxya\Http\Request;
 use Loxya\Models\User;
 use Loxya\Services\Auth;
 use Loxya\Services\Cache;
@@ -24,13 +25,10 @@ final class PasswordTest extends ApiTestCase
         // - On reset l'état connecté.
         Auth\Test::$user = null;
 
-        /** @var Mailer $mailer */
-        $mailer = container('mailer');
+        $mailer = container(Mailer::class);
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $assertCodeCache = function (string $email, string|null $expectedCode) use ($cache) {
+        $assertCodeCache = function (string $email, string|null $expectedCode) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
             $codeCache = $cache->getItem($codeCacheKey);
 
@@ -108,10 +106,8 @@ final class PasswordTest extends ApiTestCase
         // - On reset l'état connecté.
         Auth\Test::$user = null;
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $setCodeCache = static function (string $email, string|null $code) use ($cache) {
+        $setCodeCache = static function (string $email, string|null $code) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
 
             $now = CarbonImmutable::now();
@@ -226,7 +222,7 @@ final class PasswordTest extends ApiTestCase
         ]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
-            'token' => 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzY29wZSI6InBhc3N3b3JkLXJlc2V0IiwiaWF0IjoxNzQ2Mjc1NDYxLCJleHAiOjE3NDYyNzYwNjEsImZwdCI6ImQ3Nzg1YjNjYjg1YmY5MTc0ZDIzM2VlMTg5ZjZlNjA5IiwidWlkIjoiZDhiNjc4NjAtYWFjZS00YTU4LTg2MDAtNTExM2NkNTBiNjE5IiwiZW1haWwiOiJhbGV4LmR1cG9udEBsb3h5YS5jb20iLCJzdWIiOjN9.SRgh9XDAcDLktK0w9lsnAvZ5RX8vVFBMETUNxRFi3zU',
+            'token' => 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzY29wZSI6InBhc3N3b3JkLXJlc2V0IiwiaWF0IjoxNzQ2Mjc1NDYxLCJleHAiOjE3NDYyNzYwNjEsImZwdCI6ImQ3Nzg1YjNjYjg1YmY5MTc0ZDIzM2VlMTg5ZjZlNjA5IiwidWlkIjoiZDhiNjc4NjAtYWFjZS00YTU4LTg2MDAtNTExM2NkNTBiNjE5IiwiZW1haWwiOiJhbGV4LmR1cG9udEBsb3h5YS5jb20iLCJzdWIiOjN9.0WCnufi-us5YzJvOC1Svlofdp6pD1Adic1FVtmQ40U0',
             'expires_at' => '2025-05-03T12:41:01.000000Z',
         ]);
         $this->assertFalse($cache()->isHit());
@@ -250,7 +246,7 @@ final class PasswordTest extends ApiTestCase
         $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
 
         // - Test avec un token expiré.
-        $headerCallback = static function ($request) {
+        $headerCallback = static function (Request $request) {
             $expiresAt = CarbonImmutable::now()->addMinutes(1);
             $token = Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
                 'email' => 'alex.dupont@loxya.com',
@@ -267,9 +263,9 @@ final class PasswordTest extends ApiTestCase
         static::setNow(Carbon::create(2025, 05, 03, 12, 40, 0));
         foreach ([[], ['email' => 'new@loxya.com']] as $invalidPayload) {
             $expiresAt = CarbonImmutable::now()->addMinutes(1);
-            $this->client->post('/api/password-reset/set', $invalidPayload, null, static fn ($request) => [
+            $this->client->post('/api/password-reset/set', $invalidPayload, null, static fn (Request $request) => [
                 'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
-                    'uid' => (string) Str::uuid(),
+                    'uid' => Str::rawUuid(),
                     'email' => 'alex.dupont@loxya.com',
                     'sub' => 3,
                 ]),
@@ -280,9 +276,9 @@ final class PasswordTest extends ApiTestCase
 
         // - Avec un utilisateur qui n'existe plus.
         $expiresAt = CarbonImmutable::now()->addMinutes(1);
-        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn ($request) => [
+        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn (Request $request) => [
             'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
-                'uid' => (string) Str::uuid(),
+                'uid' => Str::rawUuid(),
                 'email' => 'alex.dupont@loxya.com',
                 'sub' => 9999,
             ]),
@@ -291,9 +287,9 @@ final class PasswordTest extends ApiTestCase
 
         // - Avec une adresse e-mail qui ne correspond plus.
         $expiresAt = CarbonImmutable::now()->addMinutes(1);
-        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn ($request) => [
+        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn (Request $request) => [
             'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
-                'uid' => (string) Str::uuid(),
+                'uid' => Str::rawUuid(),
                 'email' => 'alexdu07@loxya.com',
                 'sub' => 3,
             ]),
@@ -304,9 +300,9 @@ final class PasswordTest extends ApiTestCase
         foreach ([null, ''] as $invalidPassword) {
             $expiresAt = CarbonImmutable::now()->addMinutes(1);
             $invalidPayload = ['password' => $invalidPassword];
-            $this->client->post('/api/password-reset/set', $invalidPayload, null, static fn ($request) => [
+            $this->client->post('/api/password-reset/set', $invalidPayload, null, static fn (Request $request) => [
                 'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
-                    'uid' => (string) Str::uuid(),
+                    'uid' => Str::rawUuid(),
                     'email' => 'alex.dupont@loxya.com',
                     'sub' => 3,
                 ]),
@@ -318,9 +314,9 @@ final class PasswordTest extends ApiTestCase
 
         // - Avec un mot de passe qui ne correspond pas aux critères de validation (longueur).
         $expiresAt = CarbonImmutable::now()->addMinutes(1);
-        $this->client->post('/api/password-reset/set', ['password' => '12'], null, static fn ($request) => [
+        $this->client->post('/api/password-reset/set', ['password' => '12'], null, static fn (Request $request) => [
             'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
-                'uid' => (string) Str::uuid(),
+                'uid' => Str::rawUuid(),
                 'email' => 'alex.dupont@loxya.com',
                 'sub' => 3,
             ]),
@@ -330,9 +326,9 @@ final class PasswordTest extends ApiTestCase
         ]);
 
         // - Avec un test valide.
-        $tokenUid = (string) Str::uuid();
+        $tokenUid = Str::rawUuid();
         $expiresAt = CarbonImmutable::now()->addMinutes(1);
-        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn ($request) => [
+        $this->client->post('/api/password-reset/set', ['password' => 'myp@ssw0rd'], null, static fn (Request $request) => [
             'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
                 'uid' => $tokenUid,
                 'email' => 'alex.dupont@loxya.com',
@@ -343,7 +339,7 @@ final class PasswordTest extends ApiTestCase
         $this->assertSame(3, User::fromLogin('alex.dupont@loxya.com', 'myp@ssw0rd')?->id);
 
         // - Une fois utilisé, on ne doit pas pouvoir ré-utiliser le token.
-        $this->client->post('/api/password-reset/set', ['password' => 'repl@y'], null, static fn ($request) => [
+        $this->client->post('/api/password-reset/set', ['password' => 'repl@y'], null, static fn (Request $request) => [
             'X-Reset-Token' => Token::generate($request, TokenScope::PASSWORD_RESET, $expiresAt, [
                 'uid' => $tokenUid,
                 'email' => 'alex.dupont@loxya.com',

@@ -26,22 +26,36 @@
         "method": "transfer",
         "amount": "3985.21",
         "taxes_breakdown": [
-            { "rate": "20.000", "amount": "2856.61" },
-            { "rate": "10.000", "amount": "1128.60" }
+            {
+                "type": "S",
+                "rate": "20.000",
+                "amount": "2856.61",
+                "breakdown": {
+                    "service": { "base": "2380.51", "total": "476.10" },
+                    "goods": { "base": "0.00", "total": "0.00" }
+                }
+            },
+            {
+                "type": "S",
+                "rate": "10.000",
+                "amount": "1128.60",
+                "breakdown": {
+                    "service": { "base": "1026.00", "total": "102.60" },
+                    "goods": { "base": "0.00", "total": "0.00" }
+                }
+            }
         ],
         "reference": "PAY-0002",
-        "created_at": "2020-06-20 09:15:00"
+        "created_at": "2020-06-20 09:00:00"
     },
     {
-        "id": 4,
-        "invoice_id": 6,
-        "date": "2021-08-15 14:00:00",
-        "method": "cheque",
-        "amount": "580.00",
-        "taxes_breakdown": [
-            { "rate": "20.000", "amount": "580.00" }
-        ],
-        "reference": null,
-        "created_at": "2021-08-15 14:00:00"
+        "id": 5,
+        "invoice_id": 4,
+        "date": "2021-06-15 10:00:00",
+        "method": "transfer",
+        "amount": "705.00",
+        "taxes_breakdown": null,
+        "reference": "PAY-0003",
+        "created_at": "2021-06-15 10:00:00"
     }
 ]

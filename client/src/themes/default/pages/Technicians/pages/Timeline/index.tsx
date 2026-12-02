@@ -5,6 +5,7 @@ import { HttpCode, RequestError } from '@/globals/requester';
 import debounce from 'lodash/debounce';
 import stringIncludes from '@/utils/stringIncludes';
 import mergeDifference from '@/utils/mergeDifference';
+import parseInteger from '@/utils/parseInteger';
 import { defineComponent, markRaw } from 'vue';
 import apiTechnicians from '@/stores/api/technicians';
 import { DEBOUNCE_WAIT_DURATION } from '@/globals/constants';
@@ -37,7 +38,7 @@ import {
     convertFiltersToRouteQuery,
 } from './_utils';
 
-// - Modals
+// - Modales
 import EventDetails from '@/themes/default/modals/EventDetails';
 
 import type Day from '@/utils/day';
@@ -49,7 +50,7 @@ import type { Session } from '@/stores/api/session';
 import type { Filters } from './components/Filters';
 import type {
     TechnicianEvent,
-    TechnicianWithEvents,
+    TechnicianWithAssignments,
 } from '@/stores/api/technicians';
 import type {
     TimelineItem,
@@ -66,7 +67,7 @@ type InstanceProperties = {
 };
 
 type Data = {
-    technicians: TechnicianWithEvents[],
+    technicians: TechnicianWithAssignments[],
     isLoading: boolean,
     isFetched: boolean,
     hasCriticalError: boolean,
@@ -141,13 +142,13 @@ const TechniciansTimeline = defineComponent({
             return this.filteredTechnicians.length > 0;
         },
 
-        filteredTechnicians(): TechnicianWithEvents[] {
+        filteredTechnicians(): TechnicianWithAssignments[] {
             const { technicians, filters } = this;
             const search = filters.search.filter(
                 (term: string) => term.trim().length > 1,
             );
 
-            return technicians.filter((technician: TechnicianWithEvents): boolean => {
+            return technicians.filter((technician: TechnicianWithAssignments): boolean => {
                 // - Recherche textuelle.
                 if (search.length > 0) {
                     const isMatching = search.some((term: string) => (
@@ -184,7 +185,7 @@ const TechniciansTimeline = defineComponent({
         },
 
         timelineGroups(): TimelineGroup[] {
-            return this.filteredTechnicians.map((technician: TechnicianWithEvents) => (
+            return this.filteredTechnicians.map((technician: TechnicianWithAssignments) => (
                 { id: technician.id, name: technician.full_name }
             ));
         },
@@ -192,10 +193,11 @@ const TechniciansTimeline = defineComponent({
         timelineItems(): TimelineItem[] {
             const { $t: __, now, technicians } = this;
 
-            const formatter = assignmentFormatterFactory(__, now);
-            return technicians.flatMap((technician: TechnicianWithEvents) => (
-                technician.events.map((assignment: TechnicianEvent) => (
-                    formatter(technician, assignment)
+            const assignmentFormatter = assignmentFormatterFactory(__, now);
+
+            return technicians.flatMap((technician: TechnicianWithAssignments): TimelineItem[] => (
+                technician.events.map((assignment: TechnicianEvent): TimelineItem => (
+                    { ...assignmentFormatter(technician, assignment), id: `event-${assignment.id}` }
                 ))
             ));
         },
@@ -300,10 +302,26 @@ const TechniciansTimeline = defineComponent({
                 return;
             }
 
+            // - Les identifiants des éléments de la timeline sont préfixés selon leur
+            //   nature (`event-<id>`).
+            const identifierParts = (identifier as string).split('-');
+            if (identifierParts.length < 2) {
+                return;
+            }
+            const [kind, rawId] = identifierParts;
+            const id = parseInteger(rawId);
+            if (id === null) {
+                return;
+            }
+
+            if (kind !== 'event') {
+                return;
+            }
+
             // - Récupération de l'assignation.
             const assignment = this.technicians
-                .flatMap((_technician: TechnicianWithEvents) => _technician.events)
-                .find((_assignment: TechnicianEvent) => _assignment.id === identifier);
+                .flatMap((_technician: TechnicianWithAssignments) => _technician.events)
+                .find((_assignment: TechnicianEvent) => _assignment.id === id);
             if (assignment === undefined) {
                 return;
             }

@@ -17,6 +17,13 @@ export enum Group {
     OPERATION = 'operation',
 
     /**
+     * Représente le groupe "planification", les personnes pouvant gérer les
+     * événements et réservations, mais qui ne peuvent pas modifier le matériel,
+     * les bénéficiaires ou les techniciens, ni accéder à la facturation.
+     */
+    SCHEDULING = 'scheduling',
+
+    /**
      * Représente le groupe des utilisateurs ayant accès au
      * planning général, en lecture seule.
      */
@@ -47,6 +54,7 @@ const all = (): GroupDetails[] => {
         { id: Group.ADMINISTRATION, name: __('groups.administration') },
         { id: Group.SUPERVISION, name: __('groups.supervision') },
         { id: Group.OPERATION, name: __('groups.operation') },
+        { id: Group.SCHEDULING, name: __('groups.scheduling') },
         { id: Group.READONLY_PLANNING_GENERAL, name: __('groups.readonly-planning-general') },
     ];
 };

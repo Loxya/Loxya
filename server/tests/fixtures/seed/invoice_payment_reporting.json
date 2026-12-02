@@ -1,0 +1,16 @@
+[
+    {
+        "id": 1,
+        "xid": "4d353e65-733c-4a13-b5ed-4115843d75bd",
+        "invoice_payment_id": 3,
+        "mode": "EINVOICING",
+        "created_at": "2020-06-20 09:15:00"
+    },
+    {
+        "id": 2,
+        "xid": "b7d4e9a1-6c2f-4b83-8e57-0d1a3f6c9b24",
+        "invoice_payment_id": 5,
+        "mode": "EREPORTING",
+        "created_at": "2021-06-15 10:00:00"
+    }
+]

@@ -8,6 +8,9 @@ title: "Matériel\_: «\_{name}\_»"
 infos:
     click-to-open-image: Cliquez pour ouvrir l'image en grand dans un nouvel onglet.
     park-name: "Parc «\_{name}\_»"
+    available-items-count:
+        - <count>{count}</count> disponible actuellement
+        - <count>{count}</count> disponibles actuellement
 
     degressive-rate:
         label: Tarif dégressif

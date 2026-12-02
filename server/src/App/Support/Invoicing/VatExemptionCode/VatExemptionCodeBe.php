@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Invoicing\VatExemptionCode;
 
+use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\TaxRegime;
 
 /**
@@ -33,13 +34,15 @@ enum VatExemptionCodeBe: string implements VatExemptionCodeInterface
 
     public function isCustom(): bool
     {
-        $customs = [
+        return Arr::in($this, [
             self::CUSTOM_BE_FRANCHISE,
             self::CUSTOM_BE_AE,
-        ];
+        ]);
+    }
 
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $customs, true);
+    public function isOutOfReportingScope(): bool
+    {
+        return false;
     }
 
     // ------------------------------------------------------

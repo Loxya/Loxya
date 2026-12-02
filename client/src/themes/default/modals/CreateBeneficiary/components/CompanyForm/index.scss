@@ -1,0 +1,29 @@
+@use '~@/themes/default/style/globals';
+
+.CreateBeneficiaryCompanyForm {
+    &__header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: globals.$spacing-medium;
+        gap: globals.$spacing-small;
+
+        &__title {
+            color: globals.$text-base-color;
+            font-size: 1.15rem;
+            font-weight: 600;
+        }
+    }
+
+    //
+    // - État : Création d'une société.
+    //
+
+    &--creating {
+        padding: globals.$spacing-medium globals.$spacing-large globals.$spacing-large;
+        border: 1px solid globals.$divider-emphasis;
+        border-radius: globals.$border-radius-normal;
+        background-color: globals.$bg-color-emphasis;
+    }
+}

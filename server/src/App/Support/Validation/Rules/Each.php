@@ -23,6 +23,7 @@ final class Each extends AbstractRule implements NonNegatable
         $this->rule = $rule;
     }
 
+    #[\Override]
     public function assert($input): void
     {
         if (!$this->isIterable($input)) {
@@ -53,6 +54,7 @@ final class Each extends AbstractRule implements NonNegatable
         }
     }
 
+    #[\Override]
     public function check($input): void
     {
         if (!$this->isIterable($input)) {

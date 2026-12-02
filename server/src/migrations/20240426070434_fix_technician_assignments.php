@@ -12,7 +12,7 @@ final class FixTechnicianAssignments extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%sevent_technicians', $prefix))
+            ->delete($prefix . 'event_technicians')
             ->where(['start_date' => $qb->identifier('end_date')])
             ->execute();
     }

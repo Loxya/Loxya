@@ -33,7 +33,6 @@ enum PaymentMethod: string
      */
     public function getCode(): string
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::CASH => ZugferdPaymentMeans::UNTDID_4461_10,
             self::CARD => ZugferdPaymentMeans::UNTDID_4461_48,

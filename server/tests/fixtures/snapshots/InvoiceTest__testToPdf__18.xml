@@ -9,10 +9,10 @@
     </ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ram:ID>2022-00007</ram:ID>
+    <ram:ID>2026-00007</ram:ID>
     <ram:TypeCode>503</ram:TypeCode>
     <ram:IssueDateTime>
-      <udt:DateTimeString format="102">20221022</udt:DateTimeString>
+      <udt:DateTimeString format="102">20261022</udt:DateTimeString>
     </ram:IssueDateTime>
     <ram:IncludedNote>
       <ram:Content>Testing corp. SARL with a share capital of €1,000</ram:Content>
@@ -201,10 +201,10 @@
         <ram:DuePayableAmount>500.00</ram:DuePayableAmount>
       </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
       <ram:InvoiceReferencedDocument>
-        <ram:IssuerAssignedID>2022-00006</ram:IssuerAssignedID>
+        <ram:IssuerAssignedID>2026-00006</ram:IssuerAssignedID>
         <ram:TypeCode>386</ram:TypeCode>
         <ram:FormattedIssueDateTime>
-          <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+          <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
         </ram:FormattedIssueDateTime>
       </ram:InvoiceReferencedDocument>
     </ram:ApplicableHeaderTradeSettlement>

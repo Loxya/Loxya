@@ -48,7 +48,7 @@ const ImportFromEventSelected = defineComponent({
 
             return !event.materials.some(({ id }: EventMaterial) => {
                 const material = allMaterials.find(({ id: _id }: SourceMaterial) => _id === id);
-                return material !== undefined && !material.is_deleted;
+                return material !== undefined && !material.is_trashed;
             });
         },
     },

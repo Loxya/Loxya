@@ -23,7 +23,7 @@ use function array_map;
 abstract class AbstractComposite extends AbstractRule
 {
     /** @var Validatable[] */
-    private $rules = [];
+    private array $rules = [];
 
     /**
      * Initializes the rule adding other rules to the stack.
@@ -33,6 +33,7 @@ abstract class AbstractComposite extends AbstractRule
         $this->rules = $rules;
     }
 
+    #[\Override]
     public function setName(string $name): Validatable
     {
         $parentName = $this->getName();
@@ -50,8 +51,6 @@ abstract class AbstractComposite extends AbstractRule
 
     /**
      * Append a rule into the stack of rules.
-     *
-     * @return AbstractComposite
      */
     public function addRule(Validatable $rule): self
     {

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Loxya\Support\Storage\StorageFactory;
 use Loxya\Support\Str;
@@ -15,7 +16,7 @@ final class MoveUploadedFiles extends AbstractMigration
         }
 
         $prefix = Config::get('db.prefix');
-        $rootOldDirectory = sprintf('_old-%s', date('YmdHis'));
+        $rootOldDirectory = sprintf('_old-%s', CarbonImmutable::now()->format('YmdHis'));
         $storage = StorageFactory::createLocalDriver([
             'root' => DATA_FOLDER . DS . 'materials',
         ]);
@@ -34,7 +35,7 @@ final class MoveUploadedFiles extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $materials = $qb
             ->select(['id', 'picture'])
-            ->from(sprintf('%smaterials', $prefix))
+            ->from($prefix . 'materials')
             ->where(['NOT' => ['picture' => 'NULL']])
             ->execute()->fetchAll('assoc');
 
@@ -42,13 +43,13 @@ final class MoveUploadedFiles extends AbstractMigration
             foreach ($materials as $material) {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%smaterials', $prefix))
+                    ->update($prefix . 'materials')
                     ->where(['id' => $material['id']]);
 
                 $oldPath = $rootOldDirectory . DS . $material['id'] . DS . $material['picture'];
                 if ($storage->fileExists($oldPath)) {
                     $extension = pathinfo($material['picture'], PATHINFO_EXTENSION);
-                    $filename = sprintf('%s.%s', (string) Str::uuid(), $extension);
+                    $filename = sprintf('%s.%s', Str::rawUuid(), $extension);
                     $storage->copy($oldPath, 'picture' . DS . $filename);
                     $qb->set('picture', $filename);
                 } else {
@@ -63,7 +64,7 @@ final class MoveUploadedFiles extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $documents = $qb
             ->select(['id', 'material_id', 'name'])
-            ->from(sprintf('%sdocuments', $prefix))
+            ->from($prefix . 'documents')
             ->execute()->fetchAll('assoc');
 
         if (!empty($documents)) {
@@ -74,7 +75,7 @@ final class MoveUploadedFiles extends AbstractMigration
                 } else {
                     $qb = $this->getDeleteBuilder();
                     $qb
-                        ->delete(sprintf('%sdocuments', $prefix))
+                        ->delete($prefix . 'documents')
                         ->where(['id' => $document['id']])
                         ->execute();
                 }
@@ -89,7 +90,7 @@ final class MoveUploadedFiles extends AbstractMigration
         }
 
         $prefix = Config::get('db.prefix');
-        $rootOldDirectory = sprintf('_old-%s', date('YmdHis'));
+        $rootOldDirectory = sprintf('_old-%s', CarbonImmutable::now()->format('YmdHis'));
         $storage = StorageFactory::createLocalDriver([
             'root' => DATA_FOLDER . DS . 'materials',
         ]);
@@ -104,7 +105,7 @@ final class MoveUploadedFiles extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $materials = $qb
             ->select(['id', 'picture'])
-            ->from(sprintf('%smaterials', $prefix))
+            ->from($prefix . 'materials')
             ->where(['NOT' => ['picture' => 'NULL']])
             ->execute()->fetchAll('assoc');
 
@@ -116,7 +117,7 @@ final class MoveUploadedFiles extends AbstractMigration
                 } else {
                     $qb = $this->getUpdateBuilder();
                     $qb
-                        ->update(sprintf('%smaterials', $prefix))
+                        ->update($prefix . 'materials')
                         ->set('picture', null)
                         ->where(['id' => $material['id']])
                         ->execute();
@@ -128,7 +129,7 @@ final class MoveUploadedFiles extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $documents = $qb
             ->select(['id', 'material_id', 'name'])
-            ->from(sprintf('%sdocuments', $prefix))
+            ->from($prefix . 'documents')
             ->execute()->fetchAll('assoc');
 
         if (!empty($documents)) {
@@ -140,7 +141,7 @@ final class MoveUploadedFiles extends AbstractMigration
                 } else {
                     $qb = $this->getDeleteBuilder();
                     $qb
-                        ->delete(sprintf('%sdocuments', $prefix))
+                        ->delete($prefix . 'documents')
                         ->where(['id' => $document['id']])
                         ->execute();
                 }

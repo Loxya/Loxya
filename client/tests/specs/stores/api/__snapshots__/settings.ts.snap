@@ -11,6 +11,7 @@ exports[`Settings Api all() parse the returned data correctly 1`] = `
       "showBorrower": false,
       "showLocation": true,
     },
+    "keepColorWhenPast": false,
     "public": {
       "displayedPeriod": "operation",
       "enabled": true,
@@ -94,6 +95,7 @@ exports[`Settings Api reset() parse the returned data correctly 1`] = `
       "showBorrower": false,
       "showLocation": true,
     },
+    "keepColorWhenPast": false,
     "public": {
       "displayedPeriod": "operation",
       "enabled": true,
@@ -177,6 +179,7 @@ exports[`Settings Api update() parse the returned data correctly 1`] = `
       "showBorrower": false,
       "showLocation": true,
     },
+    "keepColorWhenPast": false,
     "public": {
       "displayedPeriod": "operation",
       "enabled": true,

@@ -1,6 +1,6 @@
 import './index.scss';
 import pick from 'lodash/pick';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import cloneDeep from 'lodash/cloneDeep';
 import { defineComponent } from 'vue';
 import config, { BillingMode } from '@/globals/config';
@@ -236,7 +236,7 @@ const MaterialEditForm = defineComponent({
             }
 
             return this.data.rental_price !== null
-                ? new Decimal(this.data.rental_price)
+                ? Decimal.of(this.data.rental_price)
                 : null;
         },
     },
@@ -321,8 +321,8 @@ const MaterialEditForm = defineComponent({
             const value = newValue !== '' ? (newValue ?? null) : null;
             this.data.rental_price = value;
 
-            const normalizedValue = value !== null ? new Decimal(value) : null;
-            if (normalizedValue?.greaterThan(0) ?? false) {
+            const normalizedValue = value !== null ? Decimal.of(value) : null;
+            if (normalizedValue?.isGreaterThan(0) ?? false) {
                 this.data.is_hidden_on_bill = false;
             }
         },
@@ -353,9 +353,11 @@ const MaterialEditForm = defineComponent({
 
                 // - Supprime les données de caractéristique obsolètes dans les données du formulaire.
                 Object.keys(this.data.properties).forEach((id: string) => {
-                    const stillExists = this.allProperties
-                        .some((attr: PropertyDetails) => attr.id === parseInt(id, 10));
-
+                    const stillExists = this.allProperties.some(
+                        (property: PropertyDetails) => (
+                            property.id === parseInt(id, 10)
+                        ),
+                    );
                     if (!stillExists) {
                         this.$delete(this.data.properties, id);
                     }
@@ -543,7 +545,7 @@ const MaterialEditForm = defineComponent({
                                                 v-model={data.is_hidden_on_bill}
                                                 error={errors?.is_hidden_on_bill}
                                                 disabled={(
-                                                    (currentRentalPrice?.greaterThan(0) ?? false)
+                                                    (currentRentalPrice?.isGreaterThan(0) ?? false)
                                                         ? __('global.price-must-be-zero')
                                                         : false
                                                 )}
@@ -596,7 +598,6 @@ const MaterialEditForm = defineComponent({
                         error={errors?.origin_country}
                     >
                         <SelectCountry
-                            placeholder={false}
                             value={data.origin_country}
                             onChange={handleChangeMadeInCountry}
                         />

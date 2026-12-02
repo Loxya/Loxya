@@ -4,19 +4,20 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Config\Config;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsDecimal;
+use Loxya\Models\Traits\HasUuid;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\StrictTaxRegime;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
-use Loxya\Support\Str;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Validation\Validator as V;
 use Respect\Validation\Rules as Rule;
 
@@ -51,30 +52,28 @@ use Respect\Validation\Rules as Rule;
  * @property-read Tax|null $tax
  * @property list<TaxData>|null $taxes
  */
+#[Table('event_extras', timestamps: false)]
 final class EventExtra extends BaseModel implements Serializable
 {
+    use HasUuid;
     use Serializer;
-
-    protected $table = 'event_extras';
-    public $timestamps = false;
 
     public function __construct(array $attributes = [])
     {
-        $attributes['uuid'] ??= (string) Str::uuid();
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'uuid' => V::custom([$this, 'checkUuid']),
-            'event_id' => V::custom([$this, 'checkEventId']),
-            'is_service' => V::custom([$this, 'checkIsService']),
-            'description' => V::notEmpty()->length(1, 191),
+            'uuid' => V::custom($this->checkUuid(...)),
+            'event_id' => V::custom($this->checkEventId(...)),
+            'is_service' => V::custom($this->checkIsService(...)),
+            'description' => V::stringType()->notEmpty()->length(1, 191),
             'quantity' => V::intVal()->min(1)->max(65_000),
-            'unit_price' => V::custom([$this, 'checkUnitPrice']),
-            'discount_rate' => V::custom([$this, 'checkDiscountRate']),
-            'tax_regime' => V::custom([$this, 'checkTaxRegime']),
-            'tax_exemption_code' => V::custom([$this, 'checkTaxExemptionCode']),
-            'tax_id' => V::custom([$this, 'checkTaxId']),
-            'taxes' => V::custom([$this, 'checkTaxes']),
+            'unit_price' => V::custom($this->checkUnitPrice(...)),
+            'discount_rate' => V::custom($this->checkDiscountRate(...)),
+            'tax_regime' => V::custom($this->checkTaxRegime(...)),
+            'tax_exemption_code' => V::custom($this->checkTaxExemptionCode(...)),
+            'tax_id' => V::custom($this->checkTaxId(...)),
+            'taxes' => V::custom($this->checkTaxes(...)),
         ];
     }
 
@@ -84,7 +83,7 @@ final class EventExtra extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkUuid(mixed $value)
+    protected function checkUuid(mixed $value): mixed
     {
         V::notEmpty()->uuid(4)->check($value);
 
@@ -98,7 +97,7 @@ final class EventExtra extends BaseModel implements Serializable
         return !$alreadyExists;
     }
 
-    public function checkEventId(mixed $value)
+    protected function checkEventId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -117,7 +116,7 @@ final class EventExtra extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkIsService(mixed $value): bool
+    protected function checkIsService(mixed $value): mixed
     {
         if (!V::boolType()->validate($value)) {
             return false;
@@ -133,7 +132,7 @@ final class EventExtra extends BaseModel implements Serializable
         return !Decimal::of($unitPriceRaw)->isNegative() || $value === true;
     }
 
-    public function checkUnitPrice(mixed $value)
+    protected function checkUnitPrice(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -145,7 +144,7 @@ final class EventExtra extends BaseModel implements Serializable
         );
     }
 
-    public function checkDiscountRate(mixed $value)
+    protected function checkDiscountRate(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -168,7 +167,7 @@ final class EventExtra extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkTaxRegime()
+    protected function checkTaxRegime(): mixed
     {
         // - S'il y a un régime de taxe global, il ne peut pas y avoir de taxe par ligne.
         if ($this->event?->global_tax_regime !== null) {
@@ -202,7 +201,7 @@ final class EventExtra extends BaseModel implements Serializable
         return V::in($allowedRegimes);
     }
 
-    public function checkTaxExemptionCode(mixed $value)
+    protected function checkTaxExemptionCode(mixed $value): mixed
     {
         // - S'il y a un régime de taxe global, il ne peut pas y avoir de taxe par ligne.
         if ($this->event?->global_tax_regime !== null) {
@@ -238,7 +237,7 @@ final class EventExtra extends BaseModel implements Serializable
         ));
     }
 
-    public function checkTaxId(mixed $value)
+    protected function checkTaxId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -261,7 +260,7 @@ final class EventExtra extends BaseModel implements Serializable
         return $isFillable ? Tax::includes($value) : V::nullType();
     }
 
-    public function checkTaxes(mixed $value)
+    protected function checkTaxes(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -312,8 +311,8 @@ final class EventExtra extends BaseModel implements Serializable
 
                 return (
                     $allowedRates === null ||
-                    Arr::some($allowedRates, static fn ($allowedRate) => (
-                        Decimal::of($allowedRate)->isEqualTo($subValue)
+                    Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                        $allowedRate->isEqualTo($subValue)
                     ))
                 );
             })),
@@ -327,12 +326,14 @@ final class EventExtra extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class, 'event_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Tax, $this> */
     public function tax(): BelongsTo
     {
         return $this->belongsTo(Tax::class, 'tax_id');
@@ -364,7 +365,7 @@ final class EventExtra extends BaseModel implements Serializable
         'taxes' => 'array',
     ];
 
-    public function getTotalWithoutDiscountAttribute(): Decimal|null
+    protected function getTotalWithoutDiscountAttribute(): Decimal|null
     {
         return $this->unit_price
             ->multipliedBy($this->quantity)
@@ -372,7 +373,7 @@ final class EventExtra extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalDiscountAttribute(): Decimal|null
+    protected function getTotalDiscountAttribute(): Decimal|null
     {
         return $this->total_without_discount
             ->multipliedBy($this->discount_rate->dividedBy(100, 6))
@@ -380,7 +381,7 @@ final class EventExtra extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalWithoutTaxesAttribute(): Decimal
+    protected function getTotalWithoutTaxesAttribute(): Decimal
     {
         return $this->total_without_discount
             ->minus($this->total_discount)
@@ -388,7 +389,7 @@ final class EventExtra extends BaseModel implements Serializable
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getDefaultTaxRegimeAttribute(): string|null
+    protected function getDefaultTaxRegimeAttribute(): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -409,7 +410,7 @@ final class EventExtra extends BaseModel implements Serializable
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getDefaultTaxExemptionCodeAttribute(): string|null
+    protected function getDefaultTaxExemptionCodeAttribute(): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -429,7 +430,7 @@ final class EventExtra extends BaseModel implements Serializable
             : null;
     }
 
-    public function getDefaultTaxIdAttribute(): int|null
+    protected function getDefaultTaxIdAttribute(): int|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -450,7 +451,7 @@ final class EventExtra extends BaseModel implements Serializable
         return Setting::getWithKey('billing.defaultTax');
     }
 
-    public function getDefaultTaxAttribute(): Tax|null
+    protected function getDefaultTaxAttribute(): Tax|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -473,17 +474,21 @@ final class EventExtra extends BaseModel implements Serializable
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getTaxRegimeAttribute(mixed $value): string|null
+    protected function getTaxRegimeAttribute(mixed $value): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
             return null;
         }
-        return $value;
+
+        // - Une ligne enregistrée alors qu'une exemption globale était
+        //   active n'a pas de régime de taxe : L'exemption ayant été
+        //   levée depuis, on retombe sur le régime par défaut.
+        return $value ?? $this->default_tax_regime;
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getTaxExemptionCodeAttribute(mixed $value): string|null
+    protected function getTaxExemptionCodeAttribute(mixed $value): string|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -495,10 +500,13 @@ final class EventExtra extends BaseModel implements Serializable
             return null;
         }
 
-        return $value;
+        // - Si le régime a été déduit, le code d'exemption
+        //   doit l'être aussi pour rester cohérent avec lui.
+        $rawRegime = $this->getAttributeFromArray('tax_regime');
+        return $rawRegime === null ? $this->default_tax_exemption_code : $value;
     }
 
-    public function getTaxIdAttribute(mixed $value): int|null
+    protected function getTaxIdAttribute(mixed $value): int|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -513,7 +521,7 @@ final class EventExtra extends BaseModel implements Serializable
         return $this->castAttribute('tax_id', $value);
     }
 
-    public function getTaxAttribute(): Tax|null
+    protected function getTaxAttribute(): Tax|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -529,7 +537,7 @@ final class EventExtra extends BaseModel implements Serializable
     }
 
     /** @return list<TaxData>|null */
-    public function getTaxesAttribute(mixed $value): array|null
+    protected function getTaxesAttribute(mixed $value): array|null
     {
         // - Si l'événement a une exemption globale, pas de taxe par ligne.
         if ($this->event->global_tax_regime !== null) {
@@ -574,7 +582,7 @@ final class EventExtra extends BaseModel implements Serializable
         'taxes',
     ];
 
-    public function setTaxesAttribute(mixed $value): void
+    protected function setTaxesAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('taxes', $value) : null;

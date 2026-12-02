@@ -5,19 +5,28 @@ namespace Loxya\Support\Data\CountryMetadata;
 
 use Loxya\Config\Config;
 use Loxya\Models\Enums\LegalEntityType;
+use Loxya\Models\Estimate;
 use Loxya\Models\Invoice;
+use Loxya\Models\InvoicePayment;
 use Loxya\Support\Country;
 use Loxya\Support\Data\IdentifierScheme;
 use Loxya\Support\Invoicing\BusinessProcessType\BusinessProcessTypeInterface;
 use Loxya\Support\Invoicing\BuyerInterface;
+use Loxya\Support\Invoicing\ReportingChannel;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\UblSpecification;
+use Loxya\Support\Validation\Validator as V;
 
 /**
  * Métadonnées pour la République Démocratique du Congo.
  */
 class CountryMetadataCd implements CountryMetadataInterface
 {
+    /** Le pattern du N.I.F. (Numéro d'Identification Fiscale). */
+    private const string VAT_NUMBER_PATTERN = (
+        '/^\d{8,15}$/'
+    );
+
     public static function getCompanyIdentifiers(): array
     {
         // - RCCM: "CD/<VILLE>/RCCM/<ANNÉE>-<TYPE>-<NUMÉRO>" (e.g. "CD/KIN/RCCM/14-B-00123").
@@ -27,7 +36,9 @@ class CountryMetadataCd implements CountryMetadataInterface
             [
                 'isPrecise' => true,
                 'scheme' => IdentifierScheme::CD_RCCM,
-                'pattern' => $rccmPattern,
+                'isMatching' => static fn (string $raw): bool => (
+                    preg_match($rccmPattern, $raw) > 0
+                ),
                 'normalize' => static function (string $raw) use ($rccmPattern): string {
                     if (!preg_match($rccmPattern, $raw)) {
                         throw new \InvalidArgumentException('Invalid value.');
@@ -36,6 +47,11 @@ class CountryMetadataCd implements CountryMetadataInterface
                 },
             ],
         ];
+    }
+
+    public static function getAssociationIdentifier(): array|null
+    {
+        return null;
     }
 
     public static function getCurrencies(): array
@@ -73,6 +89,16 @@ class CountryMetadataCd implements CountryMetadataInterface
     public static function requireBuyerRegistrationId(?Country $buyerCountry = null): bool
     {
         return false;
+    }
+
+    public static function requireBuyerVatNumber(?Country $buyerCountry = null): bool
+    {
+        return false;
+    }
+
+    public static function inferForeignBuyerIdentifier(BuyerInterface $buyer): array|null
+    {
+        return null;
     }
 
     public static function isSameVatArea(Country $otherCountry): bool
@@ -130,14 +156,46 @@ class CountryMetadataCd implements CountryMetadataInterface
         return [];
     }
 
+    public static function hasInvoiceReporting(): bool
+    {
+        return false;
+    }
+
+    public static function isInReportingEra(Invoice|Estimate $document): bool
+    {
+        return false;
+    }
+
+    public static function mustReportInvoice(Invoice|Estimate $document): bool
+    {
+        return false;
+    }
+
+    public static function mustReportPayment(Invoice|Estimate $document): bool
+    {
+        return false;
+    }
+
+    public static function getInvoiceReportingChannel(Invoice|Estimate $document): ReportingChannel
+    {
+        return ReportingChannel::DEFAULT;
+    }
+
+    public static function getReportablePaymentTaxes(InvoicePayment $payment): ?array
+    {
+        return [];
+    }
+
     public static function getUblSpecification(): ?UblSpecification
     {
         return null;
     }
 
-    public static function getInvoiceRoutingIdentifierPattern(): string|null
+    public static function isValidInvoiceRoutingIdentifier(string $rawValue): bool
     {
-        return null;
+        // - Le pays ne connaît pas d'identifiant de routage : faute de
+        //   format à vérifier, on se contente d'exiger une valeur.
+        return V::notEmpty()->validate($rawValue);
     }
 
     public static function normalizeInvoiceRoutingIdentifier(string $rawValue): string
@@ -160,16 +218,14 @@ class CountryMetadataCd implements CountryMetadataInterface
         return [];
     }
 
-    public static function getVatNumberPattern(): string
+    public static function isValidVatNumber(string $rawValue): bool
     {
-        // - N.I.F. (Numéro d'Identification Fiscale) : entre 8 et 15 chiffres.
-        return '/^\d{8,15}$/';
+        return preg_match(self::VAT_NUMBER_PATTERN, $rawValue) > 0;
     }
 
     public static function normalizeVatNumber(string $rawValue): string
     {
-        $pattern = static::getVatNumberPattern();
-        if (!preg_match($pattern, $rawValue)) {
+        if (!preg_match(self::VAT_NUMBER_PATTERN, $rawValue)) {
             throw new \InvalidArgumentException('Invalid value.');
         }
         return $rawValue;
@@ -185,9 +241,10 @@ class CountryMetadataCd implements CountryMetadataInterface
         return null;
     }
 
-    public static function getActivityCodePattern(): string
+    public static function isValidActivityCode(string $rawValue): bool
     {
-        return '/^.+$/';
+        // - Pas de format spécifique requis pour ce pays.
+        return V::notEmpty()->validate($rawValue);
     }
 
     public static function normalizeActivityCode(string $rawValue): string
@@ -218,15 +275,13 @@ class CountryMetadataCd implements CountryMetadataInterface
     public static function getVatRates(?bool $extended = true): array
     {
         $baseRates = [
-            16.0, // - Taux normal.
-            8.0, // - Taux réduit (produits de première nécessité, livres, etc.).
+            '16', // - Taux normal
+            '8', // - Taux réduit (produits de première nécessité, livres, etc.)
         ];
 
         return !$extended ? $baseRates : [
             ...$baseRates,
-
-            // - Taux zéro (exportations).
-            0,
+            '0', // - Taux zéro (exportations)
         ];
     }
 }

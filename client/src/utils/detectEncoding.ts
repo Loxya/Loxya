@@ -35,7 +35,7 @@ const detectEncoding = (file: File): Promise<string | null> => (
         reader.onload = () => {
             const arrayBuffer = reader.result as ArrayBuffer;
             const uint8Array = new Uint8Array(arrayBuffer);
-            const binaryString = String.fromCharCode.apply(null, (uint8Array as any) as number[]);
+            const binaryString = String.fromCodePoint.apply(null, (uint8Array as any) as number[]);
 
             try {
                 const { encoding } = detectEncodingRaw(binaryString, {

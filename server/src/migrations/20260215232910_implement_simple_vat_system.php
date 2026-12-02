@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
 use Loxya\Config\Config;
 use Loxya\Services\I18n;
 use Loxya\Support\Arr;
+use Loxya\Support\Math\Decimal;
 use Phinx\Migration\AbstractMigration;
 
 final class ImplementSimpleVatSystem extends AbstractMigration
@@ -36,15 +36,15 @@ final class ImplementSimpleVatSystem extends AbstractMigration
             }
             return (
                 $allowedRates === null ||
-                Arr::some($allowedRates, static fn ($allowedRate) => (
-                    Decimal::of($allowedRate)->isEqualTo($value)
+                Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                    $allowedRate->isEqualTo($value)
                 ))
             );
         };
 
         $taxesData = $this->getSelectBuilder()
             ->select(['*'])
-            ->from(sprintf('%staxes', $prefix))
+            ->from($prefix . 'taxes')
             ->execute()
             ->fetchAll('assoc');
 
@@ -52,14 +52,14 @@ final class ImplementSimpleVatSystem extends AbstractMigration
             $deleteTax = function () use ($prefix, $taxDatum) {
                 // - On supprime l'assignation dans les matériels.
                 $this->getUpdateBuilder()
-                    ->update(sprintf('%smaterials', $prefix))
+                    ->update($prefix . 'materials')
                     ->set('tax_id', null)
                     ->where(['tax_id' => $taxDatum['id']])
                     ->execute();
 
                 // - On supprime l'assignation en taxe par défaut si c'est le cas.
                 $this->getUpdateBuilder()
-                    ->update(sprintf('%ssettings', $prefix))
+                    ->update($prefix . 'settings')
                     ->set('value', null)
                     ->where([
                         'key' => 'billing.defaultTax',
@@ -69,7 +69,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
 
                 // - Et on supprime la taxe elle-même.
                 $this->getDeleteBuilder()
-                    ->delete(sprintf('%staxes', $prefix))
+                    ->delete($prefix . 'taxes')
                     ->where(['id' => $taxDatum['id']])
                     ->execute();
             };
@@ -83,7 +83,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
 
                 if ($hasSimpleVatSystem) {
                     $this->getUpdateBuilder()
-                        ->update(sprintf('%staxes', $prefix))
+                        ->update($prefix . 'taxes')
                         ->set('name', null)
                         ->where(['id' => $taxDatum['id']])
                         ->execute();
@@ -93,7 +93,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
 
             $componentsData = $this->getSelectBuilder()
                 ->select(['id', 'is_rate', 'value'])
-                ->from(sprintf('%stax_components', $prefix))
+                ->from($prefix . 'tax_components')
                 ->where(['tax_id' => $taxDatum['id']])
                 ->execute()
                 ->fetchAll('assoc');
@@ -103,7 +103,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                 foreach ($componentsData as $component) {
                     if (!$component['is_rate'] || !$isValidRate($component['value'])) {
                         $this->getDeleteBuilder()
-                            ->delete(sprintf('%stax_components', $prefix))
+                            ->delete($prefix . 'tax_components')
                             ->where(['id' => $component['id']])
                             ->execute();
 
@@ -125,7 +125,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                 if ($componentData['is_rate'] && $isValidRate($componentData['value'])) {
                     $similarExistingTaxData = $this->getSelectBuilder()
                         ->select(['id'])
-                        ->from(sprintf('%staxes', $prefix))
+                        ->from($prefix . 'taxes')
                         ->where([
                             'is_rate' => 1,
                             'is_group' => 0,
@@ -137,13 +137,13 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                     // - Si une taxe de premier niveau avec un taux similaire existe, on ré-utilise.
                     if ($similarExistingTaxData) {
                         $this->getUpdateBuilder()
-                            ->update(sprintf('%smaterials', $prefix))
+                            ->update($prefix . 'materials')
                             ->set('tax_id', $similarExistingTaxData['id'])
                             ->where(['tax_id' => $taxDatum['id']])
                             ->execute();
 
                         $this->getUpdateBuilder()
-                            ->update(sprintf('%ssettings', $prefix))
+                            ->update($prefix . 'settings')
                             ->set('value', $similarExistingTaxData['id'])
                             ->where([
                                 'key' => 'billing.defaultTax',
@@ -152,7 +152,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                             ->execute();
                     } else {
                         $this->getUpdateBuilder()
-                            ->update(sprintf('%staxes', $prefix))
+                            ->update($prefix . 'taxes')
                             ->set([
                                 'name' => null,
                                 'is_rate' => 1,
@@ -168,7 +168,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
             }
 
             $this->getDeleteBuilder()
-                ->delete(sprintf('%stax_components', $prefix))
+                ->delete($prefix . 'tax_components')
                 ->where(['tax_id' => $taxDatum['id']])
                 ->execute();
 
@@ -191,7 +191,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
         foreach ($lineItemTables as $table) {
             $rows = $this->getSelectBuilder()
                 ->select(['id', 'taxes'])
-                ->from(sprintf('%s%s', $prefix, $table))
+                ->from($prefix . $table)
                 ->execute()
                 ->fetchAll('assoc');
 
@@ -226,7 +226,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                 $cleanTaxesData = !empty($cleanTaxesData) ? json_encode($cleanTaxesData) : null;
                 if ($cleanTaxesData !== $row['taxes']) {
                     $this->getUpdateBuilder()
-                        ->update(sprintf('%s%s', $prefix, $table))
+                        ->update($prefix . $table)
                         ->set('taxes', $cleanTaxesData)
                         ->where(['id' => $row['id']])
                         ->execute();
@@ -246,7 +246,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
 
                 $existingTaxData = $this->getSelectBuilder()
                     ->select(['id'])
-                    ->from(sprintf('%staxes', $prefix))
+                    ->from($prefix . 'taxes')
                     ->where([
                         'is_rate' => 1,
                         'is_group' => 0,
@@ -265,7 +265,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
 
                 $this->getInsertBuilder()
                     ->insert(['name', 'is_group', 'is_rate', 'value'])
-                    ->into(sprintf('%staxes', $prefix))
+                    ->into($prefix . 'taxes')
                     ->values([
                         'name' => null,
                         'is_rate' => 1,
@@ -284,14 +284,14 @@ final class ImplementSimpleVatSystem extends AbstractMigration
             if ($defaultRateId !== null) {
                 $defaultTaxSettingData = $this->getSelectBuilder()
                     ->select(['value'])
-                    ->from(sprintf('%ssettings', $prefix))
+                    ->from($prefix . 'settings')
                     ->where(['key' => 'billing.defaultTax'])
                     ->execute()
                     ->fetch('assoc');
 
                 if (!$defaultTaxSettingData || $defaultTaxSettingData['value'] === null) {
                     $this->getUpdateBuilder()
-                        ->update(sprintf('%ssettings', $prefix))
+                        ->update($prefix . 'settings')
                         ->set('value', $defaultRateId)
                         ->where(['key' => 'billing.defaultTax'])
                         ->execute();
@@ -330,7 +330,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
         $i18n = new I18n(Config::get('defaultLang'));
 
         $this->getUpdateBuilder()
-            ->update(sprintf('%staxes', $prefix))
+            ->update($prefix . 'taxes')
             ->set('name', $i18n->translate('vat'))
             ->whereNull('name')
             ->execute();
@@ -349,7 +349,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
         foreach ($lineItemTables as $table) {
             $rows = $this->getSelectBuilder()
                 ->select(['id', 'taxes'])
-                ->from(sprintf('%s%s', $prefix, $table))
+                ->from($prefix . $table)
                 ->execute()
                 ->fetchAll('assoc');
 
@@ -375,7 +375,7 @@ final class ImplementSimpleVatSystem extends AbstractMigration
                 $restoredTaxesData = !empty($restoredTaxesData) ? json_encode($restoredTaxesData) : null;
                 if ($restoredTaxesData !== $row['taxes']) {
                     $this->getUpdateBuilder()
-                        ->update(sprintf('%s%s', $prefix, $table))
+                        ->update($prefix . $table)
                         ->set('taxes', $restoredTaxesData)
                         ->where(['id' => $row['id']])
                         ->execute();

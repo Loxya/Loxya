@@ -27,7 +27,7 @@
         }
     }
 
-    /* stylelint-disable selector-class-pattern */
+    /* stylelint-disable scss/selector-class-pattern */
     &__body {
         &.cv-wrapper {
             flex: 1;
@@ -108,5 +108,5 @@
             }
         }
     }
-    /* stylelint-enable selector-class-pattern */
+    /* stylelint-enable scss/selector-class-pattern */
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Config\Config;
@@ -12,6 +12,7 @@ use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsDecimal;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Support\Arr;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Validator as V;
 
 /**
@@ -23,21 +24,19 @@ use Loxya\Support\Validation\Validator as V;
  * @property string $name
  * @property Decimal $value
  */
+#[Table('tax_components', timestamps: false)]
 final class TaxComponent extends BaseModel implements Serializable
 {
     use Serializer;
-
-    protected $table = 'tax_components';
-    public $timestamps = false;
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'tax_id' => V::custom([$this, 'checkTaxId']),
-            'name' => V::custom([$this, 'checkName']),
-            'value' => V::custom([$this, 'checkValue']),
+            'tax_id' => V::custom($this->checkTaxId(...)),
+            'name' => V::custom($this->checkName(...)),
+            'value' => V::custom($this->checkValue(...)),
         ];
     }
 
@@ -47,7 +46,7 @@ final class TaxComponent extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkTaxId(mixed $value)
+    protected function checkTaxId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -60,7 +59,7 @@ final class TaxComponent extends BaseModel implements Serializable
         return $tax?->is_group ?? false;
     }
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(1, 30)
@@ -82,7 +81,7 @@ final class TaxComponent extends BaseModel implements Serializable
         return !$alreadyExists ?: 'tax-component-name-already-in-use';
     }
 
-    public function checkValue(mixed $value)
+    protected function checkValue(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -102,8 +101,8 @@ final class TaxComponent extends BaseModel implements Serializable
         $allowedRates = $organizationCountry->getVatRates(extended: true);
         $isAcceptableRate = (
             $allowedRates === null ||
-            Arr::some($allowedRates, static fn ($allowedRate) => (
-                Decimal::of($allowedRate)->isEqualTo($value)
+            Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                $allowedRate->isEqualTo($value)
             ))
         );
         return $isAcceptableRate ?: 'tax-rate-not-allowed-for-country';
@@ -115,6 +114,7 @@ final class TaxComponent extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Tax, $this> */
     public function tax(): BelongsTo
     {
         return $this->belongsTo(Tax::class);

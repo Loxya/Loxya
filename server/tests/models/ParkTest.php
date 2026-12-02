@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Brick\Math\BigDecimal as Decimal;
 use Loxya\Models\Park;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\ValidationsException;
 
 final class ParkTest extends TestCase
@@ -20,7 +20,7 @@ final class ParkTest extends TestCase
         $park = Park::findOrFail(1);
 
         $this->assertInstanceOf(Decimal::class, $park->total_amount);
-        $this->assertSame('119480.80', (string) $park->total_amount);
+        $this->assertSameCanonicalize('119480.80', $park->total_amount);
     }
 
     public function testDelete(): void

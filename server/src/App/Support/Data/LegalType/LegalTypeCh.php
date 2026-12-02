@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Data\LegalType;
 
+use Loxya\Support\Arr;
+
 /** Formes juridiques suisses. */
 enum LegalTypeCh: string implements LegalTypeInterface
 {
@@ -54,15 +56,13 @@ enum LegalTypeCh: string implements LegalTypeInterface
 
     public function canHaveShareCapital(): bool
     {
-        $withCapitals = [
+        return Arr::in($this, [
             self::SARL,
             self::SA,
             self::SNC,
             self::SCM,
             self::SC,
-        ];
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $withCapitals, true);
+        ]);
     }
 
     public function maybeExemptedFromVAT(): bool

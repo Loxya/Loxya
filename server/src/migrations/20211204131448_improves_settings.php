@@ -6,7 +6,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class ImprovesSettings extends AbstractMigration
 {
-    private const MIGRATION_MAP = [
+    private const array MIGRATION_MAP = [
         'event_summary_custom_text_title' => 'eventSummary.customText.title',
         'event_summary_custom_text' => 'eventSummary.customText.content',
         'event_summary_material_display_mode' => 'eventSummary.materialDisplayMode',
@@ -19,7 +19,7 @@ final class ImprovesSettings extends AbstractMigration
         foreach (static::MIGRATION_MAP as $from => $to) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%ssettings', $prefix))
+                ->update($prefix . 'settings')
                 ->set('key', $to)
                 ->where(['key' => $from])
                 ->execute();
@@ -33,7 +33,7 @@ final class ImprovesSettings extends AbstractMigration
         foreach (array_flip(static::MIGRATION_MAP) as $from => $to) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%ssettings', $prefix))
+                ->update($prefix . 'settings')
                 ->set('key', $to)
                 ->where(['key' => $from])
                 ->execute();

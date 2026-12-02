@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Config\Enums;
 
-/** Politique de retour / clôture des événements et réservations. */
+/** Politique de retour / clôture des événements. */
 enum ReturnPolicy: string
 {
     /**
@@ -19,7 +19,7 @@ enum ReturnPolicy: string
     /**
      * Clôture manuelle fondée sur la réalisation effective de l'inventaire de retour.
      *
-     * Tant que celui-ci n'a pas été effectué, l'événement ou la réservation reste actif,
+     * Tant que celui-ci n'a pas été effectué, l'événement reste actif,
      * et le matériel mobilisé demeure indisponible pour d'autres événements.
      */
     case MANUAL = 'manual';

@@ -13,7 +13,7 @@ type Props = {
     name: string,
 
     /** Quelle variante faut-il utiliser pour l'icône ? */
-    variant?: Variant,
+    variant?: Variant | `${Variant}`,
 
     /** Le texte à afficher à droite de l'icône */
     message: string,

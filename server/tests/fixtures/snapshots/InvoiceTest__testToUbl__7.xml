@@ -3,8 +3,8 @@
   <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
   <cbc:CustomizationID>urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr</cbc:CustomizationID>
   <cbc:ProfileID>S4</cbc:ProfileID>
-  <cbc:ID>2022-00007</cbc:ID>
-  <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+  <cbc:ID>2026-00007</cbc:ID>
+  <cbc:IssueDate>2026-10-22</cbc:IssueDate>
   <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>
   <cbc:Note>#REG#Testing corp. SARL with a share capital of &#x20AC;1,000</cbc:Note>
   <cbc:Note>#REG#VAT paid on debits.</cbc:Note>
@@ -21,8 +21,8 @@
   </cac:InvoicePeriod>
   <cac:BillingReference>
     <cac:InvoiceDocumentReference>
-      <cbc:ID>2022-00006</cbc:ID>
-      <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+      <cbc:ID>2026-00006</cbc:ID>
+      <cbc:IssueDate>2026-10-22</cbc:IssueDate>
       <cbc:DocumentTypeCode>380</cbc:DocumentTypeCode>
     </cac:InvoiceDocumentReference>
   </cac:BillingReference>
@@ -35,11 +35,20 @@
   </cac:BillingReference>
   <cac:BillingReference>
     <cac:InvoiceDocumentReference>
-      <cbc:ID>2022-00005</cbc:ID>
-      <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+      <cbc:ID>2026-00005</cbc:ID>
+      <cbc:IssueDate>2026-10-22</cbc:IssueDate>
       <cbc:DocumentTypeCode>386</cbc:DocumentTypeCode>
     </cac:InvoiceDocumentReference>
   </cac:BillingReference>
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>2026-00007</cbc:ID>
+    <cbc:DocumentDescription>LISIBLE</cbc:DocumentDescription>
+    <cac:Attachment>
+      <cbc:EmbeddedDocumentBinaryObject mimeCode="application/pdf" filename="credit-note-testing-corp-2026-00007-testing-inc.pdf">
+        --- [BINARY CONTENT] ---
+      </cbc:EmbeddedDocumentBinaryObject>
+    </cac:Attachment>
+  </cac:AdditionalDocumentReference>
   <cac:AccountingSupplierParty>
     <cac:Party>
       <cbc:EndpointID schemeID="0225">543210080_54321008020145</cbc:EndpointID>
@@ -352,8 +361,8 @@
     <cbc:LineExtensionAmount currencyID="EUR">-399.42</cbc:LineExtensionAmount>
     <cac:BillingReference>
       <cac:InvoiceDocumentReference>
-        <cbc:ID>2022-00005</cbc:ID>
-        <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+        <cbc:ID>2026-00005</cbc:ID>
+        <cbc:IssueDate>2026-10-22</cbc:IssueDate>
         <cbc:DocumentTypeCode>386</cbc:DocumentTypeCode>
       </cac:InvoiceDocumentReference>
       <cac:BillingReferenceLine>
@@ -361,7 +370,7 @@
       </cac:BillingReferenceLine>
     </cac:BillingReference>
     <cac:Item>
-      <cbc:Name>Prepayment No.&#xA0;2 - Invoice No.&#xA0;2022-00005 (22/10/2022)</cbc:Name>
+      <cbc:Name>Prepayment No.&#xA0;2 - Invoice No.&#xA0;2026-00005 (22/10/2026)</cbc:Name>
       <cac:ClassifiedTaxCategory>
         <cbc:ID>S</cbc:ID>
         <cbc:Percent>20.00</cbc:Percent>
@@ -380,8 +389,8 @@
     <cbc:LineExtensionAmount currencyID="EUR">-2.23</cbc:LineExtensionAmount>
     <cac:BillingReference>
       <cac:InvoiceDocumentReference>
-        <cbc:ID>2022-00005</cbc:ID>
-        <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+        <cbc:ID>2026-00005</cbc:ID>
+        <cbc:IssueDate>2026-10-22</cbc:IssueDate>
         <cbc:DocumentTypeCode>386</cbc:DocumentTypeCode>
       </cac:InvoiceDocumentReference>
       <cac:BillingReferenceLine>
@@ -389,7 +398,7 @@
       </cac:BillingReferenceLine>
     </cac:BillingReference>
     <cac:Item>
-      <cbc:Name>Prepayment No.&#xA0;2 - Invoice No.&#xA0;2022-00005 (22/10/2022)</cbc:Name>
+      <cbc:Name>Prepayment No.&#xA0;2 - Invoice No.&#xA0;2026-00005 (22/10/2026)</cbc:Name>
       <cac:ClassifiedTaxCategory>
         <cbc:ID>S</cbc:ID>
         <cbc:Percent>5.50</cbc:Percent>

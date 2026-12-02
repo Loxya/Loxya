@@ -1,11 +1,13 @@
 @use '~@/themes/default/style/globals';
 
 .MaterialViewInfos {
-    display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-end;
-    color: globals.$text-base-color;
-    gap: globals.$spacing-large;
+    &__content {
+        display: flex;
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+        color: globals.$text-base-color;
+        gap: globals.$spacing-large;
+    }
 
     &__main {
         flex: 1;
@@ -30,21 +32,52 @@
         white-space: pre-line;
     }
 
-    &__rental-price,
-    &__stock-quantity {
+    &__quantities {
+        margin-top: globals.$spacing-medium;
+
+        &__heading {
+            margin-bottom: globals.$spacing-small;
+
+            &__title {
+                margin: 0;
+            }
+
+            &__context-notice {
+                margin: 0;
+                color: globals.$text-warning-color;
+                font-style: italic;
+            }
+        }
+
+        &__list {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        &__stock {
+            font-weight: 700;
+        }
+
+        &__out-of-order {
+            color: globals.$text-danger-color;
+        }
+
+        &__available {
+            &--with-unavailabilities {
+                color: globals.$text-warning-color;
+            }
+
+            &__interval {
+                text-decoration: underline dotted;
+                text-underline-offset: 0.2em;
+                cursor: help;
+            }
+        }
+    }
+
+    &__rental-price {
         margin-bottom: globals.$spacing-thin;
         font-weight: 700;
-    }
-
-    &__out-of-order {
-        margin-bottom: globals.$spacing-thin;
-        color: globals.$text-danger-color;
-    }
-
-    &__available-quantity {
-        &--warning {
-            color: globals.$text-warning-color;
-        }
     }
 
     &__picture {
@@ -93,6 +126,7 @@
 
         &__item {
             display: flex;
+            align-items: baseline;
             gap: globals.$spacing-thin;
 
             &__name {
@@ -150,8 +184,10 @@
     //
 
     @media (min-width: globals.$screen-tablet) {
-        flex-direction: row;
-        justify-content: flex-start;
+        &__content {
+            flex-direction: row;
+            justify-content: flex-start;
+        }
 
         &__picture {
             max-width: 260px;

@@ -14,8 +14,8 @@ namespace Respect\Validation\Exceptions;
  */
 final class PhoneException extends ValidationException
 {
-    public const FOR_COUNTRY = 'for_country';
-    public const INTERNATIONAL = 'international';
+    public const string FOR_COUNTRY = 'for_country';
+    public const string INTERNATIONAL = 'international';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [

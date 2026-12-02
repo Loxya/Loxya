@@ -27,7 +27,7 @@ final class AddNewSettings extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(static fn ($exp) => (
                 $exp->in('key', [
                     'calendar.event.showBorrower',

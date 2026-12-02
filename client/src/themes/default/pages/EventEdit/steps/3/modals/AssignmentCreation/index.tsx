@@ -3,6 +3,7 @@ import Period from '@/utils/period';
 import DateTime from '@/utils/datetime';
 import apiEvents from '@/stores/api/events';
 import apiRoles from '@/stores/api/roles';
+import { Group } from '@/stores/api/groups';
 import stringCompare from '@/utils/stringCompare';
 import formatOptions from '@/utils/formatOptions';
 import { ApiErrorCode } from '@/stores/api/@codes';
@@ -14,7 +15,7 @@ import { VerticalFormKey } from '@/themes/default/components/@constants';
 import { MIN_TECHNICIAN_ASSIGNMENT_DURATION } from '@/globals/constants';
 
 import type { PropType } from 'vue';
-import type { TechnicianWithEvents } from '@/stores/api/technicians';
+import type { TechnicianWithAssignments } from '@/stores/api/technicians';
 import type { Options } from '@/utils/formatOptions';
 import type { DisableDateFunction } from '@/themes/default/components/DatePicker';
 import type { Role } from '@/stores/api/roles';
@@ -25,7 +26,7 @@ type Props = {
     event: EventDetails,
 
     /** Le technicien que l'on souhaite assigner à l'événement. */
-    technician: TechnicianWithEvents,
+    technician: TechnicianWithAssignments,
 
     /** La date de début d'assignation à utiliser par défaut (si disponible). */
     defaultStartDate?: DateTime,
@@ -101,6 +102,14 @@ const EventEditStepTechniciansAssignmentCreation = defineComponent({
         };
     },
     computed: {
+        canCreateRole(): boolean {
+            return this.$store.getters['auth/is']([
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+            ]);
+        },
+
         allRoles(): Role[] {
             return this.$store.state.roles.list ?? [];
         },
@@ -262,6 +271,7 @@ const EventEditStepTechniciansAssignmentCreation = defineComponent({
             data,
             isSaving,
             rolesOptions,
+            canCreateRole,
             validationErrors,
             disabledDateFactory,
             handleCreateRole,
@@ -299,7 +309,7 @@ const EventEditStepTechniciansAssignmentCreation = defineComponent({
                             label={`${__('global.position-held')} (${__('global.optional')})`}
                             error={validationErrors?.role_id}
                             onCreate={handleCreateRole}
-                            canCreate
+                            canCreate={canCreateRole}
                         />
                     </form>
                 </div>

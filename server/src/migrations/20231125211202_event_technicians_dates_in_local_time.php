@@ -25,7 +25,7 @@ final class EventTechniciansDatesInLocalTime extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_technicians', $prefix))
+                ->update($prefix . 'event_technicians')
                 ->set('start_time', $startTime)
                 ->set('end_time', $endTime)
                 ->where(['id' => $eventTechnicianData['id']])
@@ -51,7 +51,7 @@ final class EventTechniciansDatesInLocalTime extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevent_technicians', $prefix))
+                ->update($prefix . 'event_technicians')
                 ->set('start_time', $startTime)
                 ->set('end_time', $endTime)
                 ->where(['id' => $eventTechnicianData['id']])

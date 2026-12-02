@@ -252,7 +252,7 @@ final class CreateRequests extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%sreservations', $prefix))
+            ->delete($prefix . 'reservations')
             ->where(['status !=' => 'approved'])
             ->execute();
 
@@ -282,7 +282,7 @@ final class CreateRequests extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%sreservation_history', $prefix))
+            ->delete($prefix . 'reservation_history')
             ->where(['type' => 'approve'])
             ->execute();
     }
@@ -355,7 +355,7 @@ final class CreateRequests extends AbstractMigration
             if ($request['status'] === 'approved') {
                 $qb = $this->getUpdateBuilder();
                 $qb
-                    ->update(sprintf('%sreservations', $prefix))
+                    ->update($prefix . 'reservations')
                     ->set('borrower_comment', $request['comment'])
                     ->where(['request_id' => $request['id']])
                     ->execute();

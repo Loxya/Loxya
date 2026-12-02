@@ -1,0 +1,373 @@
+@use '~@/themes/default/style/globals';
+
+.PaymentDetailsModal {
+    display: flex;
+    flex-direction: column;
+
+    &__header {
+        display: flex;
+        align-items: center;
+        padding: globals.$spacing-medium globals.$spacing-large;
+        background-color: globals.$bg-color-emphasis;
+        gap: globals.$spacing-medium;
+        user-select: none;
+
+        &__heading {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            min-width: 0;
+            gap: globals.$spacing-small;
+
+            &__title {
+                overflow: hidden;
+                min-width: 0;
+                margin: 0;
+                font-size: 1.3rem;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+            }
+        }
+
+        &__close-button {
+            flex: 0 0 auto;
+        }
+    }
+
+    &__body {
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-large;
+
+        // stylelint-disable-next-line order/properties-order
+        padding:
+            globals.$spacing-medium
+            globals.$spacing-large
+            globals.$spacing-large;
+    }
+
+    //
+    // - Content
+    //
+
+    &__amount {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: globals.$spacing-small;
+
+        &__label {
+            color: globals.$text-soft-color;
+            font-size: 0.9rem;
+        }
+
+        &__value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1.1;
+        }
+    }
+
+    &__infos {
+        @extend %reset-dl;
+
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-small;
+
+        &__item {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: globals.$spacing-medium;
+
+            &__label {
+                flex: 0 0 auto;
+                color: globals.$text-soft-color;
+            }
+
+            &__value {
+                @extend %reset-dd;
+
+                overflow: hidden;
+                min-width: 0;
+                font-weight: 500;
+                text-align: right;
+                white-space: nowrap;
+                text-overflow: ellipsis;
+
+                &--danger {
+                    color: globals.$text-danger-color;
+                }
+            }
+        }
+    }
+
+    &__failure {
+        padding: 12px globals.$spacing-medium;
+        border-radius: globals.$border-radius-large;
+        background-color: globals.$bg-color-emphasis-danger;
+
+        &__title {
+            margin: 0;
+            color: globals.$color-emphasis-danger-emphasis;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        &__outcome {
+            margin: 6px 0 0;
+            color: globals.$color-emphasis-danger-base;
+            font-size: 1.05rem;
+            white-space: pre-line;
+        }
+
+        &__details {
+            @extend %reset-dl;
+
+            margin-top: 12px;
+
+            &__item {
+                &__label {
+                    color: globals.$color-emphasis-danger-emphasis;
+                    font-size: 0.8rem;
+                    font-weight: 600;
+                    letter-spacing: 0.08em;
+                    text-transform: uppercase;
+                }
+
+                &__value {
+                    @extend %reset-dd;
+
+                    margin: 6px 0 0;
+                    color: globals.$color-emphasis-danger-base;
+                    font-size: 1.05rem;
+                    white-space: pre-line;
+                }
+            }
+        }
+    }
+
+    &__transmission {
+        $sub-block: &;
+
+        display: flex;
+        flex-direction: column;
+        padding: globals.$spacing-medium;
+        border: 1px solid globals.$divider-color;
+        border-radius: globals.$border-radius-normal;
+        background: globals.$bg-color-emphasis;
+        gap: globals.$spacing-medium;
+
+        &__shares {
+            @extend %reset-dl;
+
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+
+            &__item {
+                $sub-sub-block: &;
+
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: globals.$spacing-medium;
+
+                &__value {
+                    @extend %reset-dd;
+
+                    font-weight: 600;
+                    text-align: right;
+                    white-space: nowrap;
+
+                    &__directions {
+                        display: inline-flex;
+                        flex-direction: row;
+                        gap: globals.$spacing-small;
+
+                        &__item {
+                            display: inline-flex;
+                            flex-direction: row;
+                            gap: globals.$spacing-thin;
+
+                            &__label {
+                                color: globals.$text-light-color;
+                                font-weight: 400;
+                            }
+                        }
+                    }
+                }
+
+                &--unreportable {
+                    color: globals.$text-light-color;
+
+                    #{$sub-sub-block}__value {
+                        font-weight: 500;
+                    }
+                }
+            }
+        }
+
+        &__help {
+            margin: 0;
+            color: globals.$text-soft-color;
+            font-size: 0.85rem;
+            font-style: italic;
+            line-height: 1.4;
+        }
+
+        //
+        // - Variantes
+        //
+
+        &--e-invoicing,
+        &--e-reporting {
+            #{$sub-block}__shares__item--included {
+                color: globals.$text-success-color;
+            }
+        }
+
+        &--manual {
+            #{$sub-block}__shares__item--included {
+                color: globals.$label-info-color;
+            }
+        }
+
+        &--pending {
+            #{$sub-block}__shares__item--included {
+                color: globals.$text-danger-color;
+            }
+        }
+    }
+
+    &__breakdown {
+        display: flex;
+        flex-direction: column;
+        padding: globals.$spacing-large;
+        border-top: 1px solid globals.$divider-color;
+        background: globals.$bg-color-emphasis;
+        gap: globals.$spacing-small;
+
+        &__table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        &__header,
+        &__row {
+            &__col {
+                padding: 0.15rem globals.$spacing-small;
+                text-align: left;
+                white-space: nowrap;
+
+                &:first-child {
+                    padding-left: 0;
+                }
+
+                &:last-child {
+                    padding-right: 0;
+                }
+            }
+        }
+
+        &__header {
+            &__col {
+                padding-bottom: globals.$spacing-small;
+                font-size: 1rem;
+                font-weight: 500;
+                vertical-align: baseline;
+
+                &--designation {
+                    width: 100%;
+                    color: globals.$text-base-color;
+                    font-size: 1.15rem;
+                    font-weight: 600;
+                }
+
+                &--base,
+                &--tax {
+                    color: globals.$text-base-color;
+                    font-size: 0.85em;
+                    text-align: right;
+                }
+            }
+        }
+
+        &__row {
+            $sub-block: &;
+
+            &__col {
+                &--designation {
+                    overflow: hidden;
+                    width: 100%;
+                    max-width: 0;
+                    padding-left: 0;
+                    font-size: 0.95rem;
+                    font-weight: 500;
+                    text-align: left;
+                    text-overflow: ellipsis;
+                }
+
+                &--base,
+                &--tax {
+                    text-align: right;
+                }
+            }
+
+            &__designation {
+                display: flex;
+                align-items: baseline;
+                gap: globals.$spacing-thin;
+
+                &__label {
+                    flex: 0 0 auto;
+                }
+
+                &__details {
+                    display: flex;
+                    min-width: 0;
+                    color: globals.$text-soft-color;
+                    font-size: 0.85em;
+                    font-weight: 400;
+
+                    &::before {
+                        content: '(';
+                    }
+
+                    &::after {
+                        content: ')';
+                    }
+
+                    &__text {
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+                }
+            }
+
+            &--detail {
+                color: globals.$text-light-color;
+                font-size: 0.85rem;
+
+                #{$sub-block}__col {
+                    padding-top: 0 !important;
+
+                    &--designation {
+                        padding-left: globals.$spacing-medium;
+                        font-size: inherit;
+                        font-weight: 400;
+                    }
+                }
+            }
+
+            & + & {
+                #{$sub-block}__col {
+                    padding-top: globals.$spacing-small;
+                }
+            }
+        }
+    }
+}

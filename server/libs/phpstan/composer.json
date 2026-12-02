@@ -1,0 +1,21 @@
+{
+    "name": "loxya/phpstan",
+    "type": "phpstan-extension",
+    "version": "1.0.0",
+    "require": {
+        "php": "8.3 || 8.4 || 8.5",
+        "phpstan/phpstan": "^2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Loxya\\PHPStan\\": "src/"
+        }
+    },
+    "extra": {
+        "phpstan": {
+            "includes": [
+                "extension.neon"
+            ]
+        }
+    }
+}

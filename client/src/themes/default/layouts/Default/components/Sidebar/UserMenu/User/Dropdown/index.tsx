@@ -23,7 +23,7 @@ const DefaultLayoutSidebarUserDropdown = defineComponent({
             const isConfirmed = await confirm({
                 type: 'warning',
                 text: __('layout.default.menu.confirm-logout'),
-                confirmButtonText: __('layout.default.menu.yes-logout'),
+                action: __('layout.default.menu.yes-logout'),
             });
             if (!isConfirmed) {
                 return;

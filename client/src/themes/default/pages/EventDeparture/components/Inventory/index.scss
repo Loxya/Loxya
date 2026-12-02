@@ -1,6 +1,8 @@
 @use '~@/themes/default/style/globals';
 
 .EventDepartureInventory {
+    display: flex;
+    flex-direction: column;
     height: 100%;
 
     &__summary {

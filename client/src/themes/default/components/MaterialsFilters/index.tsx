@@ -65,7 +65,7 @@ const MaterialsFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties
@@ -226,7 +226,7 @@ const MaterialsFilters = defineComponent({
                 normalizedNewFilters[TokenType.PARK] = null;
             }
             if (
-                newFilters[TokenType.CATEGORY] !== this.values[TokenType.CATEGORY] &&
+                newFilters[TokenType.CATEGORY] === null &&
                 newFilters[TokenType.SUB_CATEGORY] !== null
             ) {
                 normalizedNewFilters[TokenType.SUB_CATEGORY] = null;

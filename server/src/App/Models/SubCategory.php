@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,8 +27,9 @@ use Loxya\Support\Validation\Validator as V;
  *
  * @property-read Collection<array-key, Material> $materials
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('sub_categories')]
 final class SubCategory extends BaseModel implements Serializable
 {
     use Serializer;
@@ -37,8 +39,8 @@ final class SubCategory extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
-            'category_id' => V::custom([$this, 'checkCategoryId']),
+            'name' => V::custom($this->checkName(...)),
+            'category_id' => V::custom($this->checkCategoryId(...)),
         ];
     }
 
@@ -48,7 +50,7 @@ final class SubCategory extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(2, 96)
@@ -69,7 +71,7 @@ final class SubCategory extends BaseModel implements Serializable
         return !$alreadyExists ?: 'subcategory-already-in-use-for-this-category';
     }
 
-    public function checkCategoryId(mixed $value)
+    protected function checkCategoryId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
         return Category::includes($value);
@@ -81,17 +83,20 @@ final class SubCategory extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Category, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
+    /** @return HasMany<Material, $this> */
     public function materials(): HasMany
     {
         $fields = [
             'id',
             'name',
             'description',
+            'is_unitary',
             'reference',
             'park_id',
             'rental_price',
@@ -137,7 +142,13 @@ final class SubCategory extends BaseModel implements Serializable
 
     protected array $orderable = ['name'];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -152,7 +163,7 @@ final class SubCategory extends BaseModel implements Serializable
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
         $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where('name', 'LIKE', $term);
+        return $query->whereLike('name', $term);
     }
 
     // ------------------------------------------------------

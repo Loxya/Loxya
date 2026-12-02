@@ -97,7 +97,7 @@ final class UserTest extends TestCase
         $this->assertNotSame('test-add', $user->password);
         $this->assertTrue(Hash::isHashed($user->password));
         $this->assertTrue(Hash::check('test-add', $user->password));
-        $this->assertSame(9, $user->person->id);
+        $this->assertSame(10, $user->person->id);
         $this->assertSame(6, $user->person->user_id);
         $this->assertSame('Testing', $user->person->first_name);
         $this->assertSame('Add', $user->person->last_name);

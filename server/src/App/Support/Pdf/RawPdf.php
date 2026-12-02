@@ -5,12 +5,13 @@ namespace Loxya\Support\Pdf;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Loxya\Support\Assert;
+use Loxya\Support\File\File;
 use Loxya\Support\Str;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Http\Response;
 use Slim\Psr7\Stream;
 
-final class RawPdf implements PdfInterface
+final readonly class RawPdf implements PdfInterface
 {
     /** Le nom du fichier PDF. */
     private string $name;
@@ -80,12 +81,12 @@ final class RawPdf implements PdfInterface
         }
     }
 
-    public function asMailAttachment(): array
+    public function asFile(): File
     {
-        return [
-            'mimeType' => 'application/pdf',
-            'filename' => $this->getName(),
-            'content' => $this->asBinaryString(),
-        ];
+        return new File(
+            name: $this->getName(),
+            mimeType: 'application/pdf',
+            content: $this->asBinaryString(),
+        );
     }
 }

@@ -7,10 +7,12 @@ use horstoeko\zugferd\ZugferdDocumentBuilder;
 
 final class FacturxBuilder extends ZugferdDocumentBuilder
 {
-    /** @return static */
+    #[\Override]
     public static function createNew(int $profileId): static
     {
-        return (new static($profileId))->initNewDocument();
+        $builder = new static($profileId);
+        $builder->initNewDocument();
+        return $builder;
     }
 
     /**
@@ -65,7 +67,6 @@ final class FacturxBuilder extends ZugferdDocumentBuilder
      *
      * @param string      $taxTypeCode              __BT-95-0/BT-102-0, From BASIC WL__ Code for the VAT category of the surcharge or charge at document level. Note: Fixed value = "VAT"
      * @param float       $taxRateApplicablePercent __BT-96/BT-103, From BASIC WL__ VAT rate for the surcharge or discount on document level. Note: The code of the sales tax category and the category-specific sales tax rate must correspond to one another. The value to be given is the percentage. For example, the value 20 is given for 20% (and not 0.2)
-
      * @param string|null $taxExemptionReason       __EXT-FR-FE-187, From EXTENDED__ Reason for tax exemption (free text)
      * @param string|null $taxExemptionReasonCode   __EXT-FR-FE-188, From EXTENDED__ Reason given in code form for the exemption of the amount from VAT. Note: Code list issued and maintained by the Connecting Europe Facility.
      *
@@ -119,7 +120,7 @@ final class FacturxBuilder extends ZugferdDocumentBuilder
         ?string $reason = null,
     ): static {
         if ($taxExemptionReason === null && $taxExemptionReasonCode === null) {
-            return parent::addDocumentAllowanceCharge(
+            parent::addDocumentAllowanceCharge(
                 $actualAmount,
                 $isCharge,
                 $taxCategoryCode,
@@ -133,6 +134,7 @@ final class FacturxBuilder extends ZugferdDocumentBuilder
                 $reasonCode,
                 $reason,
             );
+            return $this;
         }
 
         $objectHelper = $this->getObjectHelper();

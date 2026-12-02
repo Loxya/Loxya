@@ -21,11 +21,9 @@ use const FILEINFO_MIME_TYPE;
  */
 final class Mimetype extends AbstractRule
 {
-    /** @var string */
-    private $mimetype;
+    private string $mimetype;
 
-    /** @var finfo */
-    private $fileInfo;
+    private \finfo $fileInfo;
 
     /**
      * Initializes the rule by defining the expected mimetype from the input.

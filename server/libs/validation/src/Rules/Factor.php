@@ -8,7 +8,6 @@ declare(strict_types=1);
 namespace Respect\Validation\Rules;
 
 use function abs;
-use function is_integer;
 use function is_numeric;
 
 /**
@@ -20,8 +19,7 @@ use function is_numeric;
  */
 final class Factor extends AbstractRule
 {
-    /** @var int */
-    private $dividend;
+    private int $dividend;
 
     /**
      * Initializes the rule.
@@ -47,11 +45,11 @@ final class Factor extends AbstractRule
             return false;
         }
 
-        $input = (int) abs((int) $input);
-        $dividend = (int) abs($this->dividend);
+        $input = abs((int) $input);
+        $dividend = abs($this->dividend);
 
         // The dividend divided by the input must be an integer if input is a
         // factor of the dividend.
-        return is_integer($dividend / $input);
+        return is_int($dividend / $input);
     }
 }

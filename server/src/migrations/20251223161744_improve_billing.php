@@ -40,17 +40,17 @@ final class ImproveBilling extends AbstractMigration
                 'estimate.id',
                 'user.language',
             ])
-            ->from(['estimate' => sprintf('%sestimates', $prefix)])
+            ->from(['estimate' => $prefix . 'estimates'])
             ->leftJoin(
-                ['beneficiary' => sprintf('%sbeneficiaries', $prefix)],
+                ['beneficiary' => $prefix . 'beneficiaries'],
                 'estimate.beneficiary_id = beneficiary.id',
             )
             ->leftJoin(
-                ['person' => sprintf('%spersons', $prefix)],
+                ['person' => $prefix . 'persons'],
                 'beneficiary.person_id = person.id',
             )
             ->leftJoin(
-                ['user' => sprintf('%susers', $prefix)],
+                ['user' => $prefix . 'users'],
                 'person.user_id = user.id',
             )
             ->execute()->fetchAll('assoc');
@@ -58,7 +58,7 @@ final class ImproveBilling extends AbstractMigration
         foreach ($estimatesData as $datum) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('lang', $datum['language'] ?? $defaultLang)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -66,7 +66,7 @@ final class ImproveBilling extends AbstractMigration
 
         // - Marque les devis existants comme "envoyés".
         $this->getUpdateBuilder()
-            ->update(sprintf('%sestimates', $prefix))
+            ->update($prefix . 'estimates')
             ->set('status', 'sent')
             ->execute();
 
@@ -106,17 +106,17 @@ final class ImproveBilling extends AbstractMigration
                 'invoice.id',
                 'user.language',
             ])
-            ->from(['invoice' => sprintf('%sinvoices', $prefix)])
+            ->from(['invoice' => $prefix . 'invoices'])
             ->leftJoin(
-                ['beneficiary' => sprintf('%sbeneficiaries', $prefix)],
+                ['beneficiary' => $prefix . 'beneficiaries'],
                 'invoice.beneficiary_id = beneficiary.id',
             )
             ->leftJoin(
-                ['person' => sprintf('%spersons', $prefix)],
+                ['person' => $prefix . 'persons'],
                 'beneficiary.person_id = person.id',
             )
             ->leftJoin(
-                ['user' => sprintf('%susers', $prefix)],
+                ['user' => $prefix . 'users'],
                 'person.user_id = user.id',
             )
             ->execute()->fetchAll('assoc');
@@ -124,7 +124,7 @@ final class ImproveBilling extends AbstractMigration
         foreach ($invoicesData as $datum) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('lang', $datum['language'] ?? $defaultLang)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -132,7 +132,7 @@ final class ImproveBilling extends AbstractMigration
 
         // - Marque les factures existantes comme "envoyées".
         $this->getUpdateBuilder()
-            ->update(sprintf('%sinvoices', $prefix))
+            ->update($prefix . 'invoices')
             ->set('status', 'sent')
             ->execute();
 

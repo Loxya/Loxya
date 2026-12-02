@@ -1,0 +1,6 @@
+#!/bin/sh
+# - Usage : `logged <source> <commande> [arguments...]`
+
+TAG="$1"; shift
+
+exec "$@" 2>&1 | awk -v prefix="[$TAG] " '{ print prefix $0; fflush() }'

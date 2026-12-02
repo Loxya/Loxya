@@ -1153,6 +1153,9 @@ start-date-too-close:
 start-date-is-already-past:
     "The start date is already past."
 
+effective-end-date-must-be-past:
+    "Effective end date must be past."
+
 period-conflict-with-existing-one:
     "This period conflicts with an existing one."
 
@@ -1198,15 +1201,6 @@ missing-outgoing-quantity:
 missing-returned-quantity:
     "Please specify the returned quantity."
 
-missing-units-departure-status:
-    "Please specify the departure status of each unit."
-
-missing-units-return-status:
-    "Please specify the return status of each unit."
-
-invalid-unit-return-status:
-    "Some of the units status are not valid."
-
 effective-quantity-not-valid:
     "Effective quantity not valid."
 
@@ -1225,29 +1219,11 @@ broken-quantity-cannot-be-greater-than-total-quantity:
 broken-quantity-cannot-be-greater-than-returned-quantity:
     "Broken quantity cannot be greater than returned quantity."
 
-outgoing-units-count-exceed-outgoing-quantity:
-    "The number of outgoing units may not exceed the total outgoing quantity."
-
-returned-units-count-exceed-returned-quantity:
-    "The number of units returned may not exceed the total quantity returned."
-
-returned-broken-units-count-exceed-returned-broken-quantity:
-    "The number of units returned broken may not exceed the total quantity returned broken."
-
-material-units-cannot-be-broken-and-lost-at-the-same-time:
-    "Material units cannot be \"broken\" and \"lost\" at the same time."
-
-some-units-states-are-not-valid:
-    "Some units states are not valid."
+only-existing-inventories-can-be-marked-as-terminated:
+    "Seuls les inventaires existants peuvent être marqués comme terminés."
 
 this-material-was-not-present-in-submitted-inventory:
     "This material was not present in submitted inventory."
-
-managed-units-of-material-has-changed-please-check-its-quantities:
-    "Managed units of material has changed please check its quantities."
-
-material-units-were-updated-since-submission:
-    "Material units were updated since submission."
 
 some-informations-are-not-valid:
     "Some informations are not valid."
@@ -1260,6 +1236,9 @@ invalid-csv-delimiter:
 
 invalid-csv-file-encoding:
     "The encoding of the CSV file is invalid."
+
+invalid-email-domain:
+    "This email address is not accepted."
 
 payment-amount-exceeds-remaining-due:
     "The payment amount cannot exceed the remaining amount due."
@@ -1354,9 +1333,6 @@ location-does-not-exist-in-selected-park:
 
 list-name-already-in-use:
     "A list with this name already exists."
-
-invalid-email-domain:
-    "This email address is not accepted."
 
 wrong-code:
     "This code is incorrect."

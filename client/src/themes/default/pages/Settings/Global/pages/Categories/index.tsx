@@ -1,7 +1,8 @@
 import './index.scss';
 import { defineComponent } from 'vue';
-import { confirm, prompt } from '@/utils/alert';
+import { confirm } from '@/utils/alert';
 import apiCategories from '@/stores/api/categories';
+import EditCategory from '@/themes/default/modals/EditCategory';
 import CriticalError from '@/themes/default/components/CriticalError';
 import Loading from '@/themes/default/components/Loading';
 import Button from '@/themes/default/components/Button';
@@ -38,19 +39,32 @@ const CategoriesGlobalSettings = defineComponent({
         // ------------------------------------------------------
 
         async handleClickNewCategory() {
-            const name = await this.askForName();
-            if (!name) {
+            const newCategory = await this.$modal.show(EditCategory);
+            if (newCategory === undefined) {
                 return;
             }
-            this.saveCategory(null, name);
+
+            const { __ } = this;
+            this.$toasted.success(__('saved'));
+
+            this.fetchData();
         },
 
-        async handleEditCategory(id: CategoryDetails['id'], previousName: string) {
-            const name = await this.askForName(previousName);
-            if (!name) {
+        async handleEditCategory(id: CategoryDetails['id']) {
+            const category = this.categories.find((_category) => _category.id === id);
+            if (category === undefined) {
                 return;
             }
-            this.saveCategory(id, name);
+
+            const updatedCategory = await this.$modal.show(EditCategory, { category });
+            if (updatedCategory === undefined) {
+                return;
+            }
+
+            const { __ } = this;
+            this.$toasted.success(__('saved'));
+
+            this.fetchData();
         },
 
         async handleDeleteCategory(id: CategoryDetails['id']) {
@@ -58,7 +72,7 @@ const CategoriesGlobalSettings = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-permanently-delete'),
-                confirmButtonText: __(`global.yes-permanently-delete`),
+                action: __(`global.yes-permanently-delete`),
             });
             if (!isConfirmed) {
                 return;
@@ -97,57 +111,6 @@ const CategoriesGlobalSettings = defineComponent({
             } finally {
                 this.isFetching = false;
                 this.isFetched = true;
-            }
-        },
-
-        async askForName(previousName: string | null = null): Promise<string | null> {
-            const { __ } = this;
-            const isCreate = previousName === null;
-            const title = isCreate ? __('create') : __('modify');
-
-            // TODO: À migrer vers une vraie modale.
-            //       (qui ne se ferme pas quand on a des erreurs de formulaire notamment)
-            const value = await prompt(title, {
-                placeholder: __('category-name'),
-                inputValue: isCreate ? undefined : previousName,
-                confirmButtonText: isCreate ? __('create') : undefined,
-            });
-
-            if (value === undefined || typeof value !== 'string') {
-                return null;
-            }
-
-            if (value.length < 2 || value.length > 96) {
-                this.$toasted.error(__('name-length-not-valid'));
-                return this.askForName(value);
-            }
-
-            if (this.categories.some((category: CategoryDetails) => category.name === value)) {
-                this.$toasted.error(__('name-already-exists'));
-                return this.askForName(value);
-            }
-
-            return value;
-        },
-
-        async saveCategory(id: CategoryDetails['id'] | null, name: CategoryDetails['name']) {
-            const { __ } = this;
-
-            const request = async (): Promise<void> => {
-                if (id) {
-                    await apiCategories.update(id, { name });
-                } else {
-                    await apiCategories.create({ name });
-                }
-            };
-
-            try {
-                await request();
-                this.fetchData();
-                this.$toasted.success(__('saved'));
-                this.$store.dispatch('categories/refresh');
-            } catch {
-                this.$toasted.error(__('global.errors.unexpected-while-saving'));
             }
         },
 

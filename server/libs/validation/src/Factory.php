@@ -31,23 +31,20 @@ use function ucfirst;
 final class Factory
 {
     /** @var string[] */
-    private $rulesNamespaces = ['Respect\\Validation\\Rules'];
+    private array $rulesNamespaces = ['Respect\\Validation\\Rules'];
 
     /** @var string[] */
-    private $exceptionsNamespaces = ['Respect\\Validation\\Exceptions'];
+    private array $exceptionsNamespaces = ['Respect\\Validation\\Exceptions'];
 
     /** @var callable */
     private $translator = 'strval';
 
-    /** @var ParameterStringifier */
-    private $parameterStringifier;
+    private ParameterStringifier $parameterStringifier;
 
     /**
      * Default instance of the Factory.
-     *
-     * @var Factory
      */
-    private static $defaultInstance;
+    private static ?Factory $defaultInstance = null;
 
     public function __construct()
     {
@@ -238,8 +235,6 @@ final class Factory
     {
         $values = [];
         foreach ($reflection->getProperties() as $property) {
-            $property->setAccessible(true);
-
             $propertyValue = $property->getValue($validatable);
             if ($propertyValue === null) {
                 continue;

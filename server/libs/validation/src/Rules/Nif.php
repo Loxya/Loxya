@@ -88,7 +88,7 @@ final class Nif extends AbstractRule
         $key = $lastDigit === 0 ? 0 : 10 - $lastDigit;
 
         if (is_numeric($control)) {
-            return (int) $key === (int) $control;
+            return $key === (int) $control;
         }
 
         return mb_substr('JABCDEFGHI', $key % 10, 1) === $control;

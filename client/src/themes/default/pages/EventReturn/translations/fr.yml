@@ -32,15 +32,15 @@ statuses:
 
 alerts:
     not-saved-yet: "Attention, cet inventaire de retour n'a pas encore été sauvegardé\_!"
-    not-finished-yet: >-
-        Cet événement n'est pas encore terminé, vous pouvez commencer son inventaire
-        de retour, mais pas le terminer.
     all-material-returned:
         "Félicitations\_! Tout le matériel a bien été retourné pour cet événement.\n
         Vous pouvez maintenant cliquer sur le bouton \"Terminer l'inventaire\"."
-    all-material-returned-draft:
-        "Félicitations\_! Tout le matériel a été marqué comme retourné pour cet événement.\n
-        Vous pourrez marquer l'inventaire comme terminé lorsque l'événement aura pris fin."
+
+incomplete-inventory-help:
+    "Cet inventaire ne peut être terminé tant que les unités du matériel
+    unitaire n'ont pas toutes été affectées.
+    \n\n
+    Affectez-les depuis les emplacements vides de la liste du matériel."
 
 actions:
     update-materials: Modifier le matériel de l'événement
@@ -62,7 +62,7 @@ confirm-rollback-text: |
 confirm-rollback-with-broken-text: |
     Cela entraînera l'annulation de la soumission, comme si l'inventaire n'avait jamais été finalisé.
 
-    Notez que les quantités du matériel marquées comme cassées seront remis en stock, si les quantités disponibles le permettent.
+    Notez que les quantités du matériel marqué comme cassé seront remis en stock, si les quantités disponibles le permettent.
     Veillez à éditer la fiche de ces matériels pour ajuster les quantités cassées si nécessaire.
 
 saved: Inventaire sauvegardé

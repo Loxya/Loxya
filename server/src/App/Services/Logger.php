@@ -7,15 +7,16 @@ use Loxya\Support\Str;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler;
 use Monolog\Level;
+use Monolog\Logger as MonologLogger;
 use Psr\Log\LoggerTrait;
 
 final class Logger
 {
     use LoggerTrait;
 
-    private \Monolog\Logger $globalLogger;
+    private MonologLogger $globalLogger;
 
-    private $settings = [
+    private array $settings = [
         /**
          * Le niveau de log à utiliser, sachant que tous les niveaux
          * au-dessus de la valeur choisie seront inclus.
@@ -69,11 +70,11 @@ final class Logger
      *
      * @param string $name Le nom (unique) du logger.
      *
-     * @return \Monolog\Logger Une instance du logger tout juste créé.
+     * @return MonologLogger Une instance du logger tout juste créé.
      */
-    public function createLogger(string $name): \Monolog\Logger
+    public function createLogger(string $name): MonologLogger
     {
-        $logger = new \Monolog\Logger($name);
+        $logger = new MonologLogger($name);
         $logger->setTimezone(new \DateTimeZone(date_default_timezone_get()));
 
         $handler = isContainerized()
@@ -83,7 +84,11 @@ final class Logger
                 $this->settings['max_files'],
                 $this->settings['level'],
             );
-        $handler->setFormatter(new LineFormatter(null, null, true, true));
+
+        $handler->setFormatter(new LineFormatter(
+            allowInlineLineBreaks: true,
+            ignoreEmptyContextAndExtra: true,
+        ));
         $logger->pushHandler($handler);
 
         return $logger;

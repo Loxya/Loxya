@@ -24,7 +24,7 @@ const _getThemesPaths = (entriesPath) => {
     const entries = _getEntryGlobs(themesDirPath);
 
     return entries.reduce(
-        (acc, entryGlob) => acc.concat(
+        (carry, entryGlob) => carry.concat(
             glob(entryGlob, { absolute: true }),
         ),
         [],
@@ -42,7 +42,7 @@ const _getEntries = (entriesPath) => {
     // - Themes entrypoints
     const paths = _getThemesPaths(entriesPath);
     return paths.reduce(
-        (acc, absolutePath) => {
+        (carry, absolutePath) => {
             const relativePath = path.relative(entriesPath, absolutePath);
 
             let entryPath = absolutePath;
@@ -54,8 +54,8 @@ const _getEntries = (entriesPath) => {
                 entryPath = specificEntryPath || absolutePath;
             }
 
-            acc[name] = [entryPath];
-            return acc;
+            carry[name] = [entryPath];
+            return carry;
         },
         {},
     );

@@ -12,7 +12,7 @@ final class RemoveInvalidDatesFromMaterialAttributes extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%smaterial_attributes', $prefix))
+            ->delete($prefix . 'material_attributes')
             ->where(['value' => 'Invalid date'])
             ->execute();
     }

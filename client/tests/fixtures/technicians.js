@@ -109,8 +109,17 @@ const withEvents = dataFactory(data, (technician) => ({
     )),
 }));
 
+/** @type {import('./@utils').FactoryReturnType} */
+const withAssignments = dataFactory(data, (technician) => ({
+    ...omit(technician, ['user']),
+    events: technician.events.map((event) => (
+        { ...event, event: event.event() }
+    )),
+}));
+
 export default {
     default: asDefault,
     details: asDetails,
     withEvents,
+    withAssignments,
 };

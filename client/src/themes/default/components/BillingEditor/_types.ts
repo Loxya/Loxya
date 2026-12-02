@@ -1,14 +1,15 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 
 import type { Raw } from 'vue';
-import type Decimal from 'decimal.js';
+import type Decimal from '@/utils/decimal';
 import type Currency from '@/utils/currency';
 import type { STANDALONE_ENTITY } from './_constants';
 import type { SetOptional, Simplify } from 'type-fest';
 import type TaxRegime from '@/utils/invoicing/tax-regime';
 import type VatExemptionCode from '@/utils/invoicing/vat-exemption-code';
 import type { Tax as LiveTax } from '@/stores/api/taxes';
-import type { Beneficiary } from '@/stores/api/beneficiaries';
+import type { BuyerSource } from '@/utils/invoicing';
+import type { EstimateMaterial } from '@/stores/api/estimates';
 import type {
     Booking,
     BillingData,
@@ -28,13 +29,27 @@ export type StandaloneContext = {
     entity: typeof STANDALONE_ENTITY,
 
     /** L'acheteur concerné par la facturation. */
-    buyer: Beneficiary | null,
+    buyer: BuyerSource | null,
 
     /** La devise à utiliser pour les prix. */
     currency: Currency,
 
     /** Les lignes de la facturation. */
     lines: ExtraBillingData[],
+
+    /**
+     * Les lignes de la facturation telles qu'elles sont
+     * actuellement enregistrées, le cas échéant.
+     */
+    saved_lines?: ExtraBillingData[],
+
+    /**
+     * L'éventuel matériel figé de la facturation.
+     *
+     * Il est affiché et pris en compte dans les
+     * totaux, mais n'est pas modifiable.
+     */
+    materials?: EstimateMaterial[],
 
     /** Le taux de l'éventuelle remise globale. */
     global_discount_rate: Raw<Decimal>,
@@ -99,8 +114,9 @@ export type DiscountTaxSpecial = {
 };
 
 export type DiscountTax = (
-    | DiscountTaxStandard
     | DiscountTaxSpecial
+    | DiscountTaxStandard
+    | DiscountTaxStandard[]
 );
 
 export type DiscountData = {
@@ -171,6 +187,7 @@ export type BillingMaterial = Simplify<(
         is_discountable: boolean,
         is_unsynced: boolean,
         is_resyncable: boolean,
+        is_static: boolean,
         unit_price: UnsyncedDataValue<PriceDetails, Decimal>,
         unit_replacement_price: UnsyncedDataValue<Decimal | null>,
         degressive_rate: UnsyncedDataValue<Decimal>,

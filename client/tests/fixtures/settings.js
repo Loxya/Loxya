@@ -38,6 +38,7 @@ const data = deepFreeze({
             url: 'http://loxya.test/calendar/public/dfe7cd82-52b9-4c9b-aaed-033df210f23b.ics',
             displayedPeriod: PublicCalendarPeriodDisplay.OPERATION,
         },
+        keepColorWhenPast: false,
     },
     returnInventory: {
         mode: ReturnInventoryMode.START_EMPTY,

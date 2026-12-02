@@ -18,7 +18,7 @@ use Slim\Http\Response;
 
 final class BookingExtraController extends BaseController
 {
-    public const BOOKING_TYPES = [
+    public const array BOOKING_TYPES = [
         Event::TYPE => Event::class,
     ];
 

@@ -29,14 +29,11 @@ use function mb_substr_count;
  */
 final class Domain extends AbstractRule
 {
-    /** @var Validatable */
-    private $genericRule;
+    private Validatable $genericRule;
 
-    /** @var Validatable */
-    private $tldRule;
+    private Validatable $tldRule;
 
-    /** @var Validatable */
-    private $partsRule;
+    private Validatable $partsRule;
 
     public function __construct(bool $tldCheck = true)
     {
@@ -48,6 +45,7 @@ final class Domain extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $exceptions = [];
@@ -84,6 +82,7 @@ final class Domain extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         try {

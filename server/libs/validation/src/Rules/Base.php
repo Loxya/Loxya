@@ -23,11 +23,9 @@ use function sprintf;
  */
 final class Base extends AbstractRule
 {
-    /** @var string */
-    private $chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    private string $chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-    /** @var int */
-    private $base;
+    private int $base;
 
     /**
      * Initializes the Base rule.

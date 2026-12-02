@@ -12,15 +12,13 @@ final class LoginHandler
     {
         $loggedUser = $event->user;
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
         //
         // - On supprime les éventuelles procédures de réinitialisation
         //   de mot de passe liées à l'adresse e-mail de l'utilisateur
         //   qui vient de se connecter.
         //
 
+        $cache = container(Cache::class);
         $cache->deleteItem(sprintf('password-reset.code.%s', md5($loggedUser->email)));
     }
 }

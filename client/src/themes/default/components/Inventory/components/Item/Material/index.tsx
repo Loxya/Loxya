@@ -173,7 +173,7 @@ const InventoryItemMaterial = defineComponent({
             if (Array.isArray(this.locked)) {
                 return this.locked.includes(InventoryLock.COMMENT);
             }
-            return this.locked === true;
+            return this.locked;
         },
 
         inventoryComment(): string | null | undefined {

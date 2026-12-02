@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Loxya\Config\Config;
+use Loxya\Services\Logger;
 use Monolog\Level as LogLevel;
 use Phinx\Migration\AbstractMigration;
 
@@ -93,7 +94,7 @@ final class ImproveEventMaterials extends AbstractMigration
         //   la correction.
         $unfixableDuplicates = array_filter($duplicates, static fn ($data) => !$data['fixable']);
         if (count($unfixableDuplicates) > 0) {
-            container('logger')->log(LogLevel::Error, sprintf(
+            container(Logger::class)->log(LogLevel::Error, sprintf(
                 "Unfixable `event_materials` duplicate:\n%s",
                 var_export($unfixableDuplicates, true),
             ));

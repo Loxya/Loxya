@@ -12,7 +12,7 @@ final class RemoveShowPicturesBillingSettings extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->whereInList('key', [
                 'estimates.showPictures',
                 'estimates.showBookingDescription',

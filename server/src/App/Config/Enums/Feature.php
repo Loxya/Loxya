@@ -8,4 +8,7 @@ enum Feature: string
 {
     /** Gestion des techniciens */
     case TECHNICIANS = 'technicians';
+
+    /** E-invoicing / E-reporting de la facturation électronique. */
+    case EINVOICING = 'e-invoicing';
 }

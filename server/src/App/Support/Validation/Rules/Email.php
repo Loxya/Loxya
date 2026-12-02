@@ -11,7 +11,7 @@ use Respect\Validation\Rules\AbstractRule;
 
 final class Email extends AbstractRule
 {
-    private $checkDns;
+    private bool $checkDns;
 
     public function __construct(bool $checkDns = false)
     {

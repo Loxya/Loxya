@@ -6,24 +6,168 @@ title:
         invoice: "Facture du {date} à {hour}"
         credit-note: "Avoir du {date} à {hour}"
 
+tooltips:
+    buyer-not-invoiceable:
+        invoice:
+            Les données de facturation de ce bénéficiaire sont incomplètes
+            ou invalides. Complétez sa fiche pour pouvoir établir un avoir.
+        credit-note:
+            Les données de facturation de ce bénéficiaire sont incomplètes ou
+            invalides. Complétez sa fiche pour pouvoir établir une facture interne.
+    buyer-trashed:
+        invoice:
+            Ce bénéficiaire a été supprimé. Restaurez-le pour pouvoir établir un avoir.
+        credit-note:
+            Ce bénéficiaire a été supprimé. Restaurez-le pour pouvoir établir une facture interne.
+    transmission-required-before-cancelling:
+        Cette facture doit être transmise avant de pouvoir
+        être annulée, des paiements lui étant rattachés.
+
 actions:
-    create-credit-note: Créer un avoir pour cette facture
+    create-cancellation:
+        invoice: Créer un avoir pour cette facture
+        credit-note: Annuler cet avoir via une facture interne
     finalize: Finaliser la facture
     delete: Supprimer le brouillon
     download-ubl: Télécharger au format UBL
+    report:
+        default: Transmettre électroniquement
+        data-only: Déclarer à l'administration
+    retry-report:
+        default: Retenter la transmission
+        data-only: Retenter la déclaration
+    retry-report-payments:
+        - Retenter la transmission du paiement
+        - Retenter la transmission des paiements
+    mark-as-reported:
+        invoice: Marquer comme transmise manuellement
+        credit-note: Marquer comme transmis manuellement
+    mark-as-delivered:
+        invoice: Marquer comme envoyée au client
+        credit-note: Marquer comme envoyé au client
+    mark-as-manually-handled:
+        invoice: Marquer comme gérée manuellement
+        credit-note: Marquer comme géré manuellement
 
 confirm-delete: "Voulez-vous vraiment supprimer ce brouillon de facture\_?"
 deleted: Le brouillon a bien été supprimé.
 
-confirm-create-credit-note:
-    "Êtes-vous sûr de vouloir créer un avoir pour cette facture\_?
-    \n\n
-    L'avoir sera créé directement (sans passer par l'étape brouillon)
-    et la facture sera marquée comme «\_annulée\_». Voulez-vous continuer\_?"
+confirm-create-cancellation:
+    invoice:
+        "Êtes-vous sûr de vouloir créer un avoir pour cette facture\_?\n\n
+        L'avoir sera créé directement (sans passer par l'étape brouillon)
+        et la facture sera marquée comme «\_annulée\_». Voulez-vous continuer\_?"
+    credit-note:
+        "Êtes-vous sûr de vouloir annuler cet avoir via une facture interne\_?\n\n
+        La facture interne sera créée directement et l'avoir sera marqué comme
+        «\_annulé\_»\_: la facture d'origine redeviendra alors active.
+        Voulez-vous continuer\_?"
 
 confirm-finalize:
-    "La finalisation va générer le document officiel de la facture.
-    Cette action est irréversible, voulez-vous continuer\_?"
+    without-transmission:
+        "La finalisation va générer le document officiel de la facture.\n\n
+        Cette action est irréversible, voulez-vous continuer\_?"
+    with-transmission:
+        default:
+            "La finalisation va générer le document officiel de la facture et
+            déclencher sa transmission électronique.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+        data-only:
+            "La finalisation va générer le document officiel de la facture et déclarer
+            automatiquement ses données à l'administration.\n\n
+            Le client ne pouvant pas recevoir sa facture par voie électronique,
+            son envoi restera à votre charge.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+
+confirm-transmit-on-sent:
+    with-subscription:
+        default:
+            invoice:
+                "Passer cette facture en «\_envoyée\_» va aussi déclencher sa transmission
+                électronique.\n\n
+                Cette action est irréversible, voulez-vous continuer\_?"
+            credit-note:
+                "Passer cet avoir en «\_envoyé\_» va aussi déclencher sa transmission
+                électronique.\n\n
+                Cette action est irréversible, voulez-vous continuer\_?"
+        data-only:
+            invoice:
+                "Passer cette facture en «\_envoyée\_» va aussi déclarer ses données à
+                l'administration.\n\n
+                Le client ne pouvant pas recevoir sa facture par voie électronique,
+                son envoi reste à votre charge.\n\n
+                Cette action est irréversible, voulez-vous continuer\_?"
+            credit-note:
+                "Passer cet avoir en «\_envoyé\_» va aussi déclarer ses données à
+                l'administration.\n\n
+                Le client ne pouvant pas recevoir cet avoir par voie électronique,
+                son envoi reste à votre charge.\n\n
+                Cette action est irréversible, voulez-vous continuer\_?"
+    without-subscription:
+        invoice:
+            "Attention, passer cette facture en «\_envoyée\_» va aussi la déclarer comme
+            transmise par vos soins via une plateforme tierce.\n\n
+            En effet, en l'absence d'un abonnement actif, Loxya ne peut pas assurer sa transmission
+            automatique à l'administration (ni celle de ses encaissements). Celle-ci doit
+            alors être effectuée par vos soins, ou en souscrivant à un abonnement Loxya.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+        credit-note:
+            "Attention, passer cet avoir en «\_envoyé\_» va aussi le déclarer comme
+            transmis par vos soins via une plateforme tierce.\n\n
+            En effet, en l'absence d'un abonnement actif, Loxya ne peut pas assurer sa transmission
+            automatique à l'administration (ni celle de ses remboursements). Celle-ci
+            doit alors être effectuée par vos soins, ou en souscrivant à un abonnement Loxya.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+
+confirm-mark-delivered:
+    invoice:
+        "En confirmant, vous déclarez avoir transmis cette
+        facture au client par vos propres moyens.\n\n
+        Elle ne sera plus signalée comme restant à lui remettre."
+    credit-note:
+        "En confirmant, vous déclarez avoir transmis cet
+        avoir au client par vos propres moyens.\n\n
+        Il ne sera plus signalé comme restant à lui remettre."
+
+confirm-mark-manually-handled:
+    invoice:
+        "En confirmant, vous indiquez gérer vous-même la situation de cette
+        facture\_: elle ne sera plus signalée comme une anomalie."
+    credit-note:
+        "En confirmant, vous indiquez gérer vous-même la situation de cet
+        avoir\_: il ne sera plus signalé comme une anomalie."
+
+confirm-mark-reported:
+    invoice:
+        "En marquant cette facture comme transmise manuellement, vous déclarez avoir assuré
+        vous-même la transmission électronique à l'administration via une plateforme tierce,
+        y compris pour le reporting de ses (futurs) encaissements.\n\n
+        Cette action est irréversible, voulez-vous continuer\_?"
+    credit-note:
+        "En marquant cet avoir comme transmis manuellement, vous déclarez avoir assuré
+        vous-même la transmission électronique à l'administration via une plateforme tierce,
+        y compris pour le reporting de ses (futurs) remboursements.\n\n
+        Cette action est irréversible, voulez-vous continuer\_?"
+
+confirm-report:
+    default:
+        invoice:
+            "La transmission électronique de la facture va être effectuée.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+        credit-note:
+            "La transmission électronique de l'avoir va être effectuée.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+    data-only:
+        invoice:
+            "Les données de cette facture vont être déclarées à l'administration.\n\n
+            Le client ne pouvant pas recevoir sa facture par voie électronique,
+            son envoi reste à votre charge.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
+        credit-note:
+            "Les données de cet avoir vont être déclarées à l'administration.\n\n
+            Le client ne pouvant pas recevoir cet avoir par voie électronique,
+            son envoi reste à votre charge.\n\n
+            Cette action est irréversible, voulez-vous continuer\_?"
 
 issue-date: Date d'émission
 expiry-date:
@@ -36,6 +180,501 @@ payment-terms:
         - "Paiement sous {days} jour"
         - "Paiement sous {days} jours"
 
+reporting:
+    title: Transmission électronique
+    preview:
+        show-history: Voir tout le suivi
+        previous-steps:
+            - "+\_{count} statut précédent"
+            - "+\_{count} statuts précédents"
+        states:
+            declared:
+                invoice: Déclarée à l'administration
+                credit-note: Déclaré à l'administration
+            not-transmitted:
+                invoice: Non transmise
+                credit-note: Non transmis
+    errors:
+        transmission-failed:
+            invoice:
+                "La transmission électronique de la facture n'a pas pu aboutir.\n
+                Veuillez réessayer ultérieurement, ou contacter le support Loxya si le problème persiste."
+            credit-note:
+                "La transmission électronique de l'avoir n'a pas pu aboutir.\n
+                Veuillez réessayer ultérieurement, ou contacter le support Loxya si le problème persiste."
+    alerts:
+        transmission-failed:
+            default:
+                invoice:
+                    "La transmission électronique de cette facture a échoué.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour solutionner le problème.
+                    En attendant, le document reste téléchargeable ci-dessous pour être
+                    transmis manuellement au client."
+                credit-note:
+                    "La transmission électronique de cet avoir a échoué.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour solutionner le problème.
+                    En attendant, le document reste téléchargeable ci-dessous pour être
+                    transmis manuellement au client."
+            with-subscription:
+                invoice:
+                    "La transmission électronique de cette facture a échoué.\n\n
+                    Vous pouvez la relancer via le bouton ci-dessous, et contacter le support
+                    Loxya si le problème persiste. En attendant, le document reste
+                    téléchargeable pour être transmis manuellement au client."
+                credit-note:
+                    "La transmission électronique de cet avoir a échoué.\n\n
+                    Vous pouvez le relancer via le bouton ci-dessous, et contacter le support
+                    Loxya si le problème persiste. En attendant, le document reste
+                    téléchargeable pour être transmis manuellement au client."
+            without-verified-identity:
+                invoice:
+                    "La transmission électronique de cette facture a échoué.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier\_: la transmission ne pourra être relancée qu'une fois celle-ci
+                    aboutie. En attendant, le document reste téléchargeable pour être
+                    transmis manuellement au client."
+                credit-note:
+                    "La transmission électronique de cet avoir a échoué.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier\_: la transmission ne pourra être relancée qu'une fois celle-ci
+                    aboutie. En attendant, le document reste téléchargeable pour être
+                    transmis manuellement au client."
+            without-subscription:
+                invoice:
+                    "La transmission électronique de cette facture a échoué.\n\n
+                    Transmettez-la via une plateforme tierce puis marquez-la comme transmise
+                    ci-dessous. En attendant, le document reste téléchargeable pour être
+                    transmis manuellement au client."
+                credit-note:
+                    "La transmission électronique de cet avoir a échoué.\n\n
+                    Transmettez-le via une plateforme tierce puis marquez-le comme transmis
+                    ci-dessous. En attendant, le document reste téléchargeable pour être
+                    transmis manuellement au client."
+        not-reported:
+            default:
+                default:
+                    invoice:
+                        "Cette facture n'a pas encore été transmise électroniquement.\n
+                        Pour la faire transmettre, veuillez vous rapprocher d'un membre de l'équipe."
+                    credit-note:
+                        "Cet avoir n'a pas encore été transmis électroniquement.\n
+                        Pour le faire transmettre, veuillez vous rapprocher d'un membre de l'équipe."
+                with-subscription:
+                    invoice:
+                        "Cette facture n'a pas encore été transmise électroniquement.\n
+                        Vous pouvez la transmettre via le bouton situé en bas de cette fenêtre."
+                    credit-note:
+                        "Cet avoir n'a pas encore été transmis électroniquement.\n
+                        Vous pouvez le transmettre via le bouton situé en bas de cette fenêtre."
+                without-subscription:
+                    invoice:
+                        "Cette facture n'a pas encore été transmise électroniquement.\n\n
+                        Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou la
+                        transmettre via une plateforme tierce puis la marquer comme transmise
+                        ci-dessous."
+                    credit-note:
+                        "Cet avoir n'a pas encore été transmis électroniquement.\n\n
+                        Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou le
+                        transmettre via une plateforme tierce puis le marquer comme transmis
+                        ci-dessous."
+            data-only:
+                default:
+                    invoice:
+                        "Les données de cette facture n'ont pas encore été déclarées à l'administration.\n
+                        Pour les faire déclarer, veuillez vous rapprocher d'un membre de l'équipe.\n\n
+                        Cette facture relevant de la transmission des données uniquement, l'envoi
+                        du document au client n'est pas pris en charge par Loxya."
+                    credit-note:
+                        "Les données de cet avoir n'ont pas encore été déclarées à l'administration.\n
+                        Pour les faire déclarer, veuillez vous rapprocher d'un membre de l'équipe.\n\n
+                        Cet avoir relevant de la transmission des données uniquement, l'envoi
+                        du document au client n'est pas pris en charge par Loxya."
+                with-subscription:
+                    invoice:
+                        "Les données de cette facture n'ont pas encore été déclarées à l'administration.\n
+                        Vous pouvez les déclarer via le bouton situé en bas de cette fenêtre.\n\n
+                        Cette facture relevant de la transmission des données uniquement, l'envoi
+                        du document au client reste à votre charge."
+                    credit-note:
+                        "Les données de cet avoir n'ont pas encore été déclarées à l'administration.\n
+                        Vous pouvez les déclarer via le bouton situé en bas de cette fenêtre.\n\n
+                        Cet avoir relevant de la transmission des données uniquement, l'envoi
+                        du document au client reste à votre charge."
+                without-subscription:
+                    invoice:
+                        "Les données de cette facture n'ont pas encore été déclarées à l'administration.\n\n
+                        Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou les déclarer
+                        via une plateforme tierce puis les marquer comme transmises ci-dessous.\n\n
+                        Cette facture relevant de la transmission des données uniquement, cette
+                        déclaration ne remplace pas l'envoi du document au client."
+                    credit-note:
+                        "Les données de cet avoir n'ont pas encore été déclarées à l'administration.\n\n
+                        Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou les déclarer
+                        via une plateforme tierce puis les marquer comme transmises ci-dessous.\n\n
+                        Cet avoir relevant de la transmission des données uniquement, cette
+                        déclaration ne remplace pas l'envoi du document au client."
+        payments-not-reported:
+            default:
+                invoice:
+                    "Certains encaissements de cette facture n'ont pas encore été transmis à l'administration.\n
+                    Rapprochez-vous d'un membre de l'équipe pour régulariser la situation."
+                credit-note:
+                    "Certains remboursements de cet avoir n'ont pas encore été transmis à l'administration.\n
+                    Rapprochez-vous d'un membre de l'équipe pour régulariser la situation."
+            with-subscription:
+                invoice:
+                    "Certains encaissements de cette facture n'ont pas encore été transmis à l'administration.\n
+                    Vous pouvez les transmettre via le bouton situé en bas de cette fenêtre."
+                credit-note:
+                    "Certains remboursements de cet avoir n'ont pas encore été transmis à l'administration.\n
+                    Vous pouvez les transmettre via le bouton situé en bas de cette fenêtre."
+            without-verified-identity:
+                invoice:
+                    "Certains encaissements de cette facture n'ont pas encore été transmis à l'administration.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier, vous pourrez ensuite les transmettre depuis cette fenêtre."
+                credit-note:
+                    "Certains remboursements de cet avoir n'ont pas encore été transmis à l'administration.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier, vous pourrez ensuite les transmettre depuis cette fenêtre."
+            without-subscription:
+                invoice:
+                    "Certains encaissements de cette facture n'ont pas encore été transmis à l'administration.\n\n
+                    Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou les
+                    transmettre via une plateforme tierce puis les marquer comme transmis
+                    ci-dessous."
+                credit-note:
+                    "Certains remboursements de cet avoir n'ont pas encore été transmis à l'administration.\n\n
+                    Vous pouvez souscrire un abonnement pour que Loxya s'en charge, ou les
+                    transmettre via une plateforme tierce puis les marquer comme transmis
+                    ci-dessous."
+        payments-transmission-failed:
+            default:
+                invoice:
+                    "La transmission électronique de certains encaissements de cette facture a échoué.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour solutionner le problème."
+                credit-note:
+                    "La transmission électronique de certains remboursements de cet avoir a échoué.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour solutionner le problème."
+            with-subscription:
+                invoice:
+                    "La transmission électronique de certains encaissements de cette facture a échoué.\n\n
+                    Vous pouvez la relancer via le bouton ci-dessous, et contacter le support
+                    Loxya si le problème persiste."
+                credit-note:
+                    "La transmission électronique de certains remboursements de cet avoir a échoué.\n\n
+                    Vous pouvez la relancer via le bouton ci-dessous, et contacter le support
+                    Loxya si le problème persiste."
+            without-verified-identity:
+                invoice:
+                    "La transmission électronique de certains encaissements de cette facture a échoué.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier\_: la transmission ne pourra être relancée qu'une fois celle-ci
+                    aboutie."
+                credit-note:
+                    "La transmission électronique de certains remboursements de cet avoir a échoué.\n\n
+                    L'identité de votre organisation n'étant pas vérifiée, Loxya ne peut rien
+                    transmettre en son nom. Prenez contact avec le support Loxya pour la faire
+                    vérifier\_: la transmission ne pourra être relancée qu'une fois celle-ci
+                    aboutie."
+            without-subscription:
+                invoice:
+                    "La transmission électronique de certains encaissements de cette facture a échoué.\n\n
+                    Transmettez-les via une plateforme tierce puis marquez-les comme transmis
+                    ci-dessous."
+                credit-note:
+                    "La transmission électronique de certains remboursements de cet avoir a échoué.\n\n
+                    Transmettez-les via une plateforme tierce puis marquez-les comme transmis
+                    ci-dessous."
+        rejected:
+            default:
+                invoice:
+                    "Cette facture a été rejetée lors de sa transmission électronique.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour la régulariser. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir a été rejeté lors de sa transmission électronique.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour le régulariser. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+            resolvable:
+                invoice:
+                    "Cette facture a été rejetée lors de sa transmission électronique.\n\n
+                    Pour régulariser la situation, annulez-la en émettant un avoir interne. Vous
+                    pouvez aussi consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir a été rejeté lors de sa transmission électronique.\n\n
+                    Pour régulariser la situation, annulez-le en émettant une facture interne. Sa
+                    facture d'origine redeviendra alors active, et un nouvel avoir pourra être émis
+                    pour celle-ci si besoin. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+            manual:
+                invoice:
+                    "Cette facture a été rejetée lors de sa transmission électronique.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-la comme gérée manuellement pour qu'elle ne soit
+                    plus signalée. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+                credit-note:
+                    "Cet avoir a été rejeté lors de sa transmission électronique.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-le comme géré manuellement pour qu'il ne soit
+                    plus signalé. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+            manual-with-support:
+                invoice:
+                    "Cette facture a été rejetée lors de sa transmission électronique.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-la comme gérée manuellement pour qu'elle ne soit
+                    plus signalée. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails ou contacter le support Loxya pour identifier la cause
+                    de ce rejet."
+                credit-note:
+                    "Cet avoir a été rejeté lors de sa transmission électronique.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-le comme géré manuellement pour qu'il ne soit
+                    plus signalé. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails ou contacter le support Loxya pour identifier la cause
+                    de ce rejet."
+            resolvable-with-support:
+                invoice:
+                    "Cette facture a été rejetée lors de sa transmission électronique.\n\n
+                    Pour régulariser la situation, annulez-la en émettant un avoir interne. Vous
+                    pouvez aussi consulter la section dédiée ci-dessous pour plus de détails ou
+                    contacter le support Loxya pour identifier la cause de ce rejet."
+                credit-note:
+                    "Cet avoir a été rejeté lors de sa transmission électronique.\n\n
+                    Pour régulariser la situation, annulez-le en émettant une facture interne. Sa
+                    facture d'origine redeviendra alors active, et un nouvel avoir pourra être émis
+                    pour celle-ci si besoin. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails ou contacter le support Loxya pour identifier la cause de
+                    ce rejet."
+        undelivered:
+            default:
+                invoice:
+                    "Les données de cette facture ont bien été déclarées à l'administration,
+                    mais le document lui-même n'a pas pu être remis au client\_: le réseau
+                    de facturation électronique n'est pas parvenu à le joindre.\n\n
+                    La facture doit donc lui être envoyée par un autre moyen. Elle est
+                    téléchargeable ci-dessous, et un membre de l'équipe pourra ensuite
+                    indiquer qu'elle a été remise."
+                credit-note:
+                    "Les données de cet avoir ont bien été déclarées à l'administration, mais
+                    le document lui-même n'a pas pu être remis au client\_: le réseau de
+                    facturation électronique n'est pas parvenu à le joindre.\n\n
+                    L'avoir doit donc lui être envoyé par un autre moyen. Il est
+                    téléchargeable ci-dessous, et un membre de l'équipe pourra ensuite
+                    indiquer qu'il a été remis."
+            member:
+                invoice:
+                    "Les données de cette facture ont bien été déclarées à l'administration,
+                    mais le document lui-même n'a pas pu être remis au client\_: le réseau
+                    de facturation électronique n'est pas parvenu à le joindre.\n\n
+                    La facture doit donc lui être envoyée par un autre moyen. Elle est
+                    téléchargeable ci-dessous, et vous pourrez ensuite indiquer qu'elle a
+                    été remise via le bouton situé en bas de cette fenêtre."
+                credit-note:
+                    "Les données de cet avoir ont bien été déclarées à l'administration, mais
+                    le document lui-même n'a pas pu être remis au client\_: le réseau de
+                    facturation électronique n'est pas parvenu à le joindre.\n\n
+                    L'avoir doit donc lui être envoyé par un autre moyen. Il est
+                    téléchargeable ci-dessous, et vous pourrez ensuite indiquer qu'il a
+                    été remis via le bouton situé en bas de cette fenêtre."
+        stalled:
+            default:
+                invoice:
+                    Cette facture semble bloquée à une étape qui ne devrait être que transitoire.
+                credit-note:
+                    Cet avoir semble bloqué à une étape qui ne devrait être que transitoire.
+            member:
+                invoice:
+                    "Cette facture semble bloquée à une étape qui ne devrait être que
+                    transitoire. Contactez le support Loxya pour obtenir de l'aide à ce
+                    sujet."
+                credit-note:
+                    "Cet avoir semble bloqué à une étape qui ne devrait être que
+                    transitoire. Contactez le support Loxya pour obtenir de l'aide à ce
+                    sujet."
+        refused:
+            default:
+                invoice:
+                    "Cette facture a été refusée par le client.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour la régulariser. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir a été refusé par le client.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour le régulariser. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+            resolvable:
+                invoice:
+                    "Cette facture a été refusée par le client.\n\n
+                    Pour régulariser la situation, annulez-la en émettant un avoir interne. Vous
+                    pouvez aussi consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir a été refusé par le client.\n\n
+                    Pour régulariser la situation, annulez-le en émettant une facture interne. La
+                    facture d'origine redeviendra alors active, et un nouvel avoir pourra être émis
+                    pour celle-ci si besoin. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+            manual:
+                invoice:
+                    "Cette facture a été refusée par le client.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-la comme gérée manuellement pour qu'elle ne soit
+                    plus signalée. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+                credit-note:
+                    "Cet avoir a été refusé par le client.\n\n
+                    Sa situation nécessite une prise en charge manuelle du problème. Une fois
+                    celui-ci traité, marquez-le comme géré manuellement pour qu'il ne soit
+                    plus signalé. Vous pouvez aussi consulter la section dédiée ci-dessous
+                    pour plus de détails."
+        disputed:
+            default:
+                invoice:
+                    "Cette facture n'a pas été acceptée en l'état par le client.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour la régulariser. Vous pouvez
+                    aussi consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir n'a pas été accepté en l'état par le client.\n\n
+                    Rapprochez-vous d'un membre de l'équipe pour la régulariser. Vous pouvez
+                    aussi consulter la section dédiée ci-dessous pour plus de détails."
+            member:
+                invoice:
+                    "Cette facture n'a pas été acceptée en l'état par le client.\n\n
+                    Rapprochez-vous de lui pour qu'il débloque la situation. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+                credit-note:
+                    "Cet avoir n'a pas été accepté en l'état par le client.\n\n
+                    Rapprochez-vous de lui pour qu'il débloque la situation. Vous pouvez aussi
+                    consulter la section dédiée ci-dessous pour plus de détails."
+            resolvable:
+                invoice:
+                    "Cette facture n'a pas été acceptée en l'état par le client.\n\n
+                    Rapprochez-vous de lui pour qu'il débloque la situation, ou annulez-la
+                    en émettant un avoir. Vous pouvez aussi consulter la section dédiée
+                    ci-dessous pour plus de détails."
+        data-only:
+            default:
+                invoice:
+                    "Les données de cette facture ont bien été transmises à l'administration.\n\n
+                    Cette facture relevant de la transmission des données uniquement, l'envoi
+                    du document au client n'est pas pris en charge par Loxya."
+                credit-note:
+                    "Les données de cet avoir ont bien été transmises à l'administration.\n\n
+                    Cet avoir relevant de la transmission des données uniquement, l'envoi
+                    du document au client n'est pas pris en charge par Loxya."
+            member:
+                invoice:
+                    "Les données de cette facture ont bien été transmises à l'administration.\n\n
+                    Cette facture relevant de la transmission des données uniquement, l'envoi
+                    du document au client reste à votre charge."
+                credit-note:
+                    "Les données de cet avoir ont bien été transmises à l'administration.\n\n
+                    Cet avoir relevant de la transmission des données uniquement, l'envoi
+                    du document au client reste à votre charge."
+        manual:
+            default:
+                invoice:
+                    "Cette facture a été marquée comme transmise manuellement via une plateforme tierce.\n
+                    Loxya ne prend donc pas en charge sa transmission électronique."
+                credit-note:
+                    "Cet avoir a été marqué comme transmis manuellement via une plateforme tierce.\n
+                    Loxya ne prend donc pas en charge sa transmission électronique."
+            member:
+                invoice:
+                    "Cette facture a été marquée comme transmise par vos soins via une plateforme tierce.\n
+                    Loxya ne prend donc pas en charge sa transmission électronique, qui reste à votre charge."
+                credit-note:
+                    "Cet avoir a été marqué comme transmis par vos soins via une plateforme tierce.\n
+                    Loxya ne prend donc pas en charge sa transmission électronique, qui reste à votre charge."
+        manual-transmission:
+            not-enrolled:
+                invoice:
+                    "Cette facture a été finalisée sans abonnement actif.
+                    Loxya n'assure donc pas sa transmission électronique, qui doit être
+                    effectuée par vos soins via une plateforme tierce."
+                credit-note:
+                    "Cet avoir a été finalisé sans abonnement actif.
+                    Loxya n'assure donc pas sa transmission électronique, qui doit être
+                    effectuée par vos soins via une plateforme tierce."
+            fr-chorus-pro:
+                invoice:
+                    "Cette facture est adressée à une entité publique\_: elle doit
+                    être déposée sur Chorus Pro, par vos soins."
+                credit-note:
+                    "Cet avoir est adressé à une entité publique\_: il doit être
+                    déposé sur Chorus Pro, par vos soins."
+            other:
+                invoice:
+                    "La transmission de cette facture passe par un circuit particulier\_:
+                    elle reste à effectuer par vos soins."
+                credit-note:
+                    "La transmission de cet avoir passe par un circuit particulier\_:
+                    elle reste à effectuer par vos soins."
+        internal:
+            invoice:
+                "Cette facture n'est pas transmise électroniquement car elle a été
+                réalisée à partir d'un avoir n'ayant pas abouti. Elle a une
+                fonction comptable uniquement."
+            credit-note:
+                "Cet avoir n'est pas transmis électroniquement car il a été
+                réalisé à partir d'une facture n'ayant pas abouti. Il a une
+                fonction comptable uniquement."
+        unreportable:
+            invoice:
+                "Cette facture n'entre pas dans le champ de la facturation électronique
+                (activité non soumise à la T.V.A., opérations exonérées, etc.).\n
+                Elle n'a donc pas à être transmise, ni déclarée à l'administration."
+            credit-note:
+                "Cet avoir n'entre pas dans le champ de la facturation électronique
+                (activité non soumise à la T.V.A., opérations exonérées, etc.).\n
+                Il n'a donc pas à être transmis, ni déclaré à l'administration."
+        unverified-identity:
+            default:
+                invoice:
+                    "L'identité de votre organisation n'a pas encore été vérifiée. Loxya ne
+                    peut donc rien transmettre en son nom pour le moment\_: prenez contact
+                    avec le support Loxya pour la faire vérifier, vous pourrez ensuite
+                    transmettre cette facture."
+                credit-note:
+                    "L'identité de votre organisation n'a pas encore été vérifiée. Loxya ne
+                    peut donc rien transmettre en son nom pour le moment\_: prenez contact
+                    avec le support Loxya pour la faire vérifier, vous pourrez ensuite
+                    transmettre cet avoir."
+            payments:
+                invoice:
+                    "L'identité de votre organisation n'a pas encore été vérifiée. Loxya ne
+                    peut donc rien transmettre en son nom pour le moment\_: les paiements de
+                    cette facture restent en attente. Prenez contact avec le support Loxya pour
+                    la faire vérifier, vous pourrez ensuite les transmettre."
+                credit-note:
+                    "L'identité de votre organisation n'a pas encore été vérifiée. Loxya ne
+                    peut donc rien transmettre en son nom pour le moment\_: les remboursements
+                    de cet avoir restent en attente. Prenez contact avec le support Loxya pour
+                    la faire vérifier, vous pourrez ensuite les transmettre."
+    cloud-ad:
+        draft:
+            invoice:
+                "Une fois finalisée, cette facture devra être transmise électroniquement.
+                Avec Loxya Cloud, vous pouvez transmettre électroniquement vos factures
+                directement depuis Loxya. Essayez dès aujourd'hui en consultant le lien ci-dessous."
+            credit-note:
+                "Une fois finalisé, cet avoir devra être transmis électroniquement.
+                Avec Loxya Cloud, vous pouvez transmettre électroniquement vos factures
+                directement depuis Loxya. Essayez dès aujourd'hui en consultant le lien ci-dessous."
+        published:
+            invoice:
+                "Avec Loxya Cloud, vous pouvez transmettre électroniquement vos factures directement
+                depuis Loxya. Essayez dès aujourd'hui en consultant le lien ci-dessous."
+            credit-note:
+                "Avec Loxya Cloud, vous pouvez transmettre électroniquement vos avoirs directement
+                depuis Loxya. Essayez dès aujourd'hui en consultant le lien ci-dessous."
+
 parent-estimate:
     title: Devis lié
     label:
@@ -43,15 +682,25 @@ parent-estimate:
         without-number: "Devis du {date} à {hour}"
 
 parent-invoice:
-    title: Facture d'origine
+    title:
+        invoice: Facture d'origine
+        credit-note: Avoir d'origine
     label:
-        with-number: "Facture n°\_{number}"
-        without-number: "Facture du {date} à {hour}"
+        with-number:
+            invoice: "Facture n°\_{number}"
+            credit-note: "Avoir n°\_{number}"
+        without-number:
+            invoice: "Facture du {date} à {hour}"
+            credit-note: "Avoir du {date} à {hour}"
 
 child-invoice:
     title:
-        invoice: Facture liée
-        credit-note: Avoir lié
+        invoice:
+            - Facture liée
+            - Factures liées
+        credit-note:
+            - Avoir lié
+            - Avoirs liés
     label:
         invoice: "Facture n°\_{number}"
         credit-note: "Avoir n°\_{number}"
@@ -73,9 +722,37 @@ prepayment-invoices:
 payments:
     title: Paiements
     add: Ajouter un paiement
+    details: Détails du paiement
     empty: Aucun paiement enregistré pour le moment.
     total: Total encaissé
     remaining: Restant dû
+
+    readonly-reason:
+        transmission-error:
+            L'enregistrement de paiements est indisponible tant
+            que l'anomalie de  transmission n'est pas résolue.
+
+    reporting:
+        statuses:
+            reported: Transmis
+            reported-manually: Transmis manuellement
+            not-reported: Non transmis
+            failed: Échec de la transmission
+        actions:
+            report: Retenter la transmission
+            mark-as-reported: Marquer comme transmis manuellement
+
+    confirm-report:
+        "La déclaration de ce paiement va être envoyée à l'administration,
+        voulez-vous continuer\_?"
+    confirm-report-rejected:
+        "L'administration a rejeté le contenu de cette déclaration\_: une nouvelle
+        tentative a toutes les chances d'être rejetée de la même façon.\n\n
+        N'hésitez pas à contacter le support Loxya pour obtenir de l'aide.\n\n
+        Voulez-vous tout de même réessayer\_?"
+    confirm-mark-reported:
+        "En confirmant, ce paiement sera considéré comme déclaré à l'administration
+        par un autre moyen. Loxya ne le transmettra pas. Voulez-vous continuer\_?"
 
     cancel:
         label: Annuler le paiement
@@ -87,16 +764,48 @@ payments:
     settle:
         label: Solder la facture
         confirm:
-            "Cela va enregistrer un paiement de {amount} correspondant au reste à
-            payer sur cette facture, voulez-vous continuer\_?"
+            default:
+                "Cela va enregistrer un paiement de {amount} correspondant au reste à
+                payer sur cette facture, voulez-vous continuer\_?"
+            without-transmission:
+                "Cela va enregistrer un paiement de {amount} correspondant au reste à
+                payer sur cette facture.\n\n
+                Cette facture ayant été transmise par vos soins via une plateforme
+                tierce, ce paiement ne sera pas transmis électroniquement par Loxya.\n\n
+                Voulez-vous continuer\_?"
+            with-transmission:
+                "Cela va enregistrer un paiement de {amount} correspondant au reste à
+                payer sur cette facture. Ce paiement sera également transmis
+                électroniquement à l'administration.\n\n
+                Voulez-vous continuer\_?"
+            without-subscription:
+                "Cela va enregistrer un paiement de {amount} correspondant au reste à
+                payer sur cette facture.\n\n
+                En l'absence d'un abonnement actif, Loxya ne pouvant pas le transmettre,
+                il sera enregistré comme transmis par vos soins via une plateforme tierce.\n\n
+                Voulez-vous continuer\_?"
+            without-verified-identity:
+                "Cela va enregistrer un paiement de {amount} correspondant au reste à
+                payer sur cette facture.\n\n
+                L'identité de votre organisation n'étant pas encore vérifiée, Loxya ne
+                peut pas encore le transmettre\_: il restera en attente de cette
+                vérification, et vous pourrez ensuite le transmettre depuis cette
+                fenêtre.\n\n
+                Voulez-vous continuer\_?"
         error: Une erreur est survenue lors de l'enregistrement du paiement.
 
 refunds:
     title: Remboursements
     add: Ajouter un remboursement
+    details: Détails du remboursement
     empty: Aucun remboursement enregistré pour le moment.
     total: Total remboursé
     remaining: Restant à rembourser
+
+    readonly-reason:
+        transmission-error:
+            L'enregistrement de remboursements est indisponible
+            tant que l'anomalie de transmission n'est pas résolue.
 
     cancel:
         label: Annuler le remboursement
@@ -108,8 +817,34 @@ refunds:
     settle:
         label: Solder le remboursement
         confirm:
-            "Cela va enregistrer un remboursement de {amount} correspondant au reste
-            à rembourser, voulez-vous continuer\_?"
+            default:
+                "Cela va enregistrer un remboursement de {amount} correspondant au reste
+                à rembourser, voulez-vous continuer\_?"
+            without-transmission:
+                "Cela va enregistrer un remboursement de {amount} correspondant au reste
+                à rembourser.\n\n
+                Cet avoir ayant été transmis par vos soins via une plateforme tierce, ce
+                remboursement ne sera pas transmis électroniquement par Loxya.\n\n
+                Voulez-vous continuer\_?"
+            with-transmission:
+                "Cela va enregistrer un remboursement de {amount} correspondant au reste
+                à rembourser. Ce remboursement sera également transmis électroniquement
+                à l'administration.\n\n
+                Voulez-vous continuer\_?"
+            without-subscription:
+                "Cela va enregistrer un remboursement de {amount} correspondant au reste
+                à rembourser.\n\n
+                En l'absence d'un abonnement actif, Loxya ne pouvant pas le transmettre,
+                il sera enregistré comme transmis par vos soins via une plateforme tierce.\n\n
+                Voulez-vous continuer\_?"
+            without-verified-identity:
+                "Cela va enregistrer un remboursement de {amount} correspondant au reste
+                à rembourser.\n\n
+                L'identité de votre organisation n'étant pas encore vérifiée, Loxya ne
+                peut pas encore le transmettre\_: il restera en attente de cette
+                vérification, et vous pourrez ensuite le transmettre depuis cette
+                fenêtre.\n\n
+                Voulez-vous continuer\_?"
         error: Une erreur est survenue lors de l'enregistrement du remboursement.
 
 modals:
@@ -120,17 +855,260 @@ modals:
         created:
             payment: Le paiement a bien été enregistré.
             refund: Le remboursement a bien été enregistré.
+        manual-transmission-notice:
+            invoice:
+                payment: >-
+                    Cette facture ayant été transmise par vos soins via une plateforme
+                    tierce, ce paiement ne sera pas transmis électroniquement par Loxya.
+                refund: >-
+                    Cette facture ayant été transmise par vos soins via une plateforme
+                    tierce, ce remboursement ne sera pas transmis électroniquement par Loxya.
+            credit-note:
+                refund: >-
+                    Cet avoir ayant été transmis par vos soins via une plateforme
+                    tierce, ce remboursement ne sera pas transmis électroniquement par Loxya.
+        no-subscription-notice:
+            payment: >-
+                En l'absence d'un abonnement actif, Loxya ne pouvant pas transmettre ce
+                paiement électroniquement, il sera donc enregistré comme transmis par
+                vos soins via une plateforme tierce.
+            refund: >-
+                En l'absence d'un abonnement actif, Loxya ne pouvant pas transmettre ce
+                remboursement électroniquement, il sera donc enregistré comme transmis
+                par vos soins via une plateforme tierce.
+        unverified-identity-notice:
+            payment: >-
+                L'identité de votre organisation n'étant pas encore vérifiée, Loxya ne
+                peut pas encore transmettre ce paiement électroniquement\_: il restera
+                en attente de cette vérification, et vous pourrez le transmettre
+                dès qu'elle aura abouti.
+            refund: >-
+                L'identité de votre organisation n'étant pas encore vérifiée, Loxya ne
+                peut pas encore transmettre ce remboursement électroniquement\_: il
+                restera en attente de cette vérification, et vous pourrez le
+                transmettre dès qu'elle aura abouti.
         fields:
-            amount: Montant
+            amount:
+                default: Montant T.T.C.
+                exempted: Montant
             method: Moyen de paiement
             reference:
                 label: Référence
                 placeholder: Référence de transaction, numéro de chèque...
-        taxes-breakdown:
+        breakdown:
             title:
                 default: Ventilation par taux de taxe
                 simple: Ventilation par taux de T.V.A.
+                exempted: Ventilation du montant
+            base:
+                default: Base
+                simple: Base H.T.
+                exempted: Montant
+            tax:
+                default: Taxe
+                simple: T.V.A.
             line: "Taux {rate}\_%"
+            detail:
+                service: dont part prestation de service
+                goods: dont part livraison de bien
         action:
             payment: Enregistrer le paiement
             refund: Enregistrer le remboursement
+
+    invoice-reporting:
+        title: Suivi de transmission
+        subtitle:
+            invoice: "Facture n°\_{number}"
+            credit-note: "Avoir n°\_{number}"
+        reason: Motif
+        comment: Commentaire joint
+        empty: Aucun retour pour le moment.
+        steps:
+            SUBMITTED:
+                invoice: La facture a été déposée en vue de sa transmission.
+                credit-note: L'avoir a été déposé en vue de sa transmission.
+            ISSUED:
+                invoice: La facture a été envoyée au client et à l'administration.
+                credit-note: L'avoir a été envoyé au client et à l'administration.
+            RECEIVED:
+                invoice: La plateforme du client a reçu la facture.
+                credit-note: La plateforme du client a reçu l'avoir.
+            MADE_AVAILABLE:
+                invoice: Le client peut consulter la facture.
+                credit-note: Le client peut consulter l'avoir.
+            IN_HAND:
+                invoice: Le client a pris connaissance de la facture.
+                credit-note: Le client a pris connaissance de l'avoir.
+            APPROVED:
+                invoice: Le client a accepté la facture.
+                credit-note: Le client a accepté l'avoir.
+            PARTIALLY_APPROVED:
+                invoice: Le client n'a accepté qu'une partie de la facture.
+                credit-note: Le client n'a accepté qu'une partie de l'avoir.
+            DISPUTED:
+                invoice: Le client conteste tout ou partie de la facture.
+                credit-note: Le client conteste tout ou partie de l'avoir.
+            SUSPENDED:
+                invoice: Le client attend des justificatifs avant de traiter la facture.
+                credit-note: Le client attend des justificatifs avant de traiter l'avoir.
+            COMPLETED:
+                invoice: Les justificatifs attendus par le client lui ont été fournis.
+                credit-note: Les justificatifs attendus par le client lui ont été fournis.
+            REFUSED:
+                invoice: Le client a refusé la facture.
+                credit-note: Le client a refusé l'avoir.
+            PAYMENT_SENT:
+                invoice: Le client indique avoir effectué un paiement.
+                credit-note: Un remboursement a été effectué au client.
+            PAYMENT_RECEIVED:
+                invoice: Un paiement de la facture a été encaissé.
+                credit-note: Un remboursement a bien été versé au client.
+            REJECTED:
+                invoice: La facture n'a pas pu être transmise au client.
+                credit-note: L'avoir n'a pas pu être transmis au client.
+            UNACCEPTABLE:
+                invoice: La facture n'est pas conforme, elle n'a pas été transmise au client.
+                credit-note: L'avoir n'est pas conforme, il n'a pas été transmis au client.
+            CANCELLED:
+                invoice: La facture est considérée comme annulée.
+                credit-note: L'avoir est considéré comme annulé.
+
+    payment-details:
+        title:
+            payment: Détails du paiement
+            refund: Détails du remboursement
+        reporting:
+            statuses:
+                reported: Transmis
+                reported-manually: Transmis manuellement
+                failed: Échec de la transmission
+                not-reported: Non transmis
+            failure:
+                title:
+                    REJECTED: "Transmission rejetée le\_{date}"
+                    NOT_DELIVERED: "Échec de la transmission le\_{date}"
+                reason: Motif
+                outcomes:
+                    REJECTED:
+                        "Le contenu de la déclaration a été rejeté\_: la retransmettre
+                        telle quelle sera très probablement rejetée de la même façon. N'hésitez
+                        pas à contacter le support Loxya pour obtenir de l'aide."
+                    NOT_DELIVERED:
+                        "La déclaration n'a pas pu être remise à l'administration. Vous pouvez
+                        relancer sa transmission, et contacter le support Loxya si le problème
+                        persiste."
+                    unknown:
+                        "L'administration n'a pas précisé la nature du rejet. Vous pouvez
+                        relancer la transmission, et contacter le support Loxya si le problème
+                        persiste."
+            modes:
+                pending: En attente de déclaration
+                EINVOICING: Via la facturation électronique
+                EREPORTING: Via la transmission des données
+                MANUAL: Déclaré manuellement
+        amount:
+            payment: Montant du paiement
+            refund: Montant du remboursement
+        fields:
+            date: Date
+            method: Moyen de paiement
+            reference: Référence
+            reporting-mode: Mode de transmission
+        transmission:
+            share:
+                credit: Crédit
+                debit: Débit
+            auto:
+                share:
+                    included: Part transmise
+                    excluded: Part non transmise
+                help:
+                    default:
+                        payment:
+                            "Seule la part du paiement concernée par une taxe exigible
+                            à l'encaissement est transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une taxe exigible
+                            à l'encaissement est transmise."
+                    simple:
+                        payment:
+                            "Seule la part du paiement concernée par une T.V.A. exigible
+                            à l'encaissement est transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une T.V.A. exigible
+                            à l'encaissement est transmise."
+                    exempted:
+                        payment:
+                            "Seule la part du paiement à déclarer à l'encaissement
+                            est transmise."
+                        refund:
+                            "Seule la part du remboursement à déclarer à l'encaissement
+                            est transmise."
+            pending:
+                share:
+                    included: Part à transmettre
+                    excluded: Part non concernée
+                help:
+                    default:
+                        payment:
+                            "Seule la part du paiement concernée par une taxe exigible
+                            à l'encaissement sera transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une taxe exigible
+                            à l'encaissement sera transmise."
+                    simple:
+                        payment:
+                            "Seule la part du paiement concernée par une T.V.A. exigible
+                            à l'encaissement sera transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une T.V.A. exigible
+                            à l'encaissement sera transmise."
+                    exempted:
+                        payment:
+                            "Seule la part du paiement à déclarer à l'encaissement
+                            sera transmise."
+                        refund:
+                            "Seule la part du remboursement à déclarer à l'encaissement
+                            sera transmise."
+            manual:
+                share:
+                    included: Part à transmettre
+                    excluded: Part non concernée
+                help:
+                    default:
+                        payment:
+                            "Seule la part du paiement concernée par une taxe exigible
+                            à l'encaissement doit être transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une taxe exigible
+                            à l'encaissement doit être transmise."
+                    simple:
+                        payment:
+                            "Seule la part du paiement concernée par une T.V.A. exigible
+                            à l'encaissement doit être transmise."
+                        refund:
+                            "Seule la part du remboursement concernée par une T.V.A. exigible
+                            à l'encaissement doit être transmise."
+                    exempted:
+                        payment:
+                            "Seule la part du paiement à déclarer à l'encaissement
+                            doit être transmise."
+                        refund:
+                            "Seule la part du remboursement à déclarer à l'encaissement
+                            doit être transmise."
+        breakdown:
+            title:
+                default: Ventilation par taux de taxe
+                simple: Ventilation par taux de T.V.A.
+                exempted: Ventilation du montant
+            base:
+                default: Base
+                simple: Base H.T.
+                exempted: Montant
+            tax:
+                default: Taxe
+                simple: T.V.A.
+            line: "Taux {rate}\_%"
+            detail:
+                service: dont part prestation de service
+                goods: dont part livraison de bien

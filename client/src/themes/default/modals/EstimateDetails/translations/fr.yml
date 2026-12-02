@@ -15,7 +15,13 @@ expiry-date:
     fixed: Date d'échéance
     delay: Validité
 
+tooltips:
+    buyer-not-invoiceable:
+        "Les données de facturation de ce bénéficiaire sont incomplètes ou invalides. Complétez
+        sa fiche pour pouvoir établir une facture."
+
 actions:
+    edit: Modifier le devis
     create-invoice: Créer une facture depuis ce devis
     finalize: Finaliser le devis
     delete: Supprimer le devis
@@ -42,12 +48,22 @@ modals:
 
         confirm-no-draft:
             prepayment:
-                "La facture d'acompte sera créée directement (sans passer par
-                l'étape brouillon). Voulez-vous continuer\_?"
+                without-transmission:
+                    "La facture d'acompte sera créée directement (sans passer par
+                    l'étape brouillon). Voulez-vous continuer\_?"
+                with-transmission:
+                    "La facture d'acompte sera créée directement (sans passer par
+                    l'étape brouillon) et déclenchera automatiquement les transmissions
+                    prévues par la facturation électronique. Voulez-vous continuer\_?"
 
             balance:
-                "La facture sera créée directement (sans passer par l'étape
-                brouillon). Voulez-vous continuer\_?"
+                without-transmission:
+                    "La facture sera créée directement (sans passer par l'étape
+                    brouillon). Voulez-vous continuer\_?"
+                with-transmission:
+                    "La facture sera créée directement (sans passer par l'étape
+                    brouillon) et déclenchera automatiquement les transmissions prévues
+                    par la facturation électronique. Voulez-vous continuer\_?"
 
         type-choice:
             prepayment:

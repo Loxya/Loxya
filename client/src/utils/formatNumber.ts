@@ -1,5 +1,5 @@
 import { getLocale } from '@/globals/lang';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 
 /**
  * Formate un nombre selon la locale actuelle.

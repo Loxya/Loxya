@@ -4,8 +4,9 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Loxya\Models\Enums\PublicCalendarPeriodDisplay;
+use Loxya\Support\Str;
 use Loxya\Support\Validation\ValidationsException;
 use Loxya\Support\Validation\Validator as V;
 
@@ -15,24 +16,27 @@ use Loxya\Support\Validation\Validator as V;
  * @property string $key
  * @property mixed $value
  */
+#[Table('settings', key: 'key', incrementing: false, timestamps: false)]
 final class Setting extends BaseModel
 {
-    protected $primaryKey = 'key';
-
-    public $incrementing = false;
-    public $timestamps = false;
+    /**
+     * Cache des réglages résolus (indexé par visibilité).
+     *
+     * @var array<string, DotArray>
+     */
+    protected static array $cache = [];
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'key' => V::custom([$this, 'checkKey']),
-            'value' => V::custom([$this, 'checkValue']),
+            'key' => V::custom($this->checkKey(...)),
+            'value' => V::custom($this->checkValue(...)),
         ];
     }
 
-    protected static function manifest()
+    protected static function manifest(): array
     {
         // NOTE: Penser à mettre à jour le store côté client lorsque les settings sont modifiées.
         return [
@@ -120,15 +124,19 @@ final class Setting extends BaseModel
                 'type' => 'string',
                 'validation' => V::uuid(4),
                 'sensitive' => true,
-                'default' => static fn () => (
-                    (string) Str::uuid()
-                ),
+                'default' => Str::rawUuid(...),
             ],
             'calendar.public.displayedPeriod' => [
                 'type' => 'string',
                 'validation' => V::enumValue(PublicCalendarPeriodDisplay::class),
                 'sensitive' => false,
                 'default' => PublicCalendarPeriodDisplay::OPERATION->value,
+            ],
+            'calendar.keepColorWhenPast' => [
+                'type' => 'boolean',
+                'validation' => V::boolVal(),
+                'sensitive' => false,
+                'default' => false,
             ],
 
             //
@@ -245,7 +253,7 @@ final class Setting extends BaseModel
     // -
     // ------------------------------------------------------
 
-    public function checkKey(string $keyName)
+    protected function checkKey(string $keyName): mixed
     {
         if (empty($keyName)) {
             return false;
@@ -253,7 +261,7 @@ final class Setting extends BaseModel
         return in_array($keyName, array_keys(static::manifest()), true);
     }
 
-    public function checkValue()
+    protected function checkValue(): mixed
     {
         $manifest = static::manifest();
         if (!array_key_exists($this->key, $manifest)) {
@@ -273,7 +281,7 @@ final class Setting extends BaseModel
         'value' => 'string',
     ];
 
-    public function getValueAttribute(mixed $value)
+    protected function getValueAttribute(mixed $value)
     {
         $allManifests = static::manifest();
         if (!array_key_exists($this->key, $allManifests)) {
@@ -281,11 +289,15 @@ final class Setting extends BaseModel
         }
         $manifest = $allManifests[$this->key];
 
+        $type = $manifest['type'] ?? 'string';
+        if ($type === 'list' && $value === null) {
+            return [];
+        }
+
         if ($value === null) {
             return $value;
         }
 
-        $type = $manifest['type'] ?? 'string';
         switch ($type) {
             case 'boolean':
                 return filter_var($value, \FILTER_VALIDATE_BOOLEAN);
@@ -304,6 +316,10 @@ final class Setting extends BaseModel
 
             case 'string':
                 return $value;
+
+            case 'list':
+                $decoded = is_string($value) ? json_decode($value, true) : null;
+                return is_array($decoded) ? $decoded : [];
 
             default:
                 throw new \LogicException(sprintf("Unsupported data type: %s", $type));
@@ -327,6 +343,15 @@ final class Setting extends BaseModel
     // ------------------------------------------------------
 
     protected $fillable = ['value'];
+
+    protected function setValueAttribute(mixed $value): void
+    {
+        $type = static::manifest()[$this->key]['type'] ?? null;
+        if ($type === 'list' && is_array($value)) {
+            $value = json_encode(array_values($value));
+        }
+        $this->attributes['value'] = $value;
+    }
 
     public function reset(): void
     {
@@ -354,7 +379,22 @@ final class Setting extends BaseModel
         $errors = [];
 
         if (!empty($data)) {
-            foreach ((new DotArray($data))->flatten() as $key => $value) {
+            $manifest = static::manifest();
+            $flatten = static function (array $data, string $prefix = '') use (&$flatten, $manifest): array {
+                $result = [];
+                foreach ($data as $key => $value) {
+                    $fullKey = $prefix === '' ? (string) $key : $prefix . '.' . $key;
+                    if (is_array($value) && ($manifest[$fullKey]['type'] ?? null) !== 'list') {
+                        $result += $flatten($value, $fullKey);
+                        continue;
+                    }
+                    $result[$fullKey] = is_array($value)
+                        ? json_encode(array_values($value))
+                        : $value;
+                }
+                return $result;
+            };
+            foreach ($flatten($data) as $key => $value) {
                 try {
                     $model = static::find($key);
                     if (empty($model)) {
@@ -378,13 +418,48 @@ final class Setting extends BaseModel
         return new static();
     }
 
+    /**
+     * Vide le cache des réglages.
+     *
+     * @template T
+     *
+     * @param (callable(): T)|null $callback Un éventuel callback à envelopper.
+     *
+     * @return T|null La valeur retournée par le callback, ou `null` si aucun n'est fourni.
+     */
+    public static function flushCache(?callable $callback = null): mixed
+    {
+        static::$cache = [];
+
+        if ($callback === null) {
+            return null;
+        }
+
+        try {
+            return $callback();
+        } finally {
+            static::$cache = [];
+        }
+    }
+
     // ------------------------------------------------------
     // -
     // -    Overwritten methods
     // -
     // ------------------------------------------------------
 
-    public function delete()
+    #[\Override]
+    public function save(array $options = [])
+    {
+        // - On invalide le cache autour de l'écriture :
+        //   - Avant, pour que les observers déclenchés pendant la
+        //     sauvegarde relisent la valeur fraîchement écrite.
+        //   - Après, pour repartir d'un cache propre.
+        return static::flushCache(fn () => parent::save($options));
+    }
+
+    #[\Override]
+    public function delete(): never
     {
         throw new \LogicException('Settings cannot be deleted.');
     }
@@ -397,6 +472,11 @@ final class Setting extends BaseModel
 
     protected static function allTraversable($withSensitive = true): DotArray
     {
+        $cacheKey = $withSensitive ? 'with-sensitive' : 'without-sensitive';
+        if (array_key_exists($cacheKey, static::$cache)) {
+            return static::$cache[$cacheKey];
+        }
+
         $settings = new DotArray();
 
         $manifest = static::manifest();
@@ -405,7 +485,6 @@ final class Setting extends BaseModel
             if ($meta && $meta['sensitive'] && !$withSensitive) {
                 continue;
             }
-
             $settings->set($setting->key, $setting->value);
         }
 
@@ -415,14 +494,20 @@ final class Setting extends BaseModel
             }
 
             if (!$settings->has($key)) {
-                $settings->set($key, (
-                    is_callable($meta['default'])
-                        ? $meta['default']()
-                        : $meta['default']
-                ));
+                $default = is_callable($meta['default'])
+                    ? $meta['default']()
+                    : $meta['default'];
+
+                // - Les settings de type "list" sans valeur par défaut
+                //   doivent être représentés par un tableau vide.
+                if (($meta['type'] ?? null) === 'list' && $default === null) {
+                    $default = [];
+                }
+
+                $settings->set($key, $default);
             }
         }
 
-        return $settings;
+        return static::$cache[$cacheKey] = $settings;
     }
 }

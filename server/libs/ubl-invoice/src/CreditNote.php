@@ -11,9 +11,9 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class CreditNote extends Invoice implements XmlSerializable, XmlDeserializable
 {
-    public $xmlTagName = 'CreditNote';
+    public string $xmlTagName = 'CreditNote';
 
-    protected $invoiceTypeCode = InvoiceTypeCode::CREDIT_NOTE;
+    protected int $invoiceTypeCode = InvoiceTypeCode::CREDIT_NOTE;
 
     /**
      * @return CreditNoteLine[]
@@ -28,7 +28,7 @@ class CreditNote extends Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setCreditNoteLines(array $creditNoteLines)
+    public function setCreditNoteLines(array $creditNoteLines): static
     {
         $this->invoiceLines = $creditNoteLines;
         return $this;
@@ -40,12 +40,9 @@ class CreditNote extends Invoice implements XmlSerializable, XmlDeserializable
      * Overrides parent to read CreditNoteTypeCode instead of InvoiceTypeCode.
      * CreditNotes use CreditNoteTypeCode (e.g., 261 for self-billing credit note)
      * while Invoices use InvoiceTypeCode (e.g., 389 for self-billing invoice).
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    #[\Override]
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

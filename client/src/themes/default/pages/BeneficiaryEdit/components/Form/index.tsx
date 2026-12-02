@@ -240,10 +240,10 @@ const BeneficiaryEditForm = defineComponent({
                         />
                     </div>
                     <FormField
-                        label="reference"
+                        label={__('page.beneficiary-edit.reference.label')}
+                        help={__('page.beneficiary-edit.reference.help')}
                         v-model={data.reference}
                         error={errors?.reference}
-                        help={__('page.beneficiary-edit.help-reference')}
                     />
                 </Fieldset>
                 <Fieldset title={__('company')}>
@@ -252,7 +252,13 @@ const BeneficiaryEditForm = defineComponent({
                         onChange={handleChangeCompany}
                     />
                 </Fieldset>
-                <Fieldset title={__('contact-details')}>
+                <Fieldset
+                    title={(
+                        data.company_id !== null
+                            ? __('contact-person-details')
+                            : __('contact-details')
+                    )}
+                >
                     <FormField
                         label="phone"
                         type="tel"
@@ -278,7 +284,7 @@ const BeneficiaryEditForm = defineComponent({
                                                     label={__('street')}
                                                     class={[
                                                         'BeneficiaryEditForm__address__part',
-                                                        `BeneficiaryEditForm__address__part--street`,
+                                                        'BeneficiaryEditForm__address__part--street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.street}
@@ -296,7 +302,7 @@ const BeneficiaryEditForm = defineComponent({
                                                     label={__('additional-street')}
                                                     class={[
                                                         'BeneficiaryEditForm__address__part',
-                                                        `BeneficiaryEditForm__address__part--additional-street`,
+                                                        'BeneficiaryEditForm__address__part--additional-street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.additional_street}
@@ -314,7 +320,7 @@ const BeneficiaryEditForm = defineComponent({
                                                     label={__(`postal-code.${field.type}`)}
                                                     class={[
                                                         'BeneficiaryEditForm__address__part',
-                                                        `BeneficiaryEditForm__address__part--postal-code`,
+                                                        'BeneficiaryEditForm__address__part--postal-code',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.postal_code}
@@ -332,7 +338,7 @@ const BeneficiaryEditForm = defineComponent({
                                                     label={__(`administrative-area.${field.type}`)}
                                                     class={[
                                                         'BeneficiaryEditForm__address__part',
-                                                        `BeneficiaryEditForm__address__part--administrative-area`,
+                                                        'BeneficiaryEditForm__address__part--administrative-area',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.administrative_area}
@@ -350,7 +356,7 @@ const BeneficiaryEditForm = defineComponent({
                                                     label={__(`locality.${field.type}`)}
                                                     class={[
                                                         'BeneficiaryEditForm__address__part',
-                                                        `BeneficiaryEditForm__address__part--locality`,
+                                                        'BeneficiaryEditForm__address__part--locality',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.locality}

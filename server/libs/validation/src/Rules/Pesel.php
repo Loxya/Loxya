@@ -29,7 +29,7 @@ final class Pesel extends AbstractRule
         }
 
         $stringInput = (string) $input;
-        if (!preg_match('/^\d{11}$/', (string) $stringInput)) {
+        if (!preg_match('/^\d{11}$/', $stringInput)) {
             return false;
         }
 

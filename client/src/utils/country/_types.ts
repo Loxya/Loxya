@@ -19,10 +19,22 @@ export type CountryMetadata = {
     hasSimpleVatSystem: boolean,
 
     /**
+     * Le pays dispose-t-il d'un identifiant d'association ?
+     * (e.g. le RNA en France)
+     */
+    hasAssociationIdentifier: boolean,
+
+    /**
      * Les factures dans ce pays doivent-elles être au format
      * électronique quand c'est possible ?
      */
     useElectronicInvoices: boolean,
+
+    /**
+     * Le pays pratique-t-il le e-reporting, c'est à dire la déclaration à
+     * l'administration des données de transaction et d'encaissement ?
+     */
+    useElectronicReporting: boolean,
 
     /**
      * Indique si l'identifiant de routage e-facturation par défaut peut être
@@ -40,6 +52,16 @@ export type CountryMetadata = {
      * @returns `true` si le numéro d'enregistrement est requis, `false` sinon.
      */
     requireBuyerRegistrationId(buyerCountry?: Country | null): boolean,
+
+    /**
+     * Le numéro de T.V.A. est-il requis pour un acheteur "société" dans le présent pays ?
+     *
+     * @param buyerCountry - Pays de l'acheteur.
+     *                       Si non spécifié, le pays sera réputé être le pays courant.
+     *
+     * @returns `true` si le numéro de T.V.A. est requis, `false` sinon.
+     */
+    requireBuyerVatNumber(buyerCountry?: Country | null): boolean,
 
     /**
      * L'adresse est-elle requise pour un acheteur dans le pays ?

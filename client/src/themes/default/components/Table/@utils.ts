@@ -7,12 +7,12 @@ const schema = z
         columns: z.record(z.string(), z.boolean()).optional(),
         orderBy: z
             .object({
-                column: z.union([z.string(), z.literal(false), z.undefined()]).transform(
+                column: z.union([z.string(), z.literal(false)]).optional().transform(
                     (value: string | false | undefined): string | undefined => (
                         typeof value === 'string' ? value : undefined
                     ),
                 ),
-                ascending: z.union([z.boolean(), z.undefined()]),
+                ascending: z.boolean().optional(),
             })
             .nullish()
             .transform((rawOrderBy) => (

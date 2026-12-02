@@ -5,9 +5,11 @@ namespace Loxya\Config;
 
 use Illuminate\Support\Collection;
 use Loxya\Config\Enums\BillingMode;
+use Loxya\Config\Enums\InvoiceTransmissionMode;
 use Loxya\Config\Enums\ReturnPolicy;
 use Loxya\Config\Enums\WeightUnit;
 use Loxya\Contracts\EnumFactory;
+use Loxya\Services\Cloud;
 use Loxya\Support\Address;
 use Loxya\Support\Arr;
 use Loxya\Support\BaseUri;
@@ -20,7 +22,7 @@ use Psr\Http\Message\UriInterface;
 
 final class Config
 {
-    private const FILE = CONFIG_FOLDER . DS . 'settings.json';
+    private const string FILE = CONFIG_FOLDER . DS . 'settings.json';
 
     /**
      * Configuration par défaut.
@@ -29,7 +31,7 @@ final class Config
      * Utilisez le fichier `settings.json` pour surcharger les valeurs de certaines
      * des options ci-dessous, ou mieux encore, utilisez l'assistant d'installation.
      */
-    private const DEFAULT_SETTINGS = [
+    private const array DEFAULT_SETTINGS = [
         /**
          * L'URL de base de l'application.
          *
@@ -53,6 +55,14 @@ final class Config
          * vérification des tokens JWT.
          */
         'JWTSecret' => null,
+
+        /**
+         * Clé secrète de scellement des données (journal de facturation, etc.).
+         *
+         * ATTENTION : Cette clé ne doit JAMAIS être changée.
+         * La remplacer rendrait tout ce qui est déjà scellé invérifiable.
+         */
+        'integritySecret' => null,
 
         /**
          * Active ou désactive le endpoint `/healthcheck` permettant
@@ -110,11 +120,23 @@ final class Config
          */
         'maxConcurrentFetches' => 2,
 
-        /** Politique de retour des événements et réservations. */
+        /** Politique de retour des événements. */
         'returnPolicy' => ReturnPolicy::AUTO,
 
         /** Mode de facturation de l'application. */
         'billingMode' => BillingMode::PARTIAL,
+
+        //
+        // - Identification de l'instance auprès de Loxya Cloud.
+        //
+
+        'cloud' => [
+            /** Votre clé Loxya Cloud, fournie lors de votre souscription. */
+            'key' => null,
+
+            /** Votre clé secrète Loxya Cloud liée, fournie lors de votre souscription. */
+            'secret' => null,
+        ],
 
         //
         // - Configuration du proxy utilisé pour les connexions HTTP sortantes.
@@ -138,6 +160,22 @@ final class Config
         'features' => [
             /** Active, ou non, la gestion des techniciens. */
             'technicians' => true,
+
+            /**
+             * Active, ou non, le e-invoicing / e-reporting des factures électroniques.
+             * Les paiements seront aussi e-reportés lorsque ceci est attendu
+             * dans le pays de l'organisation exploitant l'application.
+             *
+             * `null` (défaut) : La valeur est déduite dynamiquement du pays de
+             * l'organisation, à savoir active dès que la facturation électronique y
+             * est obligatoire pour toutes les entreprises
+             *
+             * Attention, cette option n'est prise en charge que dans une quantité
+             * limité de pays, veuillez consulter la documentation pour plus d'informations.
+             *
+             * /!\ Ceci nécessite un abonnement actif à Loxya ou Loxya Cloud.
+             */
+            'e-invoicing' => null,
         ],
 
         //
@@ -285,6 +323,19 @@ final class Config
             'paymentTermDays' => 15,
 
             /**
+             * Mode de transmission électronique des factures.
+             * (uniquement si la facturation électronique est activée)
+             *
+             * Peut valoir:
+             * - `AUTO` : Le e-invoicing ou e-reporting des factures est transmis
+             *            automatiquement (une facture non transmise est en erreur).
+             * - `MANUAL` : La transmission est déclenchée à la main, depuis l'interface.
+             *
+             * /!\ Ceci nécessite un abonnement actif à Loxya ou Loxya Cloud.
+             */
+            'transmissionMode' => InvoiceTransmissionMode::AUTO,
+
+            /**
              * Moyens de pairement.
              *
              * Un tableau contenant une liste de moyen en clé (correspond à l'énumération
@@ -299,6 +350,7 @@ final class Config
              *      - `holder` : Nom du titulaire du compte (par défaut: Raison sociale de l'organisation).
              *      - `iban` : IBAN du compte bancaire.
              *      - `bic` : Code BIC / SWIFT du compte bancaire.
+             *      - `bank` : Nom de la banque (optionnel).
              */
             'paymentMethods' => [],
 
@@ -434,6 +486,46 @@ final class Config
             ],
         ],
 
+        //
+        // - Configuration du suivi des erreurs.
+        //
+
+        'monitoring' => [
+            /** Les erreurs de l'application sont-elles remontées ? */
+            'enabled' => false,
+
+            /**
+             * Le driver à utiliser pour la remontée des erreurs.
+             *
+             * Valeurs possibles : `loxya` ou `sentry`.
+             *
+             * /!\ Le driver `loxya` nécessite un abonnement actif à Loxya ou Loxya Cloud.
+             */
+            'driver' => 'loxya',
+
+            /**
+             * Le DSN du projet Sentry (ou compatible) auquel remonter les erreurs.
+             *
+             * Note : Cette configuration n'est utilisée que si le driver utilisé est `sentry`.
+             */
+            'dsn' => null,
+        ],
+
+        //
+        // - Configuration des notifications par e-mail.
+        //
+
+        'notifications' => [
+            /**
+             * Notifications des anomalies de transmission électronique des
+             * factures, envoyées aux administrateurs et superviseurs.
+             */
+            'reporting' => [
+                /** Ce type de notification est-il activé ? */
+                'enabled' => true,
+            ],
+        ],
+
         /**
          * Unités des mesures utilisées dans l'application.
          */
@@ -452,16 +544,20 @@ final class Config
         'colorSwatches' => null,
     ];
 
-    public const JSON_OPTIONS =
+    public const int JSON_OPTIONS = (
         JSON_PRETTY_PRINT |
         JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES;
+        JSON_UNESCAPED_SLASHES |
+        JSON_HEX_TAG |
+        JSON_HEX_AMP
+    );
 
-    private const SCHEMA = [
+    private const array SCHEMA = [
         'baseUrl' => 'string',
         'mainCountry' => 'string',
         'enableCORS?' => 'bool',
         'JWTSecret' => 'string',
+        'integritySecret' => 'string',
         'sessionExpireHours?' => 'int',
         'maxItemsPerPage?' => 'int',
         'returnPolicy' => ReturnPolicy::class,
@@ -484,10 +580,11 @@ final class Config
         ],
         'invoices?' => [
             'routingIdentifier?' => 'string',
+            'transmissionMode?' => InvoiceTransmissionMode::class,
         ],
     ];
 
-    public const ALLOWED_FILE_TYPES = [
+    public const array ALLOWED_FILE_TYPES = [
         'application/pdf',
         'application/zip',
         'application/x-rar-compressed',
@@ -507,25 +604,25 @@ final class Config
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ];
 
-    public const ALLOWED_IMAGE_TYPES = [
+    public const array ALLOWED_IMAGE_TYPES = [
         'image/jpeg',
         'image/png',
         'image/webp',
         'image/svg+xml',
     ];
 
-    /** @var string|null La version de l'application, mise en "cache". */
-    private static $versionCached;
+    /** @var ?string La version de l'application, mise en "cache". */
+    private static ?string $versionCached = null;
 
-    /** @var array La configuration, mise en "cache". */
-    private static $configCached;
+    /** @var ?array La configuration, mise en "cache". */
+    private static ?array $configCached = null;
 
     /**
      * @var array|null En environnement de test, plutôt que d'utiliser un
      *                 vrai fichier, cette variable sera utilisée pour stocker
      *                 la configuration.
      */
-    private static $testConfig = null;
+    private static array|null $testConfig = null;
 
     /**
      * Permet de vérifier si une clé de configuration est définie.
@@ -595,7 +692,7 @@ final class Config
      *
      * @return string L'environnement courant, parmi `development`, `production` ou `test`.
      */
-    public static function getEnv(bool $envOnly = false)
+    public static function getEnv(bool $envOnly = false): string
     {
         $env = env('APP_ENV');
         if (!$envOnly && $env === null) {
@@ -608,11 +705,11 @@ final class Config
     }
 
     /**
-     * Retourne la version complète de la version de l'application (e.g. `1.0.0-premium`).
+     * Retourne la version complète de la version de l'application (e.g. `1.0.0`).
      *
      * @return string La version complète de l'application.
      */
-    public static function getVersion()
+    public static function getVersion(): string
     {
         if (!static::$versionCached) {
             static::$versionCached = trim(file_get_contents(SRC_FOLDER . DS . 'VERSION'));
@@ -627,7 +724,7 @@ final class Config
      */
     public static function getVersionNumber(): string
     {
-        return Str::chopEnd(static::getVersion(), '-premium');
+        return static::getVersion();
     }
 
     /**
@@ -641,6 +738,27 @@ final class Config
             return null;
         }
         return static::get('since');
+    }
+
+    /**
+     * Retourne le secret de signature des jetons (notamment JWT).
+     *
+     * @return string La secret de signature des jetons.
+     *
+     * @throws \LogicException Si aucun secret n'est configuré.
+     */
+    public static function getTokenSecret(): string
+    {
+        $secret = static::get('JWTSecret');
+        if ($secret === null) {
+            throw new \LogicException('Token secret should be defined.');
+        }
+
+        // - NOTE: Les tokens doivent contenir au moins 32 octets (256 bits),
+        //         on dérive donc un token suffisamment long pour les secrets trop court,
+        //         afin de rester compatible avec les installations dont le secret
+        //         configuré est antérieur à cette contrainte.
+        return strlen($secret) >= 32 ? $secret : hash('sha256', $secret);
     }
 
     /**
@@ -762,6 +880,25 @@ final class Config
     }
 
     /**
+     * Récupère les identifiants permettant de s'authentifier auprès de Loxya Cloud.
+     *
+     * @return array{ key: string, secret: string }|null Les identifiants Cloud, ou `null`
+     *                                                   si l'instance n'a pas d'abonnement lié.
+     */
+    public static function getCloudCredentials(): array|null
+    {
+        $credentials = [];
+        foreach (['key', 'secret'] as $keyName) {
+            $value = self::get(sprintf('cloud.%s', $keyName));
+            if (!is_string($value) || $value === '') {
+                return null;
+            }
+            $credentials[$keyName] = $value;
+        }
+        return $credentials;
+    }
+
+    /**
      * Permet de récupérer le pays d'utilisation principal de l'application.
      *
      * @return Country Le pays d'utilisation principal.
@@ -796,6 +933,16 @@ final class Config
     public static function getOrganizationCountry(): Country
     {
         return self::getOrganizationAddress()->getCountry();
+    }
+
+    /**
+     * L'identité de l'organisation a-t-elle été authentifiée (KYC / KYB) ?
+     *
+     * @return bool `true` si l'identité a été authentifiée, `false` sinon.
+     */
+    public static function isOrganizationIdentityVerified(): bool
+    {
+        return container(Cloud::class)->hasVerifiedIdentity();
     }
 
     /**
@@ -844,6 +991,16 @@ final class Config
         return Config::getBaseUri()->getScheme() === 'https';
     }
 
+    /**
+     * Un abonnement actif à Loxya / Loxya Cloud est-il disponible ?
+     *
+     * @return bool `true` si un abonnement est actif, `false` sinon.
+     */
+    public static function hasSubscription(): bool
+    {
+        return container(Cloud::class)->hasSubscription();
+    }
+
     // ------------------------------------------------------
     // -
     // -    Config storage related.
@@ -865,7 +1022,7 @@ final class Config
             return true;
         }
 
-        if (static::getEnv(true) === 'test') {
+        if (static::getEnv(envOnly: true) === 'test') {
             return static::$testConfig !== null;
         }
 
@@ -904,7 +1061,7 @@ final class Config
 
         static::$configCached = null;
 
-        if (static::getEnv(true) === 'test') {
+        if (static::getEnv(envOnly: true) === 'test') {
             static::$testConfig = $customConfig;
             return;
         }
@@ -927,7 +1084,7 @@ final class Config
      */
     public static function deleteCustomConfig(): void
     {
-        if (static::getEnv(true) === 'test') {
+        if (static::getEnv(envOnly: true) === 'test') {
             static::$testConfig = null;
             return;
         }
@@ -954,7 +1111,7 @@ final class Config
             throw new \RuntimeException('Configuration file is missing.');
         }
 
-        if (static::getEnv(true) !== 'test') {
+        if (static::getEnv(envOnly: true) !== 'test') {
             $fileContent = @file_get_contents(static::FILE);
             if ($fileContent === false) {
                 throw new \RuntimeException('Unable to read the config file.');
@@ -1027,6 +1184,12 @@ final class Config
             $config['currency'] = $config['currency']['iso'] ?? null;
         }
 
+        // - Rétro-compatibilité: Secret JWT trop court (au moins 32 octets).
+        $rawSecret = $config['JWTSecret'] ?? null;
+        if (is_string($rawSecret) && strlen($rawSecret) < 32) {
+            $config['JWTSecret'] = hash('sha256', $rawSecret);
+        }
+
         // - Rétro-compatibilité: `'companyData' => ['country' => 'France']`.
         $rawCountry = Arr::get($config, 'companyData.country');
         $hasLegacyCountry = (
@@ -1096,6 +1259,19 @@ final class Config
             unset($config['companyData']);
         }
 
+        // - Rétro-compatibilité: `'instanceId'` => `'instance' => ['id']` => `'cloud' => ['key']`.
+        if (Arr::has($config, 'instanceId') && !Arr::has($config, 'instance.id')) {
+            Arr::set($config, 'instance.id', Arr::pull($config, 'instanceId'));
+        }
+        foreach (['id' => 'key', 'secret' => 'secret'] as $legacyField => $field) {
+            $legacyPath = sprintf('instance.%s', $legacyField);
+            $path = sprintf('cloud.%s', $field);
+            if (Arr::has($config, $legacyPath) && !Arr::has($config, $path)) {
+                Arr::set($config, $path, Arr::get($config, $legacyPath));
+            }
+        }
+        Arr::forget($config, ['instanceId', 'instance']);
+
         // - Rétro-compatibilité: `'legacy' => ['companyData']` => `'legacy' => ['organization']`.
         if (Arr::has($config, 'legacy.companyData')) {
             Arr::set($config, 'legacy.organization', Arr::pull($config, 'legacy.companyData'));
@@ -1108,6 +1284,11 @@ final class Config
             'db.charset',
             'db.collation',
         ]);
+
+        // - Clé de scellement, pour les installations antérieures à sa mise en place.
+        if (($config['integritySecret'] ?? null) === null) {
+            $config['integritySecret'] = Str::random(64);
+        }
 
         // - Données legacy.
         $legacyData = [
@@ -1138,7 +1319,17 @@ final class Config
      */
     public static function isOutdated(): bool
     {
-        return static::customConfigExists() && !static::isValid();
+        if (!static::customConfigExists()) {
+            return false;
+        }
+
+        $currentConfig = static::getCustomConfig();
+        $hasOutdatedConfig = Arr::hasAny($currentConfig, [
+            'instanceId',
+            'instance',
+        ]);
+
+        return !static::isValid() || $hasOutdatedConfig;
     }
 
     /**

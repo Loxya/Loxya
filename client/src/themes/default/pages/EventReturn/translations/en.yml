@@ -32,15 +32,15 @@ statuses:
 
 alerts:
     not-saved-yet: Please note that this return inventory has not yet been saved!
-    not-finished-yet: >-
-        This event is not yet finished, you can start its inventory,
-        but you cannot terminate it.
     all-material-returned:
         "Congratulations! All materials were returned for this event.\n
         You can now click on \"Terminate inventory\" button."
-    all-material-returned-draft:
-        "Congratulations! All materials marked as returned for this event.\n
-        You will be able to mark the inventory as finished when the event has ended."
+
+incomplete-inventory-help:
+    "This inventory cannot be terminated until all units of
+    unitary material have been assigned.
+    \n\n
+    Assign them from the empty slots in the material list."
 
 actions:
     update-materials: Update event material

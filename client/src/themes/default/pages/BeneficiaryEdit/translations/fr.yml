@@ -2,13 +2,16 @@ title-create: Nouveau bénéficiaire
 title-edit-simple: Modifier le bénéficiaire
 title-edit: "Modifier le bénéficiaire «\_{name}\_»"
 
-help-reference: >-
-    Peut contenir un numéro client ou adhérent pour votre gestion interne, qui
-    apparaîtra sur les fiches de sorties, les devis et les factures. Il doit
-    être unique.
-
-type-to-search-company: Entrez le nom d'une société...
+new-company: Nouvelle société
+company-placeholder: Rechercher une société...
 user-account: Compte utilisateur
 existing-user-help: "Pour modifier ou supprimer l'utilisateur lié à ce bénéficiaire, rendez-vous dans la partie «\_Utilisateurs\_»."
+
+reference:
+    label: Référence
+    help: >-
+        Peut contenir un numéro client ou adhérent pour votre gestion interne, qui
+        apparaîtra sur les fiches de sorties, les devis et les factures. Il doit
+        être unique.
 
 saved: Bénéficiaire sauvegardé.

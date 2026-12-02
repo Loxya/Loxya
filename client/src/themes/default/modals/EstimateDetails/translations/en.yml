@@ -15,7 +15,13 @@ expiry-date:
     fixed: Expiry Date
     delay: Validity
 
+tooltips:
+    buyer-not-invoiceable:
+        "This beneficiary's billing information is incomplete or invalid. Complete their
+        record to be able to issue an invoice."
+
 actions:
+    edit: Edit the estimate
     create-invoice: Create an invoice from this estimate
     finalize: Finalize the estimate
     delete: Delete estimate
@@ -41,13 +47,23 @@ modals:
         created: The invoice has been created successfully.
 
         confirm-no-draft:
-            prepayment: >-
-                The prepayment invoice will be created directly (without going through
-                the draft step). Do you want to continue?
+            prepayment:
+                without-transmission:
+                    The prepayment invoice will be created directly (without going through
+                    the draft step). Do you want to continue?
+                with-transmission:
+                    The prepayment invoice will be created directly (without going through
+                    the draft step) and will automatically trigger the transmissions
+                    required by electronic invoicing. Do you want to continue?
 
-            balance: >-
-                The invoice will be created directly (without going through the
-                draft step). Do you want to continue?
+            balance:
+                without-transmission:
+                    The invoice will be created directly (without going through the
+                    draft step). Do you want to continue?
+                with-transmission:
+                    The invoice will be created directly (without going through the
+                    draft step) and will automatically trigger the transmissions required
+                    by electronic invoicing. Do you want to continue?
 
         type-choice:
             prepayment:

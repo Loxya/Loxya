@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Tests\Observers;
 
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Carbon;
 use Loxya\Models\Enums\Group;
 use Loxya\Models\User;
 use Loxya\Services\Cache;
@@ -16,10 +16,8 @@ final class UserTest extends TestCase
     {
         static::setNow(Carbon::create(2025, 05, 03, 12, 30, 0));
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $setCodeCache = static function (string $email, string|null $code) use ($cache) {
+        $setCodeCache = static function (string $email, string|null $code) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
 
             $now = CarbonImmutable::now();
@@ -61,10 +59,8 @@ final class UserTest extends TestCase
     {
         static::setNow(Carbon::create(2025, 05, 03, 12, 30, 0));
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $setCodeCache = static function (string $email, string|null $code) use ($cache) {
+        $setCodeCache = static function (string $email, string|null $code) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
 
             $now = CarbonImmutable::now();
@@ -112,10 +108,7 @@ final class UserTest extends TestCase
         $this->assertTrue($cache3()->isHit());
 
         // - On change le groupe vers `administration`.
-        $user = tap($user, static function ($user) {
-            $user->group = Group::ADMINISTRATION;
-            $user->save();
-        });
+        $user->update(['group' => Group::ADMINISTRATION]);
 
         // - Le cache doit avoir été supprimé.
         $this->assertFalse($cache3()->isHit());
@@ -125,10 +118,8 @@ final class UserTest extends TestCase
     {
         static::setNow(Carbon::create(2025, 05, 03, 12, 30, 0));
 
-        /** @var Cache $cache */
-        $cache = container('cache');
-
-        $setCodeCache = static function (string $email, string|null $code) use ($cache) {
+        $setCodeCache = static function (string $email, string|null $code) {
+            $cache = container(Cache::class);
             $codeCacheKey = sprintf('password-reset.code.%s', md5($email));
 
             $now = CarbonImmutable::now();

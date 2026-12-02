@@ -1,6 +1,7 @@
 {% set company = beneficiary.company %}
 {% set hasLegalNumbers = (
     company.registration_id is not empty or
+    (company.is_association and company.association_identifier is not empty) or
     company.vat_number is not empty
 ) %}
 <div class="spaceBottom2">
@@ -30,6 +31,11 @@
         {%- set registrationIdScheme = company.country.getCompanyIdentifierScheme(company.registration_id) -%}
         {%- set registrationIdTranslationKey = 'business-registration-id.' ~ (registrationIdScheme ? registrationIdScheme.value : 'generic') -%}
         {{ __(registrationIdTranslationKey, company.registration_id, __('business-registration-id.generic', company.registration_id)) }}<br />
+    {% endif %}
+    {% if company.is_association and company.association_identifier is not empty %}
+        {%- set associationIdScheme = company.country.getAssociationIdentifierScheme(company.association_identifier) -%}
+        {%- set associationIdTranslationKey = 'association-identifier.' ~ (associationIdScheme ? associationIdScheme.value : 'generic') -%}
+        {{ __(associationIdTranslationKey, company.association_identifier, __('association-identifier.generic', company.association_identifier)) }}<br />
     {% endif %}
     {% if company.vat_number is not empty %}
         {%- set vatNumberTranslationKey = 'vat-number.' ~ (company.country.code ?? 'generic') -%}

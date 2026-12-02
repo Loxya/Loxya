@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
-import conf from '../index.js';
+import config from '../index.js';
 
 const resolve = (packagePath) => fileURLToPath(
     import.meta.resolve(packagePath),
@@ -12,7 +12,7 @@ export default () => {
 
     // - Serializers.
     const serializersFiles = [];
-    const serializersDir = path.resolve(conf.rootPath, 'tests/setup/serializers/');
+    const serializersDir = path.resolve(config.rootPath, 'tests/setup/serializers/');
     if (fs.existsSync(serializersDir)) {
         fs.readdirSync(serializersDir).forEach((file) => {
             if (fs.statSync(path.join(serializersDir, file)).isFile()) {
@@ -22,7 +22,7 @@ export default () => {
     }
 
     return {
-        rootDir: conf.rootPath,
+        rootDir: config.rootPath,
         collectCoverageFrom: [
             'src/**/*.{js,ts}',
             '!src/**/{layouts,components,modals,pages}/**/index.js',
@@ -47,7 +47,7 @@ export default () => {
             '^(?!.*\\.(js|mjs|cjs|ts|mts|cts|tsx|scss|json)$)': resolve('./transforms/file.js'),
         },
         transformIgnorePatterns: ['[/\\\\]node_modules[/\\\\].+\\.(js|cts|mjs|ts|cts|mts|tsx)$'],
-        moduleDirectories: ['node_modules', conf.nodeModulesPath],
+        moduleDirectories: ['node_modules', config.nodeModulesPath],
         moduleFileExtensions: ['js', 'mjs', 'cjs', 'ts', 'tsx', 'mts', 'cts', 'json'],
         moduleNameMapper: {
             '^@/(.*)$': '<rootDir>/src/$1',

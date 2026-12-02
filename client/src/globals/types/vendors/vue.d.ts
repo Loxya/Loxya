@@ -2,8 +2,13 @@ import 'vue';
 
 import type Requester from '@/utils/requester';
 import type { ModalApi } from '@/components/Modal/plugin';
-import type { ComponentPublicInstance, ExtractDefaultPropTypes, InjectionKey, markRaw } from 'vue';
 import type { ComponentOptionsBase, MethodOptions } from 'vue/types/v3-component-options';
+import type {
+    markRaw,
+    InjectionKey,
+    ComponentPublicInstance,
+    ExtractDefaultPropTypes,
+} from 'vue';
 
 declare module 'vue' {
     // eslint-disable-next-line @typescript-eslint/no-restricted-types
@@ -69,5 +74,9 @@ declare module 'vue/types/vue' {
     interface Vue {
         $http: Requester;
         $modal: ModalApi;
+    }
+
+    interface VueConstructor {
+        modal: ModalApi;
     }
 }

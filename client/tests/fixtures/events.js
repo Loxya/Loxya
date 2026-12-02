@@ -34,6 +34,7 @@ const data = [
         materials_count: 3,
         currency: 'EUR',
         total_without_global_discount: '422.54',
+        global_discount_base: '422.54',
         global_discount_rate: '10.0000',
         global_discount_breakdown: [
             {
@@ -51,11 +52,22 @@ const data = [
         global_tax_regime: null,
         global_tax_exemption_code: null,
         global_tax_exemption_reason: null,
+        global_tax_breakdown: null,
         total_taxes: [
             {
                 type: TaxRegime.STANDARD,
                 value: '20.000',
                 base: '380.29',
+                breakdown: {
+                    service: {
+                        base: '380.29',
+                        total: '76.06',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
                 total: '76.06',
             },
         ],
@@ -64,6 +76,7 @@ const data = [
         total_weight: '33.9',
         is_confirmed: false,
         is_archived: false,
+        is_editable: false,
         is_billable: true,
         is_departure_inventory_done: true,
         departure_inventory_datetime: '2018-12-16 15:35:00',
@@ -149,7 +162,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(1),
+                    ...materials.withContext(1),
                     degressive_rate: '1.00',
                     rental_price_period: '300.00',
                 }),
@@ -180,7 +193,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: `Le matériel n'est pas en très bon état.`,
                 material: () => ({
-                    ...materials.withContextExcerpt(2),
+                    ...materials.withContext(2),
                     degressive_rate: '2.00',
                     rental_price_period: '51.00',
                 }),
@@ -211,7 +224,7 @@ const data = [
                 quantity_returned_broken: 1,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(4),
+                    ...materials.withContext(4),
                     degressive_rate: '1.75',
                     rental_price_period: '27.91',
                 }),
@@ -219,11 +232,11 @@ const data = [
         ],
         extras: [],
         invoices: [
-            invoices.default(1),
+            () => invoices.default(1),
         ],
         estimates: [
-            estimates.default(2),
-            estimates.default(1),
+            () => estimates.default(2),
+            () => estimates.default(1),
         ],
         note: null,
         author: users.default(1),
@@ -251,6 +264,7 @@ const data = [
         materials_count: 5,
         currency: 'EUR',
         total_without_global_discount: '2192.33',
+        global_discount_base: '2192.33',
         global_discount_rate: '0.0000',
         global_discount_breakdown: [],
         total_global_discount: '0.00',
@@ -258,29 +272,61 @@ const data = [
         global_tax_regime: null,
         global_tax_exemption_code: null,
         global_tax_exemption_reason: null,
+        global_tax_breakdown: null,
         total_taxes: [
             {
                 type: TaxRegime.STANDARD,
                 value: '20.000',
                 base: '1880.33',
+                breakdown: {
+                    service: {
+                        base: '1880.33',
+                        total: '376.07',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
                 total: '376.07',
             },
             {
                 type: TaxRegime.STANDARD,
                 value: '5.500',
                 base: '310.00',
+                breakdown: {
+                    service: {
+                        base: '310.00',
+                        total: '17.05',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
                 total: '17.05',
             },
             {
                 type: TaxRegime.EXEMPTED,
                 reason: [VatExemptionCodeEu.VATEX_EU_79_C],
                 base: '2.00',
+                breakdown: {
+                    service: {
+                        base: '2.00',
+                        total: '0.00',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
             },
         ],
         total_with_taxes: '2585.45',
         total_replacement: '58899.80',
         total_weight: '89.3',
         is_archived: false,
+        is_editable: false,
         is_billable: true,
         is_confirmed: false,
         has_materials: true,
@@ -332,7 +378,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: `Validé avec le client.`,
                 material: () => ({
-                    ...materials.withContextExcerpt(2),
+                    ...materials.withContext(2),
                     degressive_rate: '2.00',
                     rental_price_period: '51.00',
                 }),
@@ -363,7 +409,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(1),
+                    ...materials.withContext(1),
                     degressive_rate: '1.00',
                     rental_price_period: '300.00',
                 }),
@@ -442,6 +488,7 @@ const data = [
         has_not_returned_materials: null,
         has_unassigned_mandatory_positions: null,
         is_archived: true,
+        is_editable: false,
         is_billable: false,
         is_confirmed: false,
         is_departure_inventory_done: true,
@@ -468,7 +515,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(5),
+                    ...materials.withContext(5),
                     degressive_rate: '1.00',
                     rental_price_period: '0.50',
                 }),
@@ -486,7 +533,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(3),
+                    ...materials.withContext(3),
                     degressive_rate: '1.75',
                     rental_price_period: '6.13',
                 }),
@@ -504,7 +551,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(2),
+                    ...materials.withContext(2),
                     degressive_rate: '2.00',
                     rental_price_period: '51.00',
                 }),
@@ -540,6 +587,7 @@ const data = [
         total_replacement: '115499.98',
         total_weight: '34.1',
         is_archived: false,
+        is_editable: true,
         is_billable: false,
         is_confirmed: false,
         is_departure_inventory_done: false,
@@ -571,7 +619,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(6),
+                    ...materials.withContext(6),
                     degressive_rate: '30.93',
                     rental_price_period: '1546.19',
                 }),
@@ -589,7 +637,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(1),
+                    ...materials.withContext(1),
                     degressive_rate: '1.00',
                     rental_price_period: '300.00',
                 }),
@@ -607,7 +655,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(7),
+                    ...materials.withContext(7),
                     degressive_rate: '30.75',
                     rental_price_period: '9225.00',
                 }),
@@ -643,6 +691,7 @@ const data = [
         total_replacement: '17000.00',
         total_weight: '0.0',
         is_archived: false,
+        is_editable: true,
         is_billable: false,
         is_confirmed: false,
         is_departure_inventory_done: false,
@@ -674,7 +723,7 @@ const data = [
                 quantity_returned_broken: null,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(8),
+                    ...materials.withContext(8),
                     degressive_rate: '1.00',
                     rental_price_period: '1500.00',
                 }),
@@ -712,6 +761,7 @@ const data = [
         total_replacement: '0.00',
         total_weight: '0.0',
         is_archived: false,
+        is_editable: true,
         is_billable: false,
         is_confirmed: false,
         is_departure_inventory_done: false,
@@ -758,6 +808,7 @@ const data = [
         materials_count: 7,
         currency: 'EUR',
         total_without_global_discount: '3353.62',
+        global_discount_base: '3353.62',
         global_discount_rate: '0.0000',
         global_discount_breakdown: [],
         total_global_discount: '0.00',
@@ -765,11 +816,22 @@ const data = [
         global_tax_regime: null,
         global_tax_exemption_code: null,
         global_tax_exemption_reason: null,
+        global_tax_breakdown: null,
         total_taxes: [
             {
                 type: TaxRegime.STANDARD,
                 value: '20.000',
                 base: '3353.62',
+                breakdown: {
+                    service: {
+                        base: '3353.62',
+                        total: '670.72',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
                 total: '670.72',
             },
         ],
@@ -777,6 +839,7 @@ const data = [
         total_replacement: '99099.98',
         total_weight: '64.6',
         is_archived: false,
+        is_editable: true,
         is_billable: true,
         is_confirmed: true,
         is_departure_inventory_done: false,
@@ -828,7 +891,7 @@ const data = [
                 quantity_returned_broken: 1,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(6),
+                    ...materials.withContext(6),
                     degressive_rate: '3.25',
                     rental_price_period: '162.47',
                 }),
@@ -859,7 +922,7 @@ const data = [
                 quantity_returned_broken: 0,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(1),
+                    ...materials.withContext(1),
                     degressive_rate: '1.00',
                     rental_price_period: '300.00',
                 }),
@@ -890,7 +953,7 @@ const data = [
                 quantity_returned_broken: 1,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(4),
+                    ...materials.withContext(4),
                     degressive_rate: '3.25',
                     rental_price_period: '51.84',
                 }),
@@ -921,7 +984,7 @@ const data = [
                 quantity_returned_broken: null,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(7),
+                    ...materials.withContext(7),
                     degressive_rate: '3.00',
                     rental_price_period: '900.00',
                 }),
@@ -973,6 +1036,7 @@ const data = [
         total_replacement: '1000.00',
         total_weight: '4.8',
         is_archived: false,
+        is_editable: true,
         is_billable: false,
         is_confirmed: false,
         is_departure_inventory_done: false,
@@ -1004,7 +1068,7 @@ const data = [
                 quantity_returned_broken: null,
                 departure_comment: null,
                 material: () => ({
-                    ...materials.withContextExcerpt(6),
+                    ...materials.withContext(6),
                     degressive_rate: '22.63',
                     rental_price_period: '1131.27',
                 }),
@@ -1016,6 +1080,134 @@ const data = [
         author: users.default(1),
         created_at: '2024-02-12 18:02:29',
         updated_at: '2024-02-14 14:22:36',
+    },
+    {
+        id: 9,
+        reference: null,
+        title: 'Gala de bienfaisance 2025',
+        description: null,
+        location: 'Nantes',
+        manager: () => users.default(1),
+        color: null,
+        mobilization_period: {
+            start: '2025-09-01 00:00:00',
+            end: '2025-09-03 00:00:00',
+            isFullDays: false,
+        },
+        operation_period: {
+            start: '2025-09-01',
+            end: '2025-09-02',
+            isFullDays: true,
+        },
+        materials_count: 0,
+        currency: 'EUR',
+        total_without_global_discount: '800.00',
+        global_discount_base: '1000.00',
+        global_discount_rate: '5.0000',
+        global_discount_breakdown: [
+            {
+                base: '1000.00',
+                value: '50.00',
+                total: '950.00',
+                tax: {
+                    type: TaxRegime.STANDARD,
+                    value: '20.000',
+                },
+            },
+        ],
+        total_global_discount: '50.00',
+        total_without_taxes: '750.00',
+        global_tax_regime: null,
+        global_tax_exemption_code: null,
+        global_tax_exemption_reason: null,
+        global_tax_breakdown: null,
+        total_taxes: [
+            {
+                type: TaxRegime.STANDARD,
+                value: '20.000',
+                base: '750.00',
+                breakdown: {
+                    service: {
+                        base: '750.00',
+                        total: '150.00',
+                    },
+                    goods: {
+                        base: '0.00',
+                        total: '0.00',
+                    },
+                },
+                total: '150.00',
+            },
+        ],
+        total_with_taxes: '900.00',
+        total_replacement: '0.00',
+        total_weight: '0.000',
+        is_archived: false,
+        is_editable: true,
+        is_billable: true,
+        is_confirmed: true,
+        is_departure_inventory_done: false,
+        departure_inventory_datetime: null,
+        departure_inventory_author: null,
+        is_return_inventory_started: false,
+        is_return_inventory_done: false,
+        return_inventory_datetime: null,
+        return_inventory_author: null,
+        has_materials: false,
+        has_missing_materials: false,
+        has_deleted_materials: false,
+        has_not_returned_materials: null,
+        has_unassigned_mandatory_positions: false,
+        categories: [],
+        parks: [],
+        positions: [],
+        materials: [],
+        extras: [
+            {
+                uuid: 'd1e2f3a4-4c5b-4d6e-8f7a-9b0c1d2e3f4a',
+                is_service: true,
+                description: 'Prestation de sonorisation',
+                quantity: 1,
+                unit_price: '1000.00',
+                total_without_discount: '1000.00',
+                discount_rate: '0.0000',
+                total_discount: '0.00',
+                total_without_taxes: '1000.00',
+                tax_regime: TaxRegime.STANDARD,
+                tax_exemption_code: null,
+                tax_id: 1,
+                taxes: [
+                    { value: '20.000' },
+                ],
+            },
+            {
+                uuid: 'e2f3a4b5-5d6c-4e7f-9a8b-0c1d2e3f4a5b',
+                is_service: true,
+                description: 'Geste commercial',
+                quantity: 1,
+                unit_price: '-200.00',
+                total_without_discount: '-200.00',
+                discount_rate: '0.0000',
+                total_discount: '0.00',
+                total_without_taxes: '-200.00',
+                tax_regime: TaxRegime.STANDARD,
+                tax_exemption_code: null,
+                tax_id: 1,
+                taxes: [
+                    { value: '20.000' },
+                ],
+            },
+        ],
+        beneficiaries: [
+            beneficiaries.default(1),
+        ],
+        technicians: [],
+        estimates: [],
+        invoices: [],
+        note: null,
+        author: users.default(1),
+        created_at: '2025-08-01 09:00:00',
+        updated_at: null,
     },
 ];
 
@@ -1050,6 +1242,7 @@ const asDefault = dataFactory(data, (event) => (
         'is_confirmed',
         'is_billable',
         'is_archived',
+        'is_editable',
         'is_departure_inventory_done',
         'is_return_inventory_done',
         'return_inventory_datetime',
@@ -1070,6 +1263,10 @@ const asDetails = dataFactory(data, (event) => ({
     technicians: event.technicians.map((technician) => (
         { ...technician, technician: technician.technician() }
     )),
+    ...(event.is_billable && {
+        invoices: event.invoices.map((lazyInvoice) => lazyInvoice()),
+        estimates: event.estimates.map((lazyEstimate) => lazyEstimate()),
+    }),
 }));
 
 /** @type {import('./@utils').FactoryReturnType} */
@@ -1086,6 +1283,7 @@ const asBookingExcerpt = dataFactory(data, (event) => ({
         'technicians',
         'is_confirmed',
         'is_archived',
+        'is_editable',
         'is_departure_inventory_done',
         'is_return_inventory_done',
         'return_inventory_datetime',
@@ -1122,6 +1320,7 @@ const asBookingSummary = dataFactory(data, (event) => ({
         'is_confirmed',
         'is_billable',
         'is_archived',
+        'is_editable',
         'is_departure_inventory_done',
         'is_return_inventory_done',
         'return_inventory_datetime',
@@ -1152,6 +1351,10 @@ const asBookingDefault = dataFactory(data, (event) => ({
     technicians: event.technicians.map((technician) => (
         { ...technician, technician: technician.technician() }
     )),
+    ...(event.is_billable && {
+        invoices: event.invoices.map((lazyInvoice) => lazyInvoice()),
+        estimates: event.estimates.map((lazyEstimate) => lazyEstimate()),
+    }),
 }));
 
 export default {

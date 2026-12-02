@@ -12,7 +12,17 @@ final class PdfTest extends TestCase
     public function testAsBinaryString(): void
     {
         $html = file_get_contents(TESTS_FILES_FOLDER . DS . 'pdf.html');
-        $this->assertNotEmpty((new Pdf('test-pdf', $html))->asBinaryString());
+
+        // - Ce test vérifie le rendu réel : on écarte, le temps du
+        //   test, le faux binaire utilisé par le reste des tests.
+        $fakeBinary = $_SERVER['WEASYPRINT_BINARY'];
+        unset($_SERVER['WEASYPRINT_BINARY']);
+        try {
+            $binary = (new Pdf('test-pdf', $html))->asBinaryString();
+        } finally {
+            $_SERVER['WEASYPRINT_BINARY'] = $fakeBinary;
+        }
+        $this->assertNotEmpty($binary);
     }
 
     public function testCreateFromTemplateNotFoundError(): void

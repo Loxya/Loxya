@@ -20,11 +20,10 @@ use Respect\Validation\Validatable;
  */
 abstract class AbstractEnvelope extends AbstractRule
 {
-    /** @var Validatable */
-    private $validatable;
+    private Validatable $validatable;
 
     /** @var mixed[] */
-    private $parameters;
+    private array $parameters;
 
     /**
      * Initializes the rule.
@@ -48,6 +47,7 @@ abstract class AbstractEnvelope extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function reportError($input, array $extraParameters = []): ValidationException
     {
         return parent::reportError($input, $extraParameters + $this->parameters);

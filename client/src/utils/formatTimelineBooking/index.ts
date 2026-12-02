@@ -36,6 +36,14 @@ type FormatOptions = {
      * @default false
      */
     showEventBorrower?: boolean,
+
+    /**
+     * Faut-il conserver la couleur d'origine des bookings passés
+     * dans la timeline (au lieu de les griser) ?
+     *
+     * @default false
+     */
+    keepColorWhenPast?: boolean,
 };
 
 type TimelineBookingFormatter = (
@@ -60,13 +68,18 @@ const formatTimelineBookingEvent = (
 ): TimelineItem => {
     const { isExcerpt, booking, quantity } = context;
     const { title, location, beneficiaries, technicians, manager } = booking;
-    const { showEventLocation = true, showEventBorrower = false } = options;
     const isPast = booking.mobilization_period.isBefore(now);
     const isArchived = booking.is_archived;
     const hasBorrower = beneficiaries.length > 0;
     const mainBeneficiary = hasBorrower
         ? ([...beneficiaries].shift() ?? null)
         : null;
+
+    const {
+        showEventLocation = true,
+        showEventBorrower = false,
+        keepColorWhenPast = false,
+    } = options;
 
     // - Le retour de l'événement est-il actuellement en retard ?
     const isOverdue = (() => {
@@ -279,7 +292,7 @@ const formatTimelineBookingEvent = (
         summary,
         tooltip,
         color: color?.toHexString() ?? null,
-        className: getTimelineBookingClassNames(context, now),
+        className: getTimelineBookingClassNames(context, now, keepColorWhenPast),
     };
 };
 

@@ -4,16 +4,16 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use horstoeko\zugferd\codelists\ZugferdAllowanceCodes;
 use horstoeko\zugferd\codelists\ZugferdTextSubjectCodeQualifiers;
 use horstoeko\zugferd\codelists\ZugferdUnitCodes;
 use horstoeko\zugferd\codelists\ZugferdVatTypeCodes;
 use horstoeko\zugferd\ZugferdProfiles;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -23,6 +23,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Collection as CoreCollection;
 use Loxya\Config\Config;
+use Loxya\Config\Enums\Feature;
+use Loxya\Config\Enums\InvoiceTransmissionMode;
+use Loxya\Console\Command\Sync\ReportingCommand as SyncReportingCommand;
+use Loxya\Contracts\Journalable;
 use Loxya\Contracts\Pdfable;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsCountry;
@@ -33,7 +37,9 @@ use Loxya\Models\Enums\CustomFieldType;
 use Loxya\Models\Enums\EstimateStatus;
 use Loxya\Models\Enums\InvoiceStatus;
 use Loxya\Models\Enums\LegalEntityType;
+use Loxya\Models\Traits\HasUuid;
 use Loxya\Models\Traits\Serializer;
+use Loxya\Services\Cloud;
 use Loxya\Services\I18n;
 use Loxya\Support\Address;
 use Loxya\Support\Addressing\AddressField;
@@ -46,13 +52,20 @@ use Loxya\Support\Data\LegalType\LegalTypeFactory;
 use Loxya\Support\Data\LegalType\LegalTypeInterface;
 use Loxya\Support\Invoicing\BuyerInterface;
 use Loxya\Support\Invoicing\FacturxBuilder;
+use Loxya\Support\Invoicing\InvoiceReportingStatus;
 use Loxya\Support\Invoicing\InvoiceType;
+use Loxya\Support\Invoicing\Journal\EntryType;
 use Loxya\Support\Invoicing\LegalMention;
 use Loxya\Support\Invoicing\PaymentMethod;
+use Loxya\Support\Invoicing\ReportingChannel;
+use Loxya\Support\Invoicing\ReportingMode;
+use Loxya\Support\Invoicing\ReportingProcessType;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatDueDateCode;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeFactory;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Pdf\Document as PdfDocument;
 use Loxya\Support\Pdf\PdfInterface;
 use Loxya\Support\Pdf\RawPdf;
@@ -65,15 +78,22 @@ use Loxya\Support\Xml\Xml;
 use Loxya\Support\Xml\XmlInterface;
 use NumNum\UBL as Ubl;
 use Respect\Validation\Rules as Rule;
+use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Lock\Store\FlockStore;
 
 /**
  * Facture.
  *
  * // - Tax type.
+ * @phpstan-type TaxBreakdown array{
+ *     service: array{ base: Decimal, total: Decimal },
+ *     goods: array{ base: Decimal, total: Decimal }
+ * }
  * @phpstan-type TaxDataSpecial array{
  *     type: value-of<TaxRegime>,
  *     reason: list<string>,
  *     base: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxDataStandard array{
  *     type: value-of<TaxRegime>,
@@ -81,6 +101,7 @@ use Respect\Validation\Rules as Rule;
  *     value: Decimal,
  *     base: Decimal,
  *     total: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxDataLegacy array{
  *     name: string,
@@ -100,7 +121,11 @@ use Respect\Validation\Rules as Rule;
  *     name?: string,
  *     value: Decimal,
  * }
- * @phpstan-type TaxDataDiscount TaxDataSpecialDiscount|TaxDataStandardDiscount
+ * @phpstan-type TaxDataDiscount (
+ *     TaxDataSpecialDiscount |
+ *     TaxDataStandardDiscount |
+ *     TaxDataStandardDiscount[]
+ * )
  * @phpstan-type DiscountData array{
  *    base: Decimal,
  *    value: Decimal,
@@ -143,7 +168,10 @@ use Respect\Validation\Rules as Rule;
  * @property string|null $buyer_reference
  * @property string|null $buyer_legal_name
  * @property bool $buyer_is_public_entity
+ * @property bool $buyer_is_association
+ * @property bool $buyer_is_unregistered
  * @property string|null $buyer_registration_id
+ * @property string|null $buyer_association_identifier
  * @property string|null $buyer_vat_number
  * @property string|null $buyer_service_code
  * @property string|null $buyer_routing_identifier
@@ -169,6 +197,23 @@ use Respect\Validation\Rules as Rule;
  * @property bool|null $booking_is_full_days
  * @property Period|null $booking_period
  * @property bool $is_electronic
+ * @property bool $has_reporting
+ * @property-read ReportingProcessType|null $reporting_process_type
+ * @property-read ReportingChannel|null $reporting_channel
+ * @property-read bool $has_data_reporting_only
+ * @property-read bool $has_external_reporting
+ * @property-read bool $has_payment_reporting
+ * @property-read bool $is_reportable
+ * @property-read bool $is_unreportable
+ * @property-read bool $is_reported
+ * @property bool $is_manually_delivered
+ * @property bool $is_manually_handled
+ * @property-read bool $is_delivered
+ * @property-read bool $is_reporting_rejected
+ * @property-read bool $is_reporting_failed
+ * @property-read bool $has_unreported_payments
+ * @property-read bool $has_failures
+ * @property-read bool $has_issues
  * @property bool $is_prepayment
  * @property-read bool $is_draft
  * @property-read bool $is_obsolete
@@ -176,7 +221,11 @@ use Respect\Validation\Rules as Rule;
  * @property-read bool $is_paid
  * @property-read bool $is_overdue
  * @property-read bool $is_cancelled
+ * @property-read bool $is_cancellable
  * @property bool $is_credit_note
+ * @property-read bool $is_cancellation
+ * @property-read bool $is_refund
+ * @property bool $is_internal
  * @property bool $is_vat_due_on_invoice
  * @property int|null $parent_invoice_id
  * @property-read Invoice|null $parent_invoice
@@ -187,6 +236,7 @@ use Respect\Validation\Rules as Rule;
  * @property Decimal|null $degressive_rate
  * @property Decimal|null $daily_total
  * @property Decimal $total_without_global_discount
+ * @property-read Decimal $global_discount_base
  * @property Decimal $global_discount_rate
  * @property list<DiscountData> $global_discount_breakdown
  * @property Decimal $total_global_discount
@@ -194,6 +244,9 @@ use Respect\Validation\Rules as Rule;
  * @property value-of<TaxRegime>|null $global_tax_regime
  * @property value-of<VatExemptionCodeInterface>|null $global_tax_exemption_code
  * @property string|null $global_tax_exemption_reason
+ * @property-read array|null $raw_global_tax_breakdown
+ * @property TaxBreakdown|null $global_tax_breakdown
+ * @property-read array|null $raw_total_taxes
  * @property list<TaxData>|null $total_taxes
  * @property Decimal $total_with_taxes
  * @property Decimal|null $total_replacement
@@ -203,6 +256,9 @@ use Respect\Validation\Rules as Rule;
  * @property int|null $author_id
  * @property-read User|null $author
  * @property array $metadata
+ * @property-read Invoice|null $childInvoice
+ * @property-read Invoice|null $child_invoice
+ * @property-read InvoiceReporting|null $reporting
  * @property-read CarbonImmutable $created_at
  * @property-read CarbonImmutable|null $updated_at
  * @property-read CarbonImmutable|null $deleted_at
@@ -212,113 +268,142 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, Invoice> $prepayment_invoices
  * @property-read Collection<array-key, Invoice> $prepaymentInvoices
  * @property-read Collection<array-key, InvoicePayment> $payments
+ * @property-read Collection<array-key, InvoiceJournalEntry> $journalEntries
+ * @property-read Collection<array-key, Invoice> $childInvoices
  * @property-read Collection<array-key, Property> $totalisable_properties
- * @property-read Invoice|null $childInvoice
- * @property-read Invoice|null $child_invoice
  *
- * @method static Builder|static search(string|string[] $term)
- * @method static Builder|static withStatus(InvoiceStatus[] | InvoiceStatus $status)
+ * @method static Builder<static> search(string|string[] $term)
+ * @method static Builder<static> withStatus(InvoiceStatus[] | InvoiceStatus $status)
+ * @method static Builder<static> withReportingStatus(InvoiceStatus[] | InvoiceStatus $status)
+ * @method static Builder<static> withoutReportingStatus(InvoiceStatus[] | InvoiceStatus $status)
+ * @method static Builder<static> withFailures(bool $includeHandled = true)
+ * @method static Builder<static> cancelled()
+ * @method static Builder<static> withIssues()
  */
-final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInterface
+#[Table('invoices')]
+final class Invoice extends BaseModel implements Serializable, Pdfable, Journalable, BuyerInterface
 {
+    use HasUuid;
     use Serializer;
     use SoftDeletes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_EXCERPT = 'excerpt';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_EXCERPT = 'excerpt';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
 
-    private const PDF_BASEPATH = (
+    private const string PDF_BASEPATH = (
         DATA_FOLDER . DS . 'invoices'
     );
 
+    /**
+     * Délai maximum, en millisecondes, d'attente de la fin
+     * d'une synchronisation en cours (`sync:reporting`)
+     * avant de déposer une facture.
+     */
+    private const int REPORTING_SYNC_WAIT_TIMEOUT = 10_000; // - 10 secondes.
+
     protected $attributes = [
+        'has_reporting' => false,
         'is_prepayment' => false,
         'is_credit_note' => false,
+        'is_internal' => false,
+        'is_manually_delivered' => false,
+        'is_manually_handled' => false,
+        'buyer_is_public_entity' => false,
+        'buyer_is_association' => false,
+        'buyer_is_unregistered' => false,
     ];
 
     public function __construct(array $attributes = [])
     {
-        $attributes['uuid'] ??= (string) Str::uuid();
         $attributes['format'] ??= BillingFormat::current()->value;
         $attributes['status'] ??= InvoiceStatus::DRAFT->value;
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'uuid' => V::custom([$this, 'checkUuid']),
+            'uuid' => V::custom($this->checkUuid(...)),
             'format' => V::enumValue(BillingFormat::class),
-            'status' => V::custom([$this, 'checkStatus']),
-            'number' => V::custom([$this, 'checkNumber']),
+            'status' => V::custom($this->checkStatus(...)),
+            'number' => V::custom($this->checkNumber(...)),
             'order_number' => V::nullable(V::length(2, 50)),
-            'date' => V::custom([$this, 'checkDate']),
-            'due_date' => V::custom([$this, 'checkDueDate']),
-            'due_delay' => V::custom([$this, 'checkDueDelay']),
+            'date' => V::custom($this->checkDate(...)),
+            'due_date' => V::custom($this->checkDueDate(...)),
+            'due_delay' => V::custom($this->checkDueDelay(...)),
             'seller_legal_name' => V::notEmpty()->length(2, 100),
-            'seller_registration_id' => V::custom([$this, 'checkSellerRegistrationId']),
-            'seller_vat_number' => V::custom([$this, 'checkSellerVatNumber']),
-            'seller_routing_identifier' => V::custom([$this, 'checkSellerRoutingIdentifier']),
-            'seller_legal_type' => V::custom([$this, 'checkSellerLegalType']),
-            'seller_share_capital' => V::custom([$this, 'checkSellerShareCapital']),
-            'seller_activity_code' => V::custom([$this, 'checkSellerActivityCode']),
+            'seller_registration_id' => V::custom($this->checkSellerRegistrationId(...)),
+            'seller_vat_number' => V::custom($this->checkSellerVatNumber(...)),
+            'seller_routing_identifier' => V::custom($this->checkSellerRoutingIdentifier(...)),
+            'seller_legal_type' => V::custom($this->checkSellerLegalType(...)),
+            'seller_share_capital' => V::custom($this->checkSellerShareCapital(...)),
+            'seller_activity_code' => V::custom($this->checkSellerActivityCode(...)),
             'seller_trade_registry_city' => V::nullable(V::stringVal()->length(null, 50)),
-            'seller_street' => V::custom([$this, 'checkSellerStreet']),
-            'seller_additional_street' => V::custom([$this, 'checkSellerAdditionalStreet']),
-            'seller_postal_code' => V::custom([$this, 'checkSellerPostalCode']),
-            'seller_administrative_area' => V::custom([$this, 'checkSellerAdministrativeArea']),
-            'seller_locality' => V::custom([$this, 'checkSellerLocality']),
+            'seller_street' => V::custom($this->checkSellerStreet(...)),
+            'seller_additional_street' => V::custom($this->checkSellerAdditionalStreet(...)),
+            'seller_postal_code' => V::custom($this->checkSellerPostalCode(...)),
+            'seller_administrative_area' => V::custom($this->checkSellerAdministrativeArea(...)),
+            'seller_locality' => V::custom($this->checkSellerLocality(...)),
             'seller_country' => V::notEmpty()->countryCode(),
             'seller_email' => V::nullable(V::email()),
-            'seller_phone' => V::custom([$this, 'checkSellerPhone']),
-            'buyer_id' => V::custom([$this, 'checkBuyerId']),
+            'seller_phone' => V::custom($this->checkSellerPhone(...)),
+            'buyer_id' => V::custom($this->checkBuyerId(...)),
             'buyer_type' => V::enumValue(LegalEntityType::class),
             'buyer_reference' => V::nullable(V::length(null, 191)),
-            'buyer_legal_name' => V::custom([$this, 'checkBuyerLegalName']),
-            'buyer_is_public_entity' => V::custom([$this, 'checkBuyerIsPublicEntity']),
-            'buyer_registration_id' => V::custom([$this, 'checkBuyerRegistrationId']),
-            'buyer_vat_number' => V::custom([$this, 'checkBuyerVatNumber']),
-            'buyer_routing_identifier' => V::custom([$this, 'checkBuyerRoutingIdentifier']),
-            'buyer_first_name' => V::custom([$this, 'checkBuyerFirstName']),
-            'buyer_last_name' => V::custom([$this, 'checkBuyerLastName']),
-            'buyer_street' => V::custom([$this, 'checkBuyerStreet']),
-            'buyer_additional_street' => V::custom([$this, 'checkBuyerAdditionalStreet']),
-            'buyer_postal_code' => V::custom([$this, 'checkBuyerPostalCode']),
-            'buyer_administrative_area' => V::custom([$this, 'checkBuyerAdministrativeArea']),
-            'buyer_locality' => V::custom([$this, 'checkBuyerLocality']),
+            'buyer_legal_name' => V::custom($this->checkBuyerLegalName(...)),
+            'buyer_is_public_entity' => V::custom($this->checkBuyerIsPublicEntity(...)),
+            'buyer_is_association' => V::custom($this->checkBuyerIsAssociation(...)),
+            'buyer_is_unregistered' => V::custom($this->checkBuyerIsUnregistered(...)),
+            'buyer_registration_id' => V::custom($this->checkBuyerRegistrationId(...)),
+            'buyer_association_identifier' => V::custom($this->checkBuyerAssociationIdentifier(...)),
+            'buyer_vat_number' => V::custom($this->checkBuyerVatNumber(...)),
+            'buyer_service_code' => V::nullable(V::length(null, 50)),
+            'buyer_routing_identifier' => V::custom($this->checkBuyerRoutingIdentifier(...)),
+            'buyer_first_name' => V::custom($this->checkBuyerFirstName(...)),
+            'buyer_last_name' => V::custom($this->checkBuyerLastName(...)),
+            'buyer_street' => V::custom($this->checkBuyerStreet(...)),
+            'buyer_additional_street' => V::custom($this->checkBuyerAdditionalStreet(...)),
+            'buyer_postal_code' => V::custom($this->checkBuyerPostalCode(...)),
+            'buyer_administrative_area' => V::custom($this->checkBuyerAdministrativeArea(...)),
+            'buyer_locality' => V::custom($this->checkBuyerLocality(...)),
             'buyer_country' => V::notEmpty()->countryCode(),
             'buyer_email' => V::nullable(V::email()),
-            'buyer_phone' => V::custom([$this, 'checkBuyerPhone']),
-            'booking_type' => V::custom([$this, 'checkBookingType']),
-            'booking_id' => V::custom([$this, 'checkBookingId']),
-            'booking_title' => V::custom([$this, 'checkBookingTitle']),
-            'booking_reference' => V::custom([$this, 'checkBookingReference']),
-            'booking_start_date' => V::custom([$this, 'checkBookingStartDate']),
-            'booking_end_date' => V::custom([$this, 'checkBookingEndDate']),
-            'booking_is_full_days' => V::custom([$this, 'checkBookingIsFullDays']),
+            'buyer_phone' => V::custom($this->checkBuyerPhone(...)),
+            'booking_type' => V::custom($this->checkBookingType(...)),
+            'booking_id' => V::custom($this->checkBookingId(...)),
+            'booking_title' => V::custom($this->checkBookingTitle(...)),
+            'booking_reference' => V::custom($this->checkBookingReference(...)),
+            'booking_start_date' => V::custom($this->checkBookingStartDate(...)),
+            'booking_end_date' => V::custom($this->checkBookingEndDate(...)),
+            'booking_is_full_days' => V::custom($this->checkBookingIsFullDays(...)),
             'is_electronic' => V::boolType(),
-            'is_prepayment' => V::custom([$this, 'checkIsPrepayment']),
-            'is_credit_note' => V::custom([$this, 'checkIsCreditNote']),
+            'has_reporting' => V::custom($this->checkHasReporting(...)),
+            'is_prepayment' => V::custom($this->checkIsPrepayment(...)),
+            'is_credit_note' => V::custom($this->checkIsCreditNote(...)),
+            'is_internal' => V::custom($this->checkIsInternal(...)),
+            'is_manually_delivered' => V::boolType(),
+            'is_manually_handled' => V::custom($this->checkIsManuallyHandled(...)),
             'is_vat_due_on_invoice' => V::boolType(),
-            'parent_estimate_id' => V::custom([$this, 'checkParentEstimateId']),
-            'parent_invoice_id' => V::custom([$this, 'checkParentInvoiceId']),
-            'degressive_rate' => V::custom([$this, 'checkDegressiveRate']),
-            'daily_total' => V::custom([$this, 'checkDailyTotal']),
-            'global_discount_rate' => V::custom([$this, 'checkGlobalDiscountRate']),
-            'global_discount_breakdown' => V::custom([$this, 'checkGlobalDiscountBreakdown']),
-            'total_without_global_discount' => V::custom([$this, 'checkAmount']),
-            'total_global_discount' => V::custom([$this, 'checkAmount'], false),
-            'total_without_taxes' => V::custom([$this, 'checkAmount']),
-            'global_tax_regime' => V::custom([$this, 'checkGlobalTaxRegime']),
-            'global_tax_exemption_code' => V::custom([$this, 'checkGlobalTaxExemptionCode']),
-            'global_tax_exemption_reason' => V::custom([$this, 'checkGlobalTaxExemptionReason']),
-            'total_taxes' => V::custom([$this, 'checkTotalTaxes']),
-            'total_with_taxes' => V::custom([$this, 'checkAmount']),
-            'total_replacement' => V::nullable(V::custom([$this, 'checkAmount'], false)),
+            'parent_estimate_id' => V::custom($this->checkParentEstimateId(...)),
+            'parent_invoice_id' => V::custom($this->checkParentInvoiceId(...)),
+            'degressive_rate' => V::custom($this->checkDegressiveRate(...)),
+            'daily_total' => V::custom($this->checkDailyTotal(...)),
+            'global_discount_rate' => V::custom($this->checkGlobalDiscountRate(...)),
+            'global_discount_breakdown' => V::custom($this->checkGlobalDiscountBreakdown(...)),
+            'total_without_global_discount' => V::custom($this->checkAmount(...)),
+            'total_global_discount' => V::custom($this->checkAmount(...), false),
+            'total_without_taxes' => V::custom($this->checkAmount(...)),
+            'global_tax_regime' => V::custom($this->checkGlobalTaxRegime(...)),
+            'global_tax_exemption_code' => V::custom($this->checkGlobalTaxExemptionCode(...)),
+            'global_tax_exemption_reason' => V::custom($this->checkGlobalTaxExemptionReason(...)),
+            'global_tax_breakdown' => V::custom($this->checkGlobalTaxBreakdown(...)),
+            'total_taxes' => V::custom($this->checkTotalTaxes(...)),
+            'total_with_taxes' => V::custom($this->checkAmount(...)),
+            'total_replacement' => V::nullable(V::custom($this->checkAmount(...), false)),
             'special_mentions' => V::nullable(V::stringType()),
-            'currency' => V::custom([$this, 'checkCurrency']),
+            'currency' => V::custom($this->checkCurrency(...)),
             'lang' => V::nullable(V::in(array_keys(I18n::AVAILABLE_LANGUAGES))),
-            'author_id' => V::custom([$this, 'checkAuthorId']),
-            'metadata' => V::custom([$this, 'checkMetadata']),
+            'author_id' => V::custom($this->checkAuthorId(...)),
+            'metadata' => V::custom($this->checkMetadata(...)),
         ];
     }
 
@@ -328,7 +413,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // -
     // ------------------------------------------------------
 
-    public function checkUuid(mixed $value)
+    protected function checkUuid(mixed $value): mixed
     {
         V::notEmpty()->uuid(4)->check($value);
 
@@ -342,7 +427,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return !$alreadyExists;
     }
 
-    public function checkStatus(mixed $value)
+    protected function checkStatus(mixed $value): mixed
     {
         V::create()
             ->in([
@@ -355,6 +440,24 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         // - Si on est dans un update et que le champ n'a pas changé, on laisse passer.
         if ($this->exists && !$this->isDirty('status')) {
             return true;
+        }
+
+        // - Une facture interne n'a rien à envoyer : son statut n'évolue pas.
+        if ($this->exists && $this->is_internal) {
+            return false;
+        }
+
+        // - Une facture transmise en e-invoicing (statut piloté par la plateforme) ou
+        //   déclarée transmise hors Loxya (statut déduit de cette déclaration) a son
+        //   statut dérivé de sa transmission : Le modifier n'aurait aucun effet, seul
+        //   un passage à "envoyée", qui ne fait que le refléter, reste possible.
+        $reportingMode = $this->exists ? $this->reporting?->mode : null;
+        $isReportingPiloted = (
+            $reportingMode !== null &&
+            $reportingMode !== ReportingMode::EREPORTING->value
+        );
+        if ($isReportingPiloted) {
+            return $value === InvoiceStatus::SENT->value;
         }
 
         if ($value === InvoiceStatus::DRAFT->value) {
@@ -371,13 +474,14 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return !$isPrepayment && !$isCreditNote;
         }
 
-        // - On ne peut pas remettre une facture en "en attente d'envoi"
-        //   si des paiements ont déjà été enregistrés dessus.
-        $payments = collect($this->exists ? $this->payments : []);
-        return $value !== InvoiceStatus::PENDING->value || $payments->isEmpty();
+        // - On ne peut pas remettre une facture en "en attente d'envoi" si des
+        //   paiements ont déjà été enregistrés dessus.
+        return $value === InvoiceStatus::PENDING->value && $this->exists
+            ? $this->payments->isEmpty()
+            : true;
     }
 
-    public function checkDate()
+    protected function checkDate(): mixed
     {
         // - Un brouillon n'a pas de date d'émission.
         $statusRaw = $this->getAttributeUnsafeValue('status');
@@ -386,7 +490,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : V::nullType();
     }
 
-    public function checkNumber(mixed $value)
+    protected function checkNumber(mixed $value): mixed
     {
         // - Un brouillon n'a pas de numéro.
         $statusRaw = $this->getAttributeUnsafeValue('status');
@@ -409,14 +513,16 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return !$alreadyExists ?: 'invoice-number-already-in-use';
     }
 
-    public function checkDueDate(mixed $value)
+    protected function checkDueDate(mixed $value): mixed
     {
         V::nullable(V::date())->check($value);
 
-        // - Si c'est un avoir, pas de délai de paiement.
+        // - Si c'est un avoir ou une facture interne, pas de délai de paiement.
+        $isInternalRaw = $this->getAttributeUnsafeValue('is_internal');
         $isCreditNoteRaw = $this->getAttributeUnsafeValue('is_credit_note');
         $isCreditNote = V::boolType()->validate($isCreditNoteRaw) ? $isCreditNoteRaw : false;
-        if ($isCreditNote) {
+        $isInternal = V::boolType()->validate($isInternalRaw) ? $isInternalRaw : false;
+        if ($isCreditNote || $isInternal) {
             return V::nullType();
         }
 
@@ -449,14 +555,16 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ?: 'due-date-must-be-after-invoice-date';
     }
 
-    public function checkDueDelay(mixed $value)
+    protected function checkDueDelay(mixed $value): mixed
     {
         V::nullable(V::intVal()->min(0))->check($value);
 
-        // - Si c'est un avoir, pas de délai de paiement.
+        // - Si c'est un avoir ou une facture interne, pas de délai de paiement.
+        $isInternalRaw = $this->getAttributeUnsafeValue('is_internal');
         $isCreditNoteRaw = $this->getAttributeUnsafeValue('is_credit_note');
         $isCreditNote = V::boolType()->validate($isCreditNoteRaw) ? $isCreditNoteRaw : false;
-        if ($isCreditNote) {
+        $isInternal = V::boolType()->validate($isInternalRaw) ? $isInternalRaw : false;
+        if ($isCreditNote || $isInternal) {
             return V::nullType();
         }
 
@@ -465,7 +573,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $dueDateRaw === null ?: V::nullType();
     }
 
-    public function checkSellerRegistrationId(mixed $value)
+    protected function checkSellerRegistrationId(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -495,7 +603,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::notEmpty()->registrationId($sellerCountry, preciseOnly: true);
     }
 
-    public function checkSellerVatNumber(mixed $value)
+    protected function checkSellerVatNumber(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -522,12 +630,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::vatNumber($sellerCountryCode);
     }
 
-    public function checkSellerRoutingIdentifier(mixed $value)
+    protected function checkSellerRoutingIdentifier(mixed $value): mixed
     {
         V::nullable(V::stringVal())->check($value);
 
         // - Si la facture n'est pas électronique, pas d'identifiant de routage.
-        $isElectronic = (bool) $this->getAttributeUnsafeValue('is_electronic');
+        $rawIsElectronic = $this->getAttributeUnsafeValue('is_electronic');
+        $isElectronic = V::boolType()->validate($rawIsElectronic) ? $rawIsElectronic : false;
         if (!$isElectronic) {
             return V::nullType();
         }
@@ -561,7 +670,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::notEmpty()->invoiceRoutingIdentifier($sellerCountry);
     }
 
-    public function checkSellerLegalType(mixed $value)
+    protected function checkSellerLegalType(mixed $value): mixed
     {
         V::nullable(V::stringVal())->check($value);
 
@@ -585,7 +694,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ));
     }
 
-    public function checkSellerShareCapital(mixed $value)
+    protected function checkSellerShareCapital(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -601,7 +710,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function checkSellerActivityCode(mixed $value)
+    protected function checkSellerActivityCode(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 30))->check($value);
 
@@ -618,32 +727,32 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::activityCode($sellerCountryCode);
     }
 
-    public function checkSellerStreet()
+    protected function checkSellerStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADDRESS_LINE1,
             );
     }
 
-    public function checkSellerAdditionalStreet()
+    protected function checkSellerAdditionalStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADDRESS_LINE2,
             );
     }
 
-    public function checkSellerPostalCode(mixed $value)
+    protected function checkSellerPostalCode(mixed $value): mixed
     {
         V::create()
             ->nullable(V::length(null, 10))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::POSTAL_CODE,
             )
             ->check($value);
@@ -672,27 +781,27 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::postalCode($sellerCountryCode);
     }
 
-    public function checkSellerAdministrativeArea()
+    protected function checkSellerAdministrativeArea(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADMINISTRATIVE_AREA,
             );
     }
 
-    public function checkSellerLocality()
+    protected function checkSellerLocality(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::LOCALITY,
             );
     }
 
-    public function checkSellerAddressField(mixed $value, AddressField $field)
+    protected function checkSellerAddressField(mixed $value, AddressField $field): mixed
     {
         // - Si la valeur est non nulle, on est bon.
         if ($value !== null) {
@@ -720,7 +829,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ?: 'mandatory-field';
     }
 
-    public function checkSellerPhone(mixed $value)
+    protected function checkSellerPhone(mixed $value): mixed
     {
         V::nullable(V::phone())->check($value);
 
@@ -748,7 +857,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::phone($sellerCountryCode);
     }
 
-    public function checkBuyerId(mixed $value)
+    protected function checkBuyerId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -763,7 +872,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : true;
     }
 
-    public function checkBuyerLegalName(mixed $value)
+    protected function checkBuyerLegalName(mixed $value): mixed
     {
         V::nullable(V::length(2, 191))->check($value);
 
@@ -780,7 +889,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : V::notEmpty();
     }
 
-    public function checkBuyerIsPublicEntity(mixed $value)
+    protected function checkBuyerIsPublicEntity(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -799,7 +908,57 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $rawBuyerType === LegalEntityType::COMPANY->value;
     }
 
-    public function checkBuyerRegistrationId(mixed $value)
+    protected function checkBuyerIsAssociation(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la valeur est `false`, on est de toute façon bons.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Si le type n'est pas valide, on ne peut pas aller plus loin.
+        $rawBuyerType = $this->getAttributeFromArray('buyer_type');
+        if (!V::enumValue(LegalEntityType::class)->validate($rawBuyerType)) {
+            return true;
+        }
+
+        // - Seules les entreprises peuvent être des entités publiques.
+        return $rawBuyerType === LegalEntityType::COMPANY->value;
+    }
+
+    protected function checkBuyerIsUnregistered(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la valeur est `false`, on est de toute façon bons.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Si le type n'est pas valide, on ne peut pas aller plus loin.
+        $rawBuyerType = $this->getAttributeFromArray('buyer_type');
+        if (!V::enumValue(LegalEntityType::class)->validate($rawBuyerType)) {
+            return true;
+        }
+
+        // - Seules les entreprises peuvent être sans immatriculation.
+        if ($rawBuyerType !== LegalEntityType::COMPANY->value) {
+            return false;
+        }
+
+        // - Si on ne peut pas savoir si c'est une entité
+        //   publique, on ne peut pas aller plus loin.
+        $buyerIsPublicEntity = $this->getAttributeUnsafeValue('buyer_is_public_entity');
+        if (!V::boolType()->validate($buyerIsPublicEntity)) {
+            return true;
+        }
+
+        // - Une entité publique est toujours immatriculée.
+        return !$buyerIsPublicEntity;
+    }
+
+    protected function checkBuyerRegistrationId(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -831,6 +990,15 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return true;
         }
 
+        // - Une entité sans immatriculation ne doit pas avoir de numéro d'immatriculation.
+        $rawBuyerIsUnregistered = $this->getAttributeUnsafeValue('buyer_is_unregistered');
+        $buyerIsUnregistered = V::boolType()->validate($rawBuyerIsUnregistered)
+            ? $rawBuyerIsUnregistered
+            : false;
+        if ($buyerIsUnregistered) {
+            return V::nullType();
+        }
+
         // - On regarde si on peut bypass la validation si la valeur est `null`.
         if ($value === null) {
             // - Si le pays du vendeur n'est pas valide, on ne peut pas aller plus loin.
@@ -848,13 +1016,58 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         // - Pour une entité publique, on exige l'identifiant le
         //   plus précis (ex. SIRET en France, pas SIREN).
-        $buyerIsPublicEntity = (bool) $this->getAttributeFromArray('buyer_is_public_entity');
+        $rawBuyerIsPublicEntity = $this->getAttributeUnsafeValue('buyer_is_public_entity');
+        $buyerIsPublicEntity = V::boolType()->validate($rawBuyerIsPublicEntity)
+            ? $rawBuyerIsPublicEntity
+            : false;
         return V::notEmpty()->registrationId($buyerCountryCode, preciseOnly: $buyerIsPublicEntity);
     }
 
-    public function checkBuyerVatNumber(mixed $value)
+    protected function checkBuyerAssociationIdentifier(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - L'identifiant d'association ne concerne que les associations.
+        $rawBuyerIsAssociation = $this->getAttributeUnsafeValue('buyer_is_association');
+        $buyerIsAssociation = V::boolType()->validate($rawBuyerIsAssociation)
+            ? $rawBuyerIsAssociation
+            : false;
+        if (!$buyerIsAssociation) {
+            return V::nullType();
+        }
+
+        // - L'identifiant d'association est facultatif.
+        if ($value === null) {
+            return true;
+        }
+
+        // - Si le pays de l'acheteur n'est pas valide, on ne peut pas aller plus loin.
+        $buyerCountryCode = $this->getAttributeFromArray('buyer_country');
+        if (!V::countryCode()->validate($buyerCountryCode)) {
+            return true;
+        }
+        $buyerCountry = new Country($buyerCountryCode);
+
+        // - Certains pays ne disposent pas d'identifiant d'association.
+        if (!$buyerCountry->hasAssociationIdentifier()) {
+            return V::nullType();
+        }
+
+        return $buyerCountry->isValidAssociationIdentifier($value);
+    }
+
+    protected function checkBuyerVatNumber(mixed $value): mixed
+    {
+        V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - Une entité sans immatriculation ne doit pas avoir de numéro de T.V.A.
+        $rawBuyerIsUnregistered = $this->getAttributeUnsafeValue('buyer_is_unregistered');
+        $buyerIsUnregistered = V::boolType()->validate($rawBuyerIsUnregistered)
+            ? $rawBuyerIsUnregistered
+            : false;
+        if ($buyerIsUnregistered) {
+            return V::nullType();
+        }
 
         // - Si la valeur est vide, on ne va pas plus loin.
         if ($value === null) {
@@ -891,12 +1104,15 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::vatNumber($buyerCountryCode);
     }
 
-    public function checkBuyerRoutingIdentifier(mixed $value)
+    protected function checkBuyerRoutingIdentifier(mixed $value): mixed
     {
         V::nullable(V::stringVal())->check($value);
 
         // - Si la facture n'est pas électronique, pas d'identifiant de routage.
-        $isElectronic = (bool) $this->getAttributeUnsafeValue('is_electronic');
+        $rawIsElectronic = $this->getAttributeUnsafeValue('is_electronic');
+        $isElectronic = V::boolType()->validate($rawIsElectronic)
+            ? $rawIsElectronic
+            : false;
         if (!$isElectronic) {
             return V::nullType();
         }
@@ -909,6 +1125,15 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         // - Si c'est un particulier, il ne doit pas y avoir d'identifiant de routage.
         if ($rawBuyerType === LegalEntityType::INDIVIDUAL->value) {
+            return V::nullType();
+        }
+
+        // - Une entité sans immatriculation n'a pas d'identifiant de routage.
+        $rawBuyerIsUnregistered = $this->getAttributeUnsafeValue('buyer_is_unregistered');
+        $buyerIsUnregistered = V::boolType()->validate($rawBuyerIsUnregistered)
+            ? $rawBuyerIsUnregistered
+            : false;
+        if ($buyerIsUnregistered) {
             return V::nullType();
         }
 
@@ -956,7 +1181,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::notEmpty()->invoiceRoutingIdentifier($buyerCountry);
     }
 
-    public function checkBuyerFirstName(mixed $value)
+    protected function checkBuyerFirstName(mixed $value): mixed
     {
         V::nullable(V::nameLike()->length(2, 35))->check($value);
 
@@ -976,7 +1201,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return !$isIndividual ?: V::notEmpty();
     }
 
-    public function checkBuyerLastName(mixed $value)
+    protected function checkBuyerLastName(mixed $value): mixed
     {
         V::nullable(V::nameLike()->length(2, 35))->check($value);
 
@@ -996,32 +1221,32 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return !$isIndividual ?: V::notEmpty();
     }
 
-    public function checkBuyerStreet()
+    protected function checkBuyerStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADDRESS_LINE1,
             );
     }
 
-    public function checkBuyerAdditionalStreet()
+    protected function checkBuyerAdditionalStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADDRESS_LINE2,
             );
     }
 
-    public function checkBuyerPostalCode(mixed $value)
+    protected function checkBuyerPostalCode(mixed $value): mixed
     {
         V::create()
             ->nullable(V::length(null, 10))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::POSTAL_CODE,
             )
             ->check($value);
@@ -1050,27 +1275,27 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::postalCode($buyerCountryCode);
     }
 
-    public function checkBuyerAdministrativeArea()
+    protected function checkBuyerAdministrativeArea(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADMINISTRATIVE_AREA,
             );
     }
 
-    public function checkBuyerLocality()
+    protected function checkBuyerLocality(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::LOCALITY,
             );
     }
 
-    public function checkBuyerAddressField(mixed $value, AddressField $field)
+    protected function checkBuyerAddressField(mixed $value, AddressField $field): mixed
     {
         // - Si la valeur est non nulle, on est bon.
         if ($value !== null) {
@@ -1117,7 +1342,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ?: 'mandatory-field';
     }
 
-    public function checkBuyerPhone(mixed $value)
+    protected function checkBuyerPhone(mixed $value): mixed
     {
         V::nullable(V::phone())->check($value);
 
@@ -1152,7 +1377,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::phone($buyerCountryCode ?? $mainCountryCode);
     }
 
-    public function checkBookingTitle(mixed $value)
+    protected function checkBookingTitle(mixed $value): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1162,7 +1387,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::nullable(V::length(2, 191));
     }
 
-    public function checkBookingReference(mixed $value)
+    protected function checkBookingReference(mixed $value): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1172,7 +1397,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::nullable(V::stringVal());
     }
 
-    public function checkBookingType(mixed $value)
+    protected function checkBookingType(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -1184,7 +1409,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ->validate($value);
     }
 
-    public function checkBookingId(mixed $value)
+    protected function checkBookingId(mixed $value): mixed
     {
         // - Si pas de type de booking, l'id doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1199,13 +1424,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         V::notEmpty()->intVal()->check($value);
 
-        return match ($this->booking_type) {
+        return match ($bookingType) {
             Event::TYPE => Event::includes($value, withTrashed: true),
             default => false, // - Type inconnu.
         };
     }
 
-    public function checkBookingStartDate(mixed $value)
+    protected function checkBookingStartDate(mixed $value): mixed
     {
         // - Si pas de type de booking, la date de début doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1226,7 +1451,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : $startDate->format('i:s') === '00:00';
     }
 
-    public function checkBookingEndDate(mixed $value)
+    protected function checkBookingEndDate(mixed $value): mixed
     {
         // - Si pas de type de booking, la date de fin doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1256,14 +1481,34 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $endDate->isAfter($startDateRaw) ?: 'end-date-must-be-after-start-date';
     }
 
-    public function checkBookingIsFullDays(mixed $value)
+    protected function checkBookingIsFullDays(mixed $value): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
         return $bookingType === null ? V::nullType() : V::boolType();
     }
 
-    public function checkIsPrepayment(mixed $value)
+    protected function checkHasReporting(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la facture n'est pas marquée comme ayant le
+        //   reporting activé, on est bon.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Si le champ `is_electronic` est invalide, on ne peut pas aller plus loin.
+        $isElectronic = $this->getAttributeUnsafeValue('is_electronic');
+        if (!V::boolType()->validate($isElectronic)) {
+            return true;
+        }
+
+        // - Le reporting ne peut être activé que pour les factures électroniques.
+        return $isElectronic === true;
+    }
+
+    protected function checkIsPrepayment(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -1283,8 +1528,11 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         // - Pas de support des factures d'acompte pour les entités publiques (B2G).
-        $buyerIsPublicEntity = (bool) $this->getAttributeUnsafeValue('buyer_is_public_entity');
-        if ($buyerIsPublicEntity === true) {
+        $rawBuyerIsPublicEntity = $this->getAttributeUnsafeValue('buyer_is_public_entity');
+        $buyerIsPublicEntity = V::boolType()->validate($rawBuyerIsPublicEntity)
+            ? $rawBuyerIsPublicEntity
+            : false;
+        if ($buyerIsPublicEntity) {
             return false;
         }
 
@@ -1293,7 +1541,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $parentEstimateId !== null;
     }
 
-    public function checkIsCreditNote(mixed $value)
+    protected function checkIsCreditNote(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -1312,7 +1560,50 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $parentInvoiceId !== null;
     }
 
-    public function checkParentEstimateId(mixed $value)
+    protected function checkIsInternal(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si ce n'est pas marqué comme interne, on a rien à vérifier de plus.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Seul un document d'annulation (avoir, ou facture annulant un avoir) peut être interne.
+        $isCreditNoteRaw = $this->getAttributeUnsafeValue('is_credit_note');
+        $parentInvoiceIdRaw = $this->getAttributeUnsafeValue('parent_invoice_id');
+        $isCreditNote = V::boolType()->validate($isCreditNoteRaw) ? $isCreditNoteRaw : false;
+        $isCancellation = $isCreditNote || $parentInvoiceIdRaw !== null;
+        if (!$isCancellation) {
+            return V::nullType();
+        }
+
+        $hasReportingRaw = $this->getAttributeUnsafeValue('has_reporting');
+        $hasReporting = V::boolType()->validate($hasReportingRaw)
+            ? (bool) $hasReportingRaw
+            : false;
+
+        // - Pour être interne, une facture ne doit pas avoir de reporting.
+        return !$hasReporting;
+    }
+
+    protected function checkIsManuallyHandled(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si ce n'est pas marqué comme géré manuellement, on a rien à vérifier de plus.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Un document que Loxya ne transmet pas n'a rien à prendre en charge.
+        $hasReportingRaw = $this->getAttributeUnsafeValue('has_reporting');
+        return V::boolType()->validate($hasReportingRaw)
+            ? (bool) $hasReportingRaw
+            : false;
+    }
+
+    protected function checkParentEstimateId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -1368,10 +1659,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return true;
         }
 
-        // - Si ce n'est pas un avoir, on vérifie le solde du devis.
+        // - Si ce n'est pas un document d'annulation (avoir, ou
+        //   facture annulant un avoir), on vérifie le solde du devis.
         $isCreditNoteRaw = $this->getAttributeUnsafeValue('is_credit_note');
+        $parentInvoiceIdRaw = $this->getAttributeUnsafeValue('parent_invoice_id');
         $isCreditNote = V::boolType()->validate($isCreditNoteRaw) ? $isCreditNoteRaw : false;
-        if (!$isCreditNote) {
+        $isCancellation = $isCreditNote || $parentInvoiceIdRaw !== null;
+        if (!$isCancellation) {
             $totalWithTaxesRaw = $this->getAttributeUnsafeValue('total_with_taxes');
             $totalWithTaxes = V::floatVal()->validate($totalWithTaxesRaw)
                 ? Decimal::of($totalWithTaxesRaw)
@@ -1396,7 +1690,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                 $hasActiveInvoices = $relatedInvoices->contains(
                     static fn (Invoice $invoice) => (
-                        !$invoice->is_credit_note &&
+                        !$invoice->is_cancellation &&
                         !$invoice->is_cancelled
                     ),
                 );
@@ -1421,7 +1715,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     $hasFinalInvoice = $relatedInvoices->contains(
                         static fn (Invoice $invoice) => (
                             !$invoice->is_prepayment &&
-                            !$invoice->is_credit_note &&
+                            !$invoice->is_cancellation &&
                             !$invoice->is_cancelled
                         ),
                     );
@@ -1456,7 +1750,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return !$estimate->trashed();
     }
 
-    public function checkParentInvoiceId(mixed $value)
+    protected function checkParentInvoiceId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -1469,32 +1763,36 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return V::nullType();
         }
 
-        // - Si ce n'est pas une facture d'avoir, il ne peut pas y avoir de facture parente.
+        // - Un avoir doit impérativement référencer la facture qu'il annule.
         $isCreditNoteRaw = $this->getAttributeUnsafeValue('is_credit_note');
         $isCreditNote = V::boolType()->validate($isCreditNoteRaw) ? $isCreditNoteRaw : false;
-        if (!$isCreditNote) {
-            return V::nullType();
+        if ($value === null) {
+            return !$isCreditNote;
         }
 
-        // - La facture d'avoir doit impérativement référencer sa facture
-        //   parent, mais il ne peut pas être lui-même son parent.
-        if ($value === null || ($this->exists && $value === $this->id)) {
+        // - Un document ne peut pas être lui-même son parent.
+        if ($this->exists && $value === $this->id) {
             return false;
         }
 
-        /** @var Invoice|null $invoice */
-        $invoice = Invoice::withTrashed()->find($value);
-        if ($invoice === null) {
+        /** @var Invoice|null $parentInvoice */
+        $parentInvoice = Invoice::withTrashed()->find($value);
+        if ($parentInvoice === null) {
             return false;
         }
 
-        // - On ne peut pas créer d'avoir à partir d'un autre avoir ou d'une facture négative.
-        if ($invoice->is_credit_note || $invoice->total_with_taxes->isNegative()) {
+        // - Un avoir ne peut annuler ni un autre avoir, ni une facture négative.
+        if ($isCreditNote && $parentInvoice->is_refund) {
+            return false;
+        }
+
+        // - Une facture, elle, ne peut annuler qu'un avoir.
+        if (!$isCreditNote && !$parentInvoice->is_credit_note) {
             return false;
         }
 
         // - La facture parente ne doit pas être un brouillon.
-        if ($invoice->is_draft) {
+        if ($parentInvoice->is_draft) {
             return false;
         }
 
@@ -1503,7 +1801,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         if (
             $dateRaw !== null
             && V::datetime()->validate($dateRaw)
-            && !$invoice->date->isBefore($dateRaw)
+            && !$parentInvoice->date->isBefore($dateRaw)
         ) {
             return false;
         }
@@ -1513,30 +1811,30 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return true;
         }
 
-        // - On ne peut pas créer un avoir pour une facture ayant déjà un avoir.
-        if ($invoice->child_invoice !== null) {
+        // - On ne peut pas annuler un document déjà annulé.
+        if ($parentInvoice->is_cancelled) {
             return false;
         }
 
         // - On ne peut pas créer un avoir d'une facture d'acompte pour
         //   lequel le devis a eu une facture finale.
-        if ($invoice->is_prepayment && $invoice->parent_estimate?->has_final_invoice) {
+        if ($parentInvoice->is_prepayment && $parentInvoice->parent_estimate?->has_final_invoice) {
             return false;
         }
 
-        // - L'avoir doit annuler l'entièreté du solde de la facture parente.
+        // - Le document doit annuler l'entièreté du solde de son parent.
         $totalWithTaxesRaw = $this->getAttributeUnsafeValue('total_with_taxes');
         $totalWithTaxes = V::floatVal()->validate($totalWithTaxesRaw)
             ? Decimal::of($totalWithTaxesRaw)
             : null;
-        if ($totalWithTaxes !== null && !$totalWithTaxes->isEqualTo($invoice->total_with_taxes)) {
+        if ($totalWithTaxes !== null && !$totalWithTaxes->isEqualTo($parentInvoice->total_with_taxes)) {
             return false;
         }
 
-        return !$invoice->trashed();
+        return !$parentInvoice->trashed();
     }
 
-    public function checkCurrency(mixed $value)
+    protected function checkCurrency(mixed $value): mixed
     {
         $isValid = V::create()
             ->notEmpty()
@@ -1579,7 +1877,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return in_array($value, $sellerCountryCurrencies, true);
     }
 
-    public function checkDegressiveRate(mixed $value)
+    protected function checkDegressiveRate(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -1602,7 +1900,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function checkDailyTotal(mixed $value)
+    protected function checkDailyTotal(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -1625,7 +1923,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function checkGlobalDiscountRate(mixed $value)
+    protected function checkGlobalDiscountRate(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -1637,7 +1935,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function checkAmount(mixed $value, bool $signed = true)
+    protected function checkAmount(mixed $value, bool $signed = true): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -1649,7 +1947,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function checkGlobalTaxRegime()
+    protected function checkGlobalTaxRegime(): mixed
     {
         return V::nullable(V::in([
             TaxRegime::EXEMPTED->value,
@@ -1657,7 +1955,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ]));
     }
 
-    public function checkGlobalTaxExemptionCode(mixed $value)
+    protected function checkGlobalTaxExemptionCode(mixed $value): mixed
     {
         // - Si le régime de taxe est invalide, on ne peut pas aller plus loin.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
@@ -1697,7 +1995,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ));
     }
 
-    public function checkGlobalTaxExemptionReason(mixed $value)
+    protected function checkGlobalTaxExemptionReason(mixed $value): mixed
     {
         // - Si le régime de taxe est invalide, on ne peut pas aller plus loin.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
@@ -1724,7 +2022,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return V::stringType();
     }
 
-    public function checkTotalTaxes(mixed $value)
+    protected function checkGlobalTaxBreakdown(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -1733,7 +2031,79 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             $value = $value !== null ? $this->fromJson($value) : null;
         }
 
-        // - Si le régime de taxe est invalide, on part du principe que c'est remplissable.
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
+        $isFillable = V::nullable(V::enumValue(TaxRegime::class))->validate($globalTaxRegime)
+            ? $globalTaxRegime !== null
+            : true;
+
+        if (!$isFillable) {
+            return V::nullType();
+        }
+
+        $formatRaw = $this->getAttributeUnsafeValue('format');
+        $format = !V::enumValue(BillingFormat::class)->validate($formatRaw)
+            ? BillingFormat::current()->value
+            : $formatRaw;
+
+        // - Si c'est un ancien format, pas de ventilation par nature.
+        if ($format < BillingFormat::V3->value) {
+            return V::nullType();
+        }
+
+        $amountCheck = static function ($subValue) {
+            V::floatVal()->check($subValue);
+            $subValue = Decimal::of($subValue);
+
+            return (
+                $subValue->isGreaterThan(-1_000_000_000_000) &&
+                $subValue->isLessThan(1_000_000_000_000) &&
+                $subValue->getScale() <= 2
+            );
+        };
+
+        $schema = V::schemaStrict(
+            new Rule\Key('service', V::schemaStrict(
+                new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('total', V::custom($amountCheck)),
+            )),
+            new Rule\Key('goods', V::schemaStrict(
+                new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('total', V::custom($amountCheck)),
+            )),
+        );
+        if (!$schema->validate($value)) {
+            return false;
+        }
+
+        // - Si le total hors taxe n'est pas valide, on ne peut pas aller plus loin.
+        $totalWithoutTaxesRaw = $this->getAttributeUnsafeValue('total_without_taxes');
+        if (!V::floatVal()->validate($totalWithoutTaxesRaw)) {
+            return true;
+        }
+
+        // - On vérifie la cohérence de la ventilation.
+        $serviceBase = Decimal::of($value['service']['base']);
+        $goodsBase = Decimal::of($value['goods']['base']);
+        if (!$serviceBase->plus($goodsBase)->isEqualTo($totalWithoutTaxesRaw)) {
+            return false;
+        }
+
+        $serviceTotal = Decimal::of($value['service']['total']);
+        $goodsTotal = Decimal::of($value['goods']['total']);
+        return $serviceTotal->plus($goodsTotal)->isEqualTo(0);
+    }
+
+    protected function checkTotalTaxes(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            if (!V::nullable(V::json())->validate($value)) {
+                return false;
+            }
+            $value = $value !== null ? $this->fromJson($value) : null;
+        }
+
+        // - Si le régime de taxe global est invalide, on part du principe que c'est remplissable.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
         $isFillable = V::nullable(V::enumValue(TaxRegime::class))->validate($globalTaxRegime)
             ? $globalTaxRegime === null
@@ -1784,7 +2154,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                             return false;
                         }
 
-                        $isRate = array_key_exists('is_rate', $taxValue) ? $taxValue['is_rate'] : null;
+                        $isRate = $taxValue['is_rate'] ?? null;
                         if (!V::boolType()->validate($isRate)) {
                             return true;
                         }
@@ -1836,25 +2206,63 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                     return (
                         $allowedRates === null ||
-                        Arr::some($allowedRates, static fn ($allowedRate) => (
-                            Decimal::of($allowedRate)->isEqualTo($subValue)
+                        Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                            $allowedRate->isEqualTo($subValue)
                         ))
                     );
                 })),
                 new Rule\Key('base', V::custom($amountCheck)),
                 new Rule\Key('total', V::custom($amountCheck)),
+                new Rule\Key('breakdown', V::schemaStrict(
+                    new Rule\Key('service', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                    new Rule\Key('goods', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                )),
             ),
             // - Exemption / régime non-standard.
             new SchemaStrict(
-                new Rule\Key('type', V::enumValue(TaxRegime::class)),
+                new Rule\Key('type', V::custom(static fn ($value) => (
+                    V::enumValue(TaxRegime::class)->validate($value) &&
+                    !TaxRegime::from($value)->isStandard()
+                ))),
                 new Rule\Key('reason', V::arrayType()->each(V::stringType())),
                 new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('breakdown', V::schemaStrict(
+                    new Rule\Key('service', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                    new Rule\Key('goods', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                )),
             ),
         )));
-        return $schema->validate($value);
+        if (!$schema->validate($value)) {
+            return false;
+        }
+
+        // - On vérifie la cohérence de la ventilation par nature.
+        return Arr::every($value, static function ($tax) {
+            $serviceBase = Decimal::of($tax['breakdown']['service']['base']);
+            $goodsBase = Decimal::of($tax['breakdown']['goods']['base']);
+            if (!$serviceBase->plus($goodsBase)->isEqualTo($tax['base'])) {
+                return false;
+            }
+
+            $serviceTotal = Decimal::of($tax['breakdown']['service']['total']);
+            $goodsTotal = Decimal::of($tax['breakdown']['goods']['total']);
+            return $serviceTotal->plus($goodsTotal)->isEqualTo($tax['total'] ?? 0);
+        });
     }
 
-    public function checkGlobalDiscountBreakdown(mixed $value)
+    protected function checkGlobalDiscountBreakdown(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -1899,17 +2307,17 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         };
 
         // Note: S'il n'y a pas de taxes, le champ doit être à `null` et non un tableau vide.
-        $schema = V::arrayType()->notEmpty()->each(V::custom(static fn () => V::anyOf(
-            // - Taxe standard (avec nom et taux).
-            new SchemaStrict(
-                new Rule\Key('base', V::custom($amountCheck)),
-                new Rule\Key('value', V::custom($amountCheck)),
-                new Rule\Key('total', V::custom($amountCheck)),
-                new Rule\Key('tax', V::schemaStrict(
+        $schema = V::arrayType()->notEmpty()->each(V::custom(static fn () => new SchemaStrict(
+            new Rule\Key('base', V::custom($amountCheck)),
+            new Rule\Key('value', V::custom($amountCheck)),
+            new Rule\Key('total', V::custom($amountCheck)),
+            new Rule\Key('tax', (static function () use ($sellerCountry) {
+                // - Régime standard.
+                $standardTaxSchema = V::schemaStrict(
                     new Rule\Key('type', V::equals(TaxRegime::STANDARD->value)),
                     (
                         $sellerCountry === null || !$sellerCountry->hasSimpleVatSystem()
-                            ? new Rule\Key('name', V::notEmpty()->length(1, 30), $sellerCountry !== null)
+                            ? new Rule\Key('name', V::notEmpty()->length(1, 30), false)
                             : null
                     ),
                     new Rule\Key('value', V::custom(static function ($subValue) {
@@ -1922,23 +2330,28 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                             $subValue->getScale() <= 3
                         );
                     })),
-                )),
-            ),
-            // - Exemption / régime non-standard.
-            new SchemaStrict(
-                new Rule\Key('base', V::custom($amountCheck)),
-                new Rule\Key('value', V::custom($amountCheck)),
-                new Rule\Key('total', V::custom($amountCheck)),
-                new Rule\Key('tax', V::schemaStrict(
-                    new Rule\Key('type', V::enumValue(TaxRegime::class)),
+                );
+
+                // - Exemption / régime non-standard.
+                $specialTaxSchema = V::schemaStrict(
+                    new Rule\Key('type', V::custom(static fn ($value) => (
+                        V::enumValue(TaxRegime::class)->validate($value) &&
+                        !TaxRegime::from($value)->isStandard()
+                    ))),
                     new Rule\Key('reason', V::arrayType()->each(V::stringType())),
-                )),
-            ),
+                );
+
+                return V::anyOf(
+                    $standardTaxSchema,
+                    V::arrayType()->notEmpty()->each($standardTaxSchema),
+                    $specialTaxSchema,
+                );
+            })()),
         )));
         return $schema->validate($value);
     }
 
-    public function checkAuthorId(mixed $value)
+    protected function checkAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -1956,7 +2369,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : true;
     }
 
-    public function checkMetadata(mixed $value)
+    protected function checkMetadata(mixed $value): mixed
     {
         return V::create()
             ->anyOf(
@@ -1974,28 +2387,33 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // ------------------------------------------------------
 
     protected $with = [
-        'payments',
+        'reporting',
+        'payments' => ['reporting'],
         'childInvoice',
     ];
 
+    /** @return MorphTo<Model, $this> */
     public function booking(): MorphTo
     {
         return $this->morphTo('booking')
             ->withTrashed();
     }
 
+    /** @return HasMany<InvoiceMaterial, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(InvoiceMaterial::class, 'invoice_id')
             ->orderBy('id');
     }
 
+    /** @return HasMany<InvoiceExtra, $this> */
     public function extras(): HasMany
     {
         return $this->hasMany(InvoiceExtra::class, 'invoice_id')
             ->orderBy('id');
     }
 
+    /** @return BelongsToMany<Invoice, $this> */
     public function prepaymentInvoices(): BelongsToMany
     {
         return $this
@@ -2007,44 +2425,71 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             )
             ->using(InvoicePrepayment::class)
             ->withTrashed()
-            ->customOrderBy('date', 'asc');
+            ->orderBy('date', \SortDirection::Ascending);
     }
 
+    /** @return BelongsTo<Beneficiary, $this> */
     public function buyer(): BelongsTo
     {
         return $this->belongsTo(Beneficiary::class, 'buyer_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Estimate, $this> */
     public function parentEstimate(): BelongsTo
     {
         return $this->belongsTo(Estimate::class, 'parent_estimate_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Invoice, $this> */
     public function parentInvoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'parent_invoice_id')
             ->withTrashed();
     }
 
+    /** @return HasOne<Invoice, $this> */
     public function childInvoice(): HasOne
     {
         return $this->hasOne(Invoice::class, 'parent_invoice_id')
-            ->customOrderBy('date', 'desc')
+            ->orderBy('date', \SortDirection::Descending)
             ->withTrashed();
     }
 
+    /** @return HasMany<Invoice, $this> */
+    public function childInvoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'parent_invoice_id')
+            ->orderBy('date', \SortDirection::Descending)
+            ->withTrashed();
+    }
+
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id')
             ->withTrashed();
     }
 
+    /** @return HasMany<InvoicePayment, $this> */
     public function payments(): HasMany
     {
         return $this->hasMany(InvoicePayment::class, 'invoice_id')
             ->orderBy('date')
+            ->orderBy('id');
+    }
+
+    /** @return HasOne<InvoiceReporting, $this> */
+    public function reporting(): HasOne
+    {
+        return $this->hasOne(InvoiceReporting::class, 'invoice_id');
+    }
+
+    /** @return HasMany<InvoiceJournalEntry, $this> */
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(InvoiceJournalEntry::class, 'invoice_id')
             ->orderBy('id');
     }
 
@@ -2056,8 +2501,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
     protected $appends = [
         'url',
+        'has_failures',
+        'has_issues',
         'is_overdue',
         'is_cancelled',
+        'is_cancellation',
+        'is_reportable',
+        'is_reported',
     ];
 
     protected $casts = [
@@ -2090,7 +2540,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'buyer_reference' => 'string',
         'buyer_legal_name' => 'string',
         'buyer_is_public_entity' => 'boolean',
+        'buyer_is_association' => 'boolean',
+        'buyer_is_unregistered' => 'boolean',
         'buyer_registration_id' => 'string',
+        'buyer_association_identifier' => 'string',
         'buyer_vat_number' => 'string',
         'buyer_service_code' => 'string',
         'buyer_routing_identifier' => 'string',
@@ -2112,8 +2565,12 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'booking_end_date' => 'immutable_datetime',
         'booking_is_full_days' => 'boolean',
         'is_electronic' => 'boolean',
+        'has_reporting' => 'boolean',
+        'is_manually_delivered' => 'boolean',
+        'is_manually_handled' => 'boolean',
         'is_prepayment' => 'boolean',
         'is_credit_note' => 'boolean',
+        'is_internal' => 'boolean',
         'is_vat_due_on_invoice' => 'boolean',
         'parent_invoice_id' => 'integer',
         'parent_estimate_id' => 'integer',
@@ -2126,6 +2583,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'global_tax_regime' => 'string',
         'global_tax_exemption_code' => 'string',
         'global_tax_exemption_reason' => 'string',
+        'global_tax_breakdown' => 'array',
         'total_taxes' => 'array',
         'total_with_taxes' => AsDecimal::class,
         'total_replacement' => AsDecimal::class,
@@ -2139,7 +2597,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getTypeAttribute(): BillingType
+    protected function getTypeAttribute(): BillingType
     {
         // - Les lignes extras avec un prix unitaire négatif sont considérés
         //   comme des déductions et ne doivent donc pas être prises en compte
@@ -2158,7 +2616,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         };
     }
 
-    public function getIsPaidAttribute(): bool
+    protected function getIsPaidAttribute(): bool
     {
         $absTotalWithTaxes = $this->total_with_taxes->abs();
         if (!$this->exists || $absTotalWithTaxes->isZero()) {
@@ -2174,7 +2632,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $totalPaid->isGreaterThanOrEqualTo($absTotalWithTaxes);
     }
 
-    public function getIsOverdueAttribute(): bool
+    protected function getIsOverdueAttribute(): bool
     {
         // - Un brouillon ne peut donc pas être considéré comme "en retard".
         if ($this->is_draft) {
@@ -2204,7 +2662,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $dueDate->isBefore($today);
     }
 
-    public function getStatusAttribute(string $value): string
+    protected function getStatusAttribute(string $value): string
     {
         if ($value === InvoiceStatus::DRAFT->value) {
             return $this->is_obsolete
@@ -2212,8 +2670,120 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 : InvoiceStatus::DRAFT->value;
         }
 
+        // - Une facture interne n'a ni envoi, ni remboursement à attendre.
+        if ($this->is_internal) {
+            return InvoiceStatus::INTERNAL->value;
+        }
+
+        // - Si le reporting est activé, on surcharge le statut.
+        $value = with($value, function (string $value): string {
+            if (!$this->has_reporting) {
+                return $value;
+            }
+
+            $reporting = $this->reporting;
+            if ($reporting === null) {
+                // - Facture pas encore transmise. Si elle a été passée "envoyée" (une
+                //   tentative de transmission a donc eu lieu) sans qu'aucune entrée de
+                //   reporting n'existe, c'est une erreur. Restée "en attente" (aucune
+                //   tentative de transmission), demeurer non transmise est normal.
+                return $value === InvoiceStatus::SENT->value
+                    ? InvoiceStatus::REPORTING_ERROR->value
+                    : $value;
+            }
+
+            // - Un reporting en mode manuel a été déclaré (transmis hors Loxya) :
+            //   Pas de suivi de statut, la facture a été transmise par
+            //   l'utilisateur, on la considère "envoyée".
+            if ($reporting->mode === ReportingMode::MANUAL->value) {
+                return InvoiceStatus::SENT->value;
+            }
+
+            // - Seul l'e-invoicing pilote le statut de la facture : la transmission
+            //   passe par la plateforme, la facture est donc "envoyée". L'e-reporting
+            //   ne transmet que les données à l'administration ; l'envoi du document
+            //   au client restant manuel, le statut stocké fait alors foi.
+            if ($reporting->mode !== ReportingMode::EINVOICING->value) {
+                if ($reporting->mode !== ReportingMode::EREPORTING->value) {
+                    return $value;
+                }
+
+                // - Sauf si l'administration a refusé le signalement.
+                return $reporting->is_rejected
+                    ? InvoiceStatus::REPORTING_ERROR->value
+                    : $value;
+            }
+
+            // - À partir du moment ou on a une entrée d'e-invoicing,
+            //   c'est que la facture a été envoyée.
+            $value = InvoiceStatus::SENT->value;
+
+            // - Seul l'e-invoicing suit un cycle de statuts (pas l'e-reporting).
+            $reportingStatus = $reporting->status?->status !== null
+                ? InvoiceReportingStatus::from($reporting->status?->status)
+                : null;
+
+            // - Déposée mais non remise à l'acheteur, les données sont déclarées,
+            //   mais le document reste à transmettre par le vendeur.
+            if ($reporting->has_routing_failure) {
+                // - Sauf si le vendeur l'a remis lui-même : le document est alors bien
+                //   arrivé, et la facture reprend son cours ("envoyée", puis payée, en
+                //   retard, etc). Un dépôt clos sans acheminement n'attend plus
+                //   d'étape, il n'y a donc rien à en déduire de plus ici.
+                return !$this->is_manually_delivered
+                    ? InvoiceStatus::REPORTING_UNDELIVERED->value
+                    : $value;
+            }
+
+            // - Si le reporting est au point mort ...
+            if ($reporting->is_stalled) {
+                return InvoiceStatus::REPORTING_STALLED->value;
+            }
+
+            if ($reportingStatus === null) {
+                return $value;
+            }
+
+            // - On déduit le statut de la facture depuis le statut de reporting
+            //   (ou on garde le statut courant si pas d'équivalent OU si c'est un avoir
+            //   et que le statut de reporting est "Paiement transmis", auquel cas, on
+            //   le sait déjà car ce paiement (remboursement) est géré côté Loxya).
+            $inferredStatus = InvoiceStatus::fromReportingStatus($reportingStatus);
+            return $inferredStatus !== InvoiceStatus::PAYMENT_REPORTED || !$this->is_credit_note
+                ? ($inferredStatus->value ?? $value)
+                : $value;
+        });
+
+        // - Au niveau statut de la facture, un annulation
+        //   prime sur un problème de transmission.
         if ($this->is_cancelled) {
             return InvoiceStatus::CANCELLED->value;
+        }
+
+        // - S'il y a une erreur de transmission ou que certains paiements sont marqués
+        //   comme non reportés alors qu'ils devraient l'être, on passe le statut de
+        //   reporting en erreur. Cela ne vaut qu'une fois la facture elle-même transmise :
+        //   Tant qu'elle ne l'est pas, ses paiements ne peuvent pas encore l'être.
+        $hasPaymentReportingError = $this->is_reported && $this->payments->contains(
+            static fn (InvoicePayment $payment) => (
+                $payment->has_reporting && !$payment->is_reported
+            ),
+        );
+        if ($hasPaymentReportingError || $value === InvoiceStatus::REPORTING_ERROR->value) {
+            return InvoiceStatus::REPORTING_ERROR->value;
+        }
+
+        // - Un litige, un refus, une transmission au point mort ou un document resté à
+        //   remettre prime sur l'état de paiement : il requiert une action, et être
+        //   réglée ne dispense pas la facture d'être remise à son destinataire.
+        $hasReportingIssue = Arr::in($value, [
+            InvoiceStatus::DISPUTED->value,
+            InvoiceStatus::REFUSED->value,
+            InvoiceStatus::REPORTING_STALLED->value,
+            InvoiceStatus::REPORTING_UNDELIVERED->value,
+        ]);
+        if ($hasReportingIssue) {
+            return $value;
         }
 
         // - Statuts "partiellement payée" /  "payée".
@@ -2235,14 +2805,20 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         // - Le paiement de la facture est-il en retard ?
-        if ($value === InvoiceStatus::SENT->value && $this->is_overdue) {
+        $isAwaitingPayment = Arr::in($value, [
+            InvoiceStatus::SENT->value,
+            InvoiceStatus::MADE_AVAILABLE->value,
+            InvoiceStatus::ACCEPTED->value,
+            InvoiceStatus::PAYMENT_REPORTED->value,
+        ]);
+        if ($isAwaitingPayment && $this->is_overdue) {
             return InvoiceStatus::OVERDUE->value;
         }
 
         return $value;
     }
 
-    public function getPathAttribute(): ?string
+    protected function getPathAttribute(): ?string
     {
         // - Pas de stockage physique pour les brouillons.
         if ($this->is_draft) {
@@ -2255,7 +2831,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     }
 
     /** @return ?array{pdf: string, ubl: string|null} */
-    public function getUrlAttribute(): ?array
+    protected function getUrlAttribute(): ?array
     {
         if (!$this->exists) {
             return null;
@@ -2270,13 +2846,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ];
     }
 
-    public function getIsDraftAttribute(): bool
+    protected function getIsDraftAttribute(): bool
     {
         $rawStatus = $this->getAttributeFromArray('status');
         return $rawStatus === InvoiceStatus::DRAFT->value;
     }
 
-    public function getIsObsoleteAttribute(): bool
+    protected function getIsObsoleteAttribute(): bool
     {
         if (!$this->is_draft) {
             return false;
@@ -2294,7 +2870,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $dueDate->isBefore($today);
     }
 
-    public function getSellerAddressAttribute(): Address
+    protected function getSellerAddressAttribute(): Address
     {
         return (new Address($this->seller_country))
             ->withAddressLine1($this->seller_street)
@@ -2304,7 +2880,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ->withLocality($this->seller_locality);
     }
 
-    public function getBuyerFullNameAttribute(): string|null
+    protected function getBuyerFullNameAttribute(): string|null
     {
         if ($this->buyer_first_name === null && $this->buyer_last_name === null) {
             return null;
@@ -2312,7 +2888,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return implode(' ', array_filter([$this->buyer_first_name, $this->buyer_last_name]));
     }
 
-    public function getBuyerAddressAttribute(): Address
+    protected function getBuyerAddressAttribute(): Address
     {
         return (new Address($this->buyer_country))
             ->withAddressLine1($this->buyer_street)
@@ -2322,7 +2898,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ->withLocality($this->buyer_locality);
     }
 
-    public function getBookingPeriodAttribute(): Period|null
+    protected function getBookingPeriodAttribute(): Period|null
     {
         if ($this->booking_start_date === null || $this->booking_end_date === null) {
             return null;
@@ -2335,7 +2911,17 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function getIsPrepaymentFinalAttribute(): bool
+    protected function getIsCancellationAttribute(): bool
+    {
+        // - Un avoir annule une facture, et une facture
+        //   interne un avoir refusé ou rejeté.
+        return (
+            $this->is_credit_note ||
+            $this->parent_invoice_id !== null
+        );
+    }
+
+    protected function getIsPrepaymentFinalAttribute(): bool
     {
         if ($this->is_prepayment || $this->parent_estimate_id === null) {
             return false;
@@ -2343,47 +2929,133 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return $this->prepaymentInvoices->isNotEmpty();
     }
 
-    public function getIsCancelledAttribute(): bool
+    protected function getIsCancelledAttribute(): bool
     {
-        return $this->child_invoice !== null;
+        // - Un document d'annulation lui-même annulé (e.g. un avoir
+        //   refusé, annulé par une facture interne) n'annule plus rien.
+        return (
+            $this->child_invoice !== null &&
+            !$this->child_invoice->is_cancelled
+        );
     }
 
-    public function getParentEstimateAttribute(): Estimate|null
+    protected function getIsCancellableAttribute(): bool
+    {
+        // - Pas d'annulation sur une facture "legacy".
+        if ($this->format < BillingFormat::V3->value) {
+            return false;
+        }
+
+        // - Pas d'annulation sur un document supprimé,
+        //   un brouillon ou un document déjà annulé.
+        if ($this->trashed() || $this->is_draft || $this->is_cancelled) {
+            return false;
+        }
+
+        // - Pas d'annulation sur un document interne.
+        if ($this->is_internal) {
+            return false;
+        }
+
+        // - Pas d'annulation sur une facture négative.
+        if (!$this->is_credit_note && $this->is_refund) {
+            return false;
+        }
+
+        // - Un avoir ne s'annule que s'il a été refusé ou rejeté...
+        if ($this->is_credit_note && !$this->is_reporting_failed) {
+            return false;
+        }
+
+        // - ... et s'il n'a pas déjà été remboursé.
+        if ($this->is_credit_note && $this->payments->isNotEmpty()) {
+            return false;
+        }
+
+        // - Annuler l'avoir d'une facture de solde rétablit cette dernière. Or, si
+        //   un des acomptes qu'elle déduit a été annulé entre-temps, elle
+        //   continuerait de le déduire alors qu'il n'existe plus : son solde serait faux.
+        $isCreditNoteWithCancelledPrepayment = $this->is_credit_note && (
+            $this->prepaymentInvoices->contains('is_cancelled', true)
+        );
+        if ($isCreditNoteWithCancelledPrepayment) {
+            return false;
+        }
+
+        // - On ne peut pas annuler un acompte (facture ou avoir)
+        //   pour lequel le devis a eu une facture finale.
+        return (
+            !$this->is_prepayment ||
+            !$this->parent_estimate?->has_final_invoice
+        );
+    }
+
+    protected function getIsRefundAttribute(): bool
+    {
+        return (
+            $this->is_credit_note ||
+            $this->total_with_taxes->isNegative()
+        );
+    }
+
+    protected function getParentEstimateAttribute(): Estimate|null
     {
         return $this->getRelationValue('parentEstimate');
     }
 
-    public function getParentInvoiceAttribute(): Invoice|null
+    protected function getParentInvoiceAttribute(): Invoice|null
     {
         return $this->getRelationValue('parentInvoice');
     }
 
     /** @return Collection<array-key, InvoiceMaterial> */
-    public function getMaterialsAttribute(): Collection
+    protected function getMaterialsAttribute(): Collection
     {
         return $this->getRelationValue('materials');
     }
 
     /** @return Collection<array-key, InvoiceExtra> */
-    public function getExtrasAttribute(): Collection
+    protected function getExtrasAttribute(): Collection
     {
         return $this->getRelationValue('extras');
     }
 
+    protected function getGlobalDiscountBaseAttribute(): Decimal
+    {
+        return (new CoreCollection())
+            ->concat($this->materials)
+            ->concat($this->extras)
+            ->reduce(
+                static fn (Decimal $total, InvoiceMaterial|InvoiceExtra $line) => (
+                    // - Les lignes négatives ne sont pas remisées.
+                    $total->plus(Decimal::max($line->total_without_taxes, 0))
+                ),
+                Decimal::zero(),
+            )
+            ->toScale(2, RoundingMode::UNNECESSARY);
+    }
+
     /** @return list<DiscountData> */
-    public function getGlobalDiscountBreakdownAttribute(mixed $value): array
+    protected function getGlobalDiscountBreakdownAttribute(mixed $value): array
     {
         $breakdown = $this->castAttribute('global_discount_breakdown', $value);
         if ($breakdown === null) {
             return [];
         }
 
+        $normalizeTax = static fn (array $tax): array => (
+            $tax['type'] !== TaxRegime::STANDARD->value ? $tax : (
+                array_merge($tax, [
+                    'value' => Decimal::of($tax['value'])->toScale(3),
+                ])
+            )
+        );
+
         return array_map(
-            static function (array $item) {
-                $tax = $item['tax'];
-                if ($tax['type'] === TaxRegime::STANDARD->value) {
-                    $tax['value'] = Decimal::of($tax['value'])->toScale(3);
-                }
+            static function (array $item) use ($normalizeTax) {
+                $tax = Arr::isList($item['tax'])
+                    ? array_map($normalizeTax, $item['tax'])
+                    : $normalizeTax($item['tax']);
 
                 return [
                     'base' => Decimal::of($item['base'])->toScale(2),
@@ -2396,8 +3068,55 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
+    protected function getRawGlobalTaxBreakdownAttribute(): array|null
+    {
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        if ($this->global_tax_regime === null) {
+            return null;
+        }
+
+        $rawValue = $this->getAttributeFromArray('global_tax_breakdown');
+        return $this->castAttribute('global_tax_breakdown', $rawValue);
+    }
+
+    /** @return TaxBreakdown|null */
+    protected function getGlobalTaxBreakdownAttribute(mixed $value): array|null
+    {
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        if ($this->global_tax_regime === null) {
+            return null;
+        }
+
+        $breakdown = $this->castAttribute('global_tax_breakdown', $value);
+        if ($breakdown === null) {
+            return null;
+        }
+
+        return [
+            'service' => [
+                'base' => Decimal::of($breakdown['service']['base'] ?? 0)->toScale(2),
+                'total' => Decimal::of($breakdown['service']['total'] ?? 0)->toScale(2),
+            ],
+            'goods' => [
+                'base' => Decimal::of($breakdown['goods']['base'] ?? 0)->toScale(2),
+                'total' => Decimal::of($breakdown['goods']['total'] ?? 0)->toScale(2),
+            ],
+        ];
+    }
+
+    protected function getRawTotalTaxesAttribute(): array|null
+    {
+        // - Seul l'absence de régime global autorise les taxes par ligne.
+        if ($this->global_tax_regime !== null) {
+            return null;
+        }
+
+        $rawValue = $this->getAttributeFromArray('total_taxes');
+        return $this->castAttribute('total_taxes', $rawValue);
+    }
+
     /** @return list<TaxData>|null */
-    public function getTotalTaxesAttribute(mixed $value): array|null
+    protected function getTotalTaxesAttribute(mixed $value): array|null
     {
         // - Seul l'absence de régime global autorise les taxes par ligne.
         if ($this->global_tax_regime !== null) {
@@ -2423,6 +3142,18 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 if (array_key_exists('base', $tax)) {
                     $normalizedValues['base'] = Decimal::of($tax['base'])->toScale(2);
                 }
+                if (array_key_exists('breakdown', $tax)) {
+                    $normalizedValues['breakdown'] = [
+                        'service' => [
+                            'base' => Decimal::of($tax['breakdown']['service']['base'] ?? 0)->toScale(2),
+                            'total' => Decimal::of($tax['breakdown']['service']['total'] ?? 0)->toScale(2),
+                        ],
+                        'goods' => [
+                            'base' => Decimal::of($tax['breakdown']['goods']['base'] ?? 0)->toScale(2),
+                            'total' => Decimal::of($tax['breakdown']['goods']['total'] ?? 0)->toScale(2),
+                        ],
+                    ];
+                }
                 if ($type === TaxRegime::STANDARD) {
                     $normalizedValues = array_merge($normalizedValues, [
                         'value' => Decimal::of($tax['value'])
@@ -2438,25 +3169,259 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     }
 
     /** @return Collection<array-key, InvoicePayment> */
-    public function getPaymentsAttribute(): Collection
+    protected function getPaymentsAttribute(): Collection
     {
         return $this->getRelationValue('payments');
     }
 
-    public function getMetadataAttribute(mixed $value): array
+    protected function getMetadataAttribute(mixed $value): array
     {
         return $this->castAttribute('metadata', $value) ?? [];
     }
 
     /** @return CoreCollection<array-key, Property> */
-    public function getTotalisablePropertiesAttribute(): CoreCollection
+    protected function getTotalisablePropertiesAttribute(): CoreCollection
     {
         return new CoreCollection($this->metadata['properties'] ?? []);
     }
 
-    public function getChildInvoiceAttribute(): Invoice|null
+    protected function getChildInvoiceAttribute(): Invoice|null
     {
         return $this->getRelationValue('childInvoice');
+    }
+
+    protected function getIsReportedAttribute(): bool
+    {
+        // - Une facture est considérée reportée dès qu'elle a une entrée de reporting.
+        return $this->reporting !== null;
+    }
+
+    protected function getIsDeliveredAttribute(): bool
+    {
+        // - Le vendeur a pu remettre le document lui-même, là où le réseau n'a pas pu.
+        if ($this->is_manually_delivered) {
+            return true;
+        }
+
+        // - Tant que Loxya n'a pas remis le document lui-même, celui-ci reste à
+        //   remettre : sans transmission, il n'est pas parvenu au client.
+        return $this->reporting?->is_delivered ?? false;
+    }
+
+    protected function getIsReportingRejectedAttribute(): bool
+    {
+        // - Un dépôt renvoyé par une des plateformes n'a rien enregistré à
+        //   l'administration : la facture est "transmise" sans l'être.
+        return $this->reporting?->is_rejected ?? false;
+    }
+
+    protected function getIsReportingFailedAttribute(): bool
+    {
+        // - Refusée ou rejetée, la transmission n'aboutira plus.
+        return $this->reporting?->is_failed ?? false;
+    }
+
+    protected function getHasUnreportedPaymentsAttribute(): bool
+    {
+        // - Un encaissement se rattache à la transmission de sa facture :
+        //   Si son dépôt a été renvoyé, il n'y a rien à quoi le rattacher.
+        if ($this->is_reporting_rejected) {
+            return false;
+        }
+
+        return $this->payments->contains(
+            static fn (InvoicePayment $payment) => (
+                $payment->has_reporting && !$payment->is_reported
+            ),
+        );
+    }
+
+    protected function getIsReportableAttribute(): bool
+    {
+        // - La facture est-elle soumise au reporting ?
+        $sellerCountry = $this->seller_country;
+        return $sellerCountry->mustReportInvoice($this);
+    }
+
+    protected function getIsUnreportableAttribute(): bool
+    {
+        // - Facture relevant de la réforme (elle a été émise alors que celle-ci
+        //   était en vigueur) mais restant hors du champ du reporting (exemptions,
+        //   part exigible à l'encaissement, etc).
+        $sellerCountry = $this->seller_country;
+        return (
+            !$this->is_reportable
+            && $sellerCountry->isInReportingEra($this)
+        );
+    }
+
+    protected function getHasExternalReportingAttribute(): bool
+    {
+        // - Facture attendue sur un portail que Loxya n'alimente pas :
+        //   sa transmission reste à la charge de l'organisation.
+        $sellerCountry = $this->seller_country;
+        return $sellerCountry->hasExternalInvoiceReporting($this);
+    }
+
+    protected function getHasReportingAttribute(mixed $value): bool
+    {
+        $value = $this->castAttribute('has_reporting', $value);
+        if (!$this->is_draft) {
+            return $value;
+        }
+
+        // - Sur un brouillon, on anticipe l'enrôlement qui aura
+        //   lieu à la finalisation (éligibilité + abonnement).
+        $sellerCountry = $this->seller_country;
+        return (
+            $this->format >= BillingFormat::V3->value
+            && isFeatureEnabled(Feature::EINVOICING)
+            && $this->is_reportable
+            && !$sellerCountry->hasExternalInvoiceReporting($this)
+            && Config::hasSubscription()
+        );
+    }
+
+    protected function getReportingChannelAttribute(): ?ReportingChannel
+    {
+        // - Sans transmission attendue, il n'y a pas de circuit à nommer :
+        //   ni Loxya ni l'organisation n'ont quoi que ce soit à déposer.
+        if (!$this->is_reportable && !$this->has_reporting) {
+            return null;
+        }
+
+        // - Sinon, le circuit emprunté : tout autre que l'ordinaire appelle un
+        //   portail que Loxya n'alimente pas, et c'est lui qu'il faut nommer
+        //   pour que l'utilisateur sache où déposer.
+        $sellerCountry = $this->seller_country;
+        return $sellerCountry->getInvoiceReportingChannel($this);
+    }
+
+    protected function getReportingProcessTypeAttribute(): ReportingProcessType|null
+    {
+        // - S'il n'y a pas de reporting, il n'y a pas de process de traitement.
+        if (!$this->has_reporting) {
+            return null;
+        }
+
+        // - Un acheteur qui n'est pas une entreprise
+        //   (un particulier, notamment) est traité via le canal B2C.
+        $isCompany = $this->buyer_type === LegalEntityType::COMPANY->value;
+        if (!$isCompany) {
+            return ReportingProcessType::B2C;
+        }
+
+        // - Si c'est une transaction B2B / B2G domestique ...
+        $sellerCountry = $this->seller_country;
+        if ($sellerCountry->isSame($this->buyer_country, withInherited: true)) {
+            // - Une entreprise du pays du vendeur est identifiée par son
+            //   immatriculation : sans elle, elle ne l'est pas du tout.
+            if ($this->buyer_is_unregistered) {
+                return ReportingProcessType::B2C;
+            }
+
+            if ($this->buyer_routing_identifier === null) {
+                throw new \LogicException("Missing expected buyer invoice routing identifier.");
+            }
+
+            return $this->buyer_is_public_entity
+                ? ReportingProcessType::B2G
+                : ReportingProcessType::B2B;
+        }
+
+        // - Sinon, c'est l'identification de l'acheteur étranger qui tranche :
+        //   faute d'identifiant (e.g. une société européenne sans numéro de T.V.A.),
+        //   l'opération ne peut être signalée que comme une transaction avec un
+        //   acheteur non identifié.
+        return $sellerCountry->inferForeignBuyerIdentifier($this) !== null
+            ? ReportingProcessType::B2B_INTERNATIONAL
+            : ReportingProcessType::B2C;
+    }
+
+    protected function getHasDataReportingOnlyAttribute(): bool
+    {
+        // - Rien n'est transmis : il n'y a pas de portée à qualifier.
+        if (!$this->has_reporting) {
+            return false;
+        }
+
+        // - Une fois la transmission assurée par Loxya, c'est le canal effectivement
+        //   emprunté qui tranche : Seul l'e-reporting se limite aux données.
+        $mode = $this->reporting?->mode;
+        if ($mode !== null && $mode !== ReportingMode::MANUAL->value) {
+            return $mode === ReportingMode::EREPORTING->value;
+        }
+
+        // - À défaut, l'identifiant de routage fait foi.
+        return $this->buyer_routing_identifier === null;
+    }
+
+    protected function getHasPaymentReportingAttribute(): bool
+    {
+        if (!$this->has_reporting) {
+            return false;
+        }
+
+        // - Une facture soumise au reporting n'implique pas que ses encaissements le
+        //   soient (T.V.A. sur les débits, biens hors acomptes, auto-liquidation…).
+        return $this->seller_country->mustReportPayment($this);
+    }
+
+    protected function getHasFailuresAttribute(): bool
+    {
+        return Arr::in($this->status, [
+            InvoiceStatus::REPORTING_ERROR->value,
+            InvoiceStatus::REFUSED->value,
+        ]);
+    }
+
+    protected function getHasIssuesAttribute(): bool
+    {
+        // - Facture gérée manuellement par l'utilisateur.
+        if ($this->is_manually_handled) {
+            return false;
+        }
+
+        // - Anomalie avérée.
+        if ($this->has_failures) {
+            return true;
+        }
+
+        // - Transmission contestée (litige), restée sans réponse de la plateforme, ou
+        //   facture à remettre au destinataire par le vendeur : Une action est requise,
+        //   sans que ce soit une anomalie bloquante pour autant.
+        $hasReportingIssue = Arr::in($this->status, [
+            InvoiceStatus::DISPUTED->value,
+            InvoiceStatus::REPORTING_STALLED->value,
+            InvoiceStatus::REPORTING_UNDELIVERED->value,
+        ]);
+        if ($hasReportingIssue) {
+            return true;
+        }
+
+        // - Transmise, mais dont des encaissements restent à déclarer.
+        //   Le cas se confond avec l'anomalie de transmission ci-dessus, sauf sur
+        //   une facture annulée : celle-ci garde son statut, mais l'argent entré
+        //   sur une opération déclarée reste à déclarer à l'administration.
+        if ($this->is_reported && $this->has_unreported_payments) {
+            return true;
+        }
+
+        // - Soumise à la transmission mais pas encore transmise.
+        return (
+            $this->has_reporting
+            && !$this->is_reported
+            && !$this->is_cancelled
+            && !Arr::in($this->status, [
+                InvoiceStatus::DRAFT->value,
+                InvoiceStatus::OBSOLETE->value,
+            ])
+        );
+    }
+
+    protected function getReportingAttribute(): InvoiceReporting|null
+    {
+        return $this->getRelationValue('reporting');
     }
 
     // ------------------------------------------------------
@@ -2494,11 +3459,41 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             : null;
     }
 
+    public function getBuyerAssociationIdentifier(): string|null
+    {
+        if ($this->getBuyerType() !== LegalEntityType::COMPANY) {
+            return null;
+        }
+
+        return $this->isBuyerAssociation()
+            ? $this->buyer_association_identifier
+            : null;
+    }
+
     public function isBuyerPublicEntity(): bool
     {
         return $this->getBuyerType() === LegalEntityType::COMPANY
             ? $this->buyer_is_public_entity
             : false;
+    }
+
+    public function isBuyerAssociation(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? $this->buyer_is_association
+            : false;
+    }
+
+    public function isBuyerUnregistered(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? $this->buyer_is_unregistered
+            : false;
+    }
+
+    public function isBuyerVatExempted(): bool
+    {
+        return $this->buyer_vat_number === null;
     }
 
     public function getBuyerVatNumber(): string|null
@@ -2543,6 +3538,42 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // -
     // ------------------------------------------------------
 
+    /**
+     * Indique si la facture est éligible à la génération d'un
+     * PDF hybride au format Factur-X.
+     *
+     * @return bool `true` si Factur-X est supporté, `false` sinon.
+     */
+    public function supportsFacturx(): bool
+    {
+        // - Si la facture n'est pas une facture électronique ou
+        //   que c'est un brouillon, Factur-X n'est pas supporté.
+        if ($this->is_draft || !$this->is_electronic) {
+            return false;
+        }
+
+        // - Si c'est une ancienne facture, Factur-X n'est pas supporté.
+        if ($this->format < BillingFormat::V3->value) {
+            return false;
+        }
+
+        // - Pas de Factur-X pour une facture dont le dépôt échappe à Loxya, le
+        //   portail qui l'attend ayant potentiellement ses propres normes.
+        if ($this->has_external_reporting) {
+            return false;
+        }
+
+        // - Si on a n'a pas de numéro d'enregistrement pour le vendeur,
+        //   on ne peut pas générer de facture électronique en son nom.
+        if ($this->seller_registration_id === null) {
+            return false;
+        }
+
+        // - Si Factur-X n'est pas supporté dans le pays du vendeur, pas de Factur-X.
+        $invoiceFormats = $this->seller_country->getElectronicInvoiceFormats();
+        return in_array(ElectronicInvoiceFormat::FACTURX, $invoiceFormats, true);
+    }
+
     private function generatePdfXml(?I18n $i18n = null): string|null
     {
         $i18n ??= new I18n($this->lang);
@@ -2558,17 +3589,15 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return null;
         }
 
-        // - Si on a n'a pas de numéro d'enregistrement pour le vendeur,
-        //   on ne peut pas générer de facture électronique en son nom.
-        if ($this->seller_registration_id === null) {
+        // - Pas de Factur-X pour une facture dont le dépôt échappe à Loxya, le
+        //   portail qui l'attend ayant potentiellement ses propres normes.
+        if ($this->has_external_reporting) {
             return null;
         }
 
-        // - Si le client est une entité publique, on ne peut pas générer de Factur-X
-        //   tant que les cadres de facturation ne sont pas normalisés sur Chorus Pro.
-        //   TODO: Supprimer cette exception quand Chorus Pro prendra en charge les
-        //         cadres de facturation prévus dans la norme.
-        if ($this->buyer_is_public_entity) {
+        // - Si on a n'a pas de numéro d'enregistrement pour le vendeur,
+        //   on ne peut pas générer de facture électronique en son nom.
+        if ($this->seller_registration_id === null) {
             return null;
         }
 
@@ -2622,7 +3651,9 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         $type = match (true) {
             $this->is_prepayment &&
             $this->is_credit_note => (
-                InvoiceType::PREPAYMENT_CREDIT_NOTE
+                !$this->buyer_is_public_entity
+                    ? InvoiceType::PREPAYMENT_CREDIT_NOTE
+                    : InvoiceType::CREDIT_NOTE
             ),
             $this->is_credit_note => (
                 InvoiceType::CREDIT_NOTE
@@ -2732,12 +3763,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         // - Référence à la facture parente, si nécessaire.
+        //   (une facture annulant un avoir référence cet avoir)
         $isCorrectionType = (
             $type === InvoiceType::CREDIT_NOTE ||
             $type === InvoiceType::PREPAYMENT_CREDIT_NOTE ||
             $type === InvoiceType::CORRECTION
         );
-        if ($isCorrectionType) {
+        if ($isCorrectionType || $this->is_cancellation) {
             $parentInvoice = $this->parent_invoice;
             if ($parentInvoice === null) {
                 throw new \LogicException("Missing parent invoice for a correction invoice.");
@@ -2866,48 +3898,58 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             )
         ;
 
-        if ($this->buyer_reference !== null) {
-            $xmlBuilder->setDocumentBuyerReference($this->buyer_reference);
+        // - Référence de l'acheteur (ou code service si entité publique).
+        $buyerReference = (
+            !$this->buyer_is_public_entity
+                ? $this->buyer_reference
+                : $this->buyer_service_code
+        );
+        if ($buyerReference !== null) {
+            $xmlBuilder->setDocumentBuyerReference($buyerReference);
         }
 
         if ($buyerIsCompany) {
             $xmlBuilder->setDocumentBuyerContact($this->buyer_full_name, null, null, null, null);
 
-            // - Si l'acheteur est dans le même pays, on ajoute son numéro
-            //   d'enregistrement et identifiant de routage.
+            // - Si l'acheteur est dans le même pays, on ajoute son numéro d'immatriculation.
             if ($buyerCountry->isSame($sellerCountry, true)) {
-                $buyerMainIdentifier = $buyerCountry->inferMainCompanyIdentifier($this->buyer_registration_id);
-                $buyerMainIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme($buyerMainIdentifier);
-                $buyerMainIdentifierRaw = preg_replace('/[.\s-]/', '', $buyerMainIdentifier);
-                if ($buyerMainIdentifierScheme === null) {
-                    throw new \LogicException("Unable to retrieve the buyer company identifier scheme.");
-                }
-                $xmlBuilder->setDocumentBuyerLegalOrganisation(
-                    $buyerMainIdentifierRaw,
-                    $buyerMainIdentifierScheme->value,
-                    null,
-                );
-
-                // - Identifiant secondaire si différent de l'identifiant principal.
-                $buyerSecondaryIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme(
-                    $this->buyer_registration_id,
-                );
-                if (
-                    $buyerSecondaryIdentifierScheme !== null &&
-                    $buyerSecondaryIdentifierScheme !== $buyerMainIdentifierScheme
-                ) {
-                    $buyerSecondaryIdentifierRaw = preg_replace('/[.\s-]/', '', $this->buyer_registration_id);
-                    $xmlBuilder->addDocumentBuyerGlobalId(
-                        $buyerSecondaryIdentifierRaw,
-                        $buyerSecondaryIdentifierScheme->value,
+                // - Numéro d'immatriculation.
+                if (!$this->buyer_is_unregistered) {
+                    $buyerMainIdentifier = $buyerCountry->inferMainCompanyIdentifier($this->buyer_registration_id);
+                    $buyerMainIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme($buyerMainIdentifier);
+                    $buyerMainIdentifierRaw = preg_replace('/[.\s-]/', '', $buyerMainIdentifier);
+                    if ($buyerMainIdentifierScheme === null) {
+                        throw new \LogicException("Unable to retrieve the buyer company identifier scheme.");
+                    }
+                    $xmlBuilder->setDocumentBuyerLegalOrganisation(
+                        $buyerMainIdentifierRaw,
+                        $buyerMainIdentifierScheme->value,
+                        null,
                     );
-                }
 
-                // - Code routage : Pour les entités publiques, on utilise le code de service de la société.
-                if ($this->buyer_is_public_entity && $this->buyer_service_code !== null) {
-                    $xmlBuilder->addDocumentBuyerGlobalId(
-                        $this->buyer_service_code,
-                        '0224', // - Code routage.
+                    // - Identifiant secondaire si différent de l'identifiant principal.
+                    $buyerSecondaryIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme(
+                        $this->buyer_registration_id,
+                    );
+                    if (
+                        $buyerSecondaryIdentifierScheme !== null &&
+                        $buyerSecondaryIdentifierScheme !== $buyerMainIdentifierScheme
+                    ) {
+                        $buyerSecondaryIdentifierRaw = preg_replace('/[.\s-]/', '', $this->buyer_registration_id);
+                        $xmlBuilder->addDocumentBuyerGlobalId(
+                            $buyerSecondaryIdentifierRaw,
+                            $buyerSecondaryIdentifierScheme->value,
+                        );
+                    }
+                }
+            } else {
+                // - Sinon, on récupère l'éventuel manière d'identifier ce client étranger.
+                $foreignIdentifier = $sellerCountry->inferForeignBuyerIdentifier($this);
+                if ($foreignIdentifier !== null) {
+                    $xmlBuilder->setDocumentBuyerLegalOrganisation(
+                        $foreignIdentifier['value'],
+                        $foreignIdentifier['scheme'],
+                        null,
                     );
                 }
             }
@@ -2969,7 +4011,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
             // - Codes d'exemption.
             $taxExemptionCodes = array_map(
-                static fn ($code) => VatExemptionCodeFactory::from($code),
+                VatExemptionCodeFactory::from(...),
                 (array) ($taxExemptionCodes ?? []),
             );
             if (empty($taxExemptionCodes)) {
@@ -3373,7 +4415,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 ZugferdVatTypeCodes::VALUE_ADDED_TAX,
                 $this->total_without_taxes->toFloat(),
                 0,
-                $globalTaxRegime !== TaxRegime::OUT_OF_SCOPE->value ? 0 : null,
+                0,
                 $globalTaxExemptionData['reason'],
                 $globalTaxExemptionData['code'],
                 null,
@@ -3410,7 +4452,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     $tax = [
                         'regime' => $tax['type'],
                         'base' => $tax['base']->toFloat(),
-                        'percent' => $tax['type'] !== TaxRegime::OUT_OF_SCOPE->value ? 0 : null,
+                        'percent' => 0,
                         'total' => 0,
                         ...$getExemptionData($tax['type'], $tax['reason']),
                     ];
@@ -3483,7 +4525,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
             // - Moyens de paiement.
             $paymentMethods = Config::get('invoices.paymentMethods');
-            if (!$this->is_credit_note && is_array($paymentMethods)) {
+            if (!$this->is_credit_note && !$this->is_internal && is_array($paymentMethods)) {
                 foreach (PaymentMethod::cases() as $method) {
                     $methodConfig = $paymentMethods[$method->value] ?? null;
                     if ($methodConfig === null || $methodConfig === false) {
@@ -3503,6 +4545,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     } else {
                         $xmlBuilder->addDocumentPaymentMean($method->getCode());
                     }
+
+                    // TODO: À supprimer lorsque plus d'un moyen de paiement sera
+                    //       supporté par la norme (cf. CII-SR-467).
+                    break;
                 }
             }
         }
@@ -3535,7 +4581,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return new RawPdf($name, $this->path);
     }
 
-    private function generatePdf(): PdfInterface
+    private function generatePdf(bool $withXml = true): PdfInterface
     {
         $i18n = new I18n($this->lang);
 
@@ -3547,10 +4593,8 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             $this->getPdfData($i18n),
         );
 
-        $xml = $this->generatePdfXml();
-        return $xml !== null
-            ? $pdf->withXml($xml)
-            : $pdf;
+        $xml = $withXml ? $this->generatePdfXml() : null;
+        return $xml !== null ? $pdf->withXml($xml) : $pdf;
     }
 
     private function generatePdfFile(): void
@@ -3679,10 +4723,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                             if (!$isAInGroup || !$isBInGroup) {
                                 return $isAInGroup ? 1 : -1;
                             }
-                            return strcasecmp($a['name'], $b['name']);
+                            return Str::compare($a['name'], $b['name']);
                         }
                     }
-                    return strcasecmp($a['name'], $b['name']);
+                    return Str::compare($a['name'], $b['name']);
                 })
                 ->values()
                 ->all();
@@ -3755,8 +4799,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     : $this->buyer_full_name
             ),
             'isCompany' => $buyerIsCompany,
+            'isAssociation' => $this->buyer_is_association,
             'isSameVatArea' => $sellerCountry->isSameVatArea($buyerCountry),
             'identifier' => $this->buyer_registration_id,
+            'associationIdentifier' => $this->buyer_association_identifier,
             'vatNumber' => $this->buyer_vat_number,
             'address' => $this->buyer_address,
             'country' => $buyerCountry,
@@ -3769,9 +4815,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ),
         ];
 
-        // - Facture parente (en cas d'avoir notamment)
+        // - Facture parente (en cas d'avoir, ou d'avoir
+        //   annulé par une facture interne)
         $parentInvoice = null;
-        if ($this->is_credit_note && $this->parentInvoice !== null) {
+        if ($this->parentInvoice !== null) {
             $parentInvoice = [
                 'date' => $this->parentInvoice->date,
                 'number' => $this->parentInvoice->number,
@@ -3787,7 +4834,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ];
         }
 
-        // - Booking lié à la facture (événement ou réservation).
+        // - Booking lié à la facture (événement).
         $booking = null;
         if ($this->booking_type !== null) {
             $booking = [
@@ -4030,7 +5077,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         $paymentMethods = [];
         $bankTransferData = null;
-        if (!$this->is_credit_note && $this->total_with_taxes->isGreaterThan(0)) {
+        if (!$this->is_credit_note && !$this->is_internal && $this->total_with_taxes->isGreaterThan(0)) {
             $methodsConfig = Config::get('invoices.paymentMethods');
             if (is_array($methodsConfig)) {
                 foreach (PaymentMethod::cases() as $method) {
@@ -4039,19 +5086,30 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                         continue;
                     }
 
-                    if ($method === PaymentMethod::TRANSFER) {
-                        if (is_array($methodConfig) && !empty($methodConfig['iban'])) {
-                            $bankTransferData = [
-                                'iban' => $methodConfig['iban'],
-                                'bic' => $methodConfig['bic'] ?? null,
-                                'holder' => $methodConfig['holder'] ?? $this->seller_legal_name,
-                            ];
-                        }
+                    if ($method === PaymentMethod::TRANSFER && !empty($methodConfig['iban'] ?? null)) {
+                        $bankTransferData = [
+                            'iban' => $methodConfig['iban'],
+                            'bic' => $methodConfig['bic'] ?? null,
+                            'bank' => $methodConfig['bank'] ?? null,
+                            'holder' => $methodConfig['holder'] ?? $this->seller_legal_name,
+                        ];
                     }
                     $paymentMethods[] = $method;
                 }
             }
         }
+
+        //
+        // - Remise globale / Déductions
+        //
+
+        $globalDiscountBase = $this->global_discount_base;
+        $totalDeductions = $this->total_without_global_discount
+            ->minus($globalDiscountBase)
+            ->toScale(2, RoundingMode::UNNECESSARY);
+
+        $hasGlobalDiscount = !$this->total_global_discount->isZero();
+        $hasDeductions = !$totalDeductions->isZero();
 
         //
         // - Mentions légales
@@ -4121,10 +5179,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             'hasLineDiscount' => $hasLineDiscount,
             'totalPrepayments' => $totalPrepayments,
             'totalReplacement' => $this->total_replacement,
-            'hasGlobalDiscount' => !$this->total_global_discount->isZero(),
+            'hasDeductions' => $hasDeductions,
+            'hasGlobalDiscount' => $hasGlobalDiscount,
             'globalDiscountRate' => $this->global_discount_rate,
+            'globalDiscountBase' => $globalDiscountBase,
             'totalWithoutGlobalDiscount' => $this->total_without_global_discount,
             'totalGlobalDiscount' => $this->total_global_discount,
+            'totalDeductions' => $totalDeductions,
             'totalWithoutTaxes' => $this->total_without_taxes,
             'totalTaxes' => $totalTaxes,
             'totalTaxesAmount' => $totalTaxesAmount,
@@ -4166,6 +5227,12 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return false;
         }
 
+        // - Pas d'UBL pour une facture dont le dépôt échappe à Loxya, le
+        //   portail qui l'attend ayant potentiellement ses propres normes.
+        if ($this->has_external_reporting) {
+            return false;
+        }
+
         // - UBL est uniquement supporté pour les clients B2B.
         if ($this->buyer_type !== LegalEntityType::COMPANY->value) {
             return false;
@@ -4174,6 +5241,17 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         // - Pas d'UBL si l'acheteur entreprise se trouve dans un
         //   pays différent de celui du vendeur.
         if (!$this->seller_country->isSame($this->buyer_country, withInherited: true)) {
+            return false;
+        }
+
+        // - Sans identifiant de routage, l'acheteur n'est pas joignable.
+        if ($this->buyer_routing_identifier === null) {
+            return false;
+        }
+
+        // - Si on a n'a pas de numéro d'enregistrement pour le vendeur,
+        //   on ne peut pas générer de facture électronique en son nom.
+        if ($this->seller_registration_id === null) {
             return false;
         }
 
@@ -4214,8 +5292,19 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             return null;
         }
 
+        // - Pas d'UBL pour une facture dont le dépôt échappe à Loxya, le
+        //   portail qui l'attend ayant potentiellement ses propres normes.
+        if ($this->has_external_reporting) {
+            return null;
+        }
+
         // - UBL est uniquement supporté pour les clients B2B.
         if ($this->buyer_type !== LegalEntityType::COMPANY->value) {
+            return null;
+        }
+
+        // - Sans identifiant de routage, l'acheteur n'est pas joignable.
+        if ($this->buyer_routing_identifier === null) {
             return null;
         }
 
@@ -4278,6 +5367,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         // - Type de facture.
         $type = match (true) {
+            $this->is_prepayment &&
+            $this->is_credit_note &&
+            $specification->supportsPrepaymentCreditNoteTypeCode() => (
+                !$this->buyer_is_public_entity
+                    ? InvoiceType::PREPAYMENT_CREDIT_NOTE
+                    : InvoiceType::CREDIT_NOTE
+            ),
             $this->is_credit_note => (
                 InvoiceType::CREDIT_NOTE
             ),
@@ -4403,18 +5499,23 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         // - Référence à la facture parente, si nécessaire.
+        //   (une facture annulant un avoir référence cet avoir)
         $isCorrectionType = (
             $type === InvoiceType::CREDIT_NOTE ||
             $type === InvoiceType::PREPAYMENT_CREDIT_NOTE ||
             $type === InvoiceType::CORRECTION
         );
-        if ($isCorrectionType) {
+        if ($isCorrectionType || $this->is_cancellation) {
             $parentInvoice = $this->parent_invoice;
             if ($parentInvoice === null) {
                 throw new \LogicException("Missing parent invoice for a correction invoice.");
             }
 
             $parentInvoiceType = match (true) {
+                $parentInvoice->is_prepayment &&
+                $parentInvoice->is_credit_note => (
+                    InvoiceType::PREPAYMENT_CREDIT_NOTE
+                ),
                 $parentInvoice->is_credit_note => (
                     InvoiceType::CREDIT_NOTE
                 ),
@@ -4459,6 +5560,21 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 ));
             }
         }
+
+        // - Version lisible de la facture.
+        $document->addAdditionalDocumentReference((
+            (new Ubl\AdditionalDocumentReference())
+                ->setId($this->number)
+                ->setDocumentDescription($specification->getReadableAttachmentCode())
+                ->setAttachment((
+                    (new Ubl\Attachment())
+                        ->setBase64Content(
+                            base64_encode($this->generatePdf(withXml: false)->asBinaryString()),
+                            $this->getPdfName($i18n),
+                            'application/pdf',
+                        )
+                ))
+        ));
 
         //
         // - Identification du vendeur
@@ -4571,36 +5687,41 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     ->setName($this->buyer_full_name)
             ));
 
-        if ($this->buyer_reference !== null) {
-            $document->setBuyerReference($this->buyer_reference);
+        // - Référence de l'acheteur (ou code service si entité publique).
+        $buyerReference = (
+            !$this->buyer_is_public_entity
+                ? $this->buyer_reference
+                : $this->buyer_service_code
+        );
+        if ($buyerReference !== null) {
+            $document->setBuyerReference($buyerReference);
         }
 
-        // - Si l'acheteur est dans le même pays, on ajoute son numéro
-        //   d'enregistrement et identifiant de routage.
+        // - L'acheteur est identifié par son immatriculation là où elle est exigée,
+        //   par son numéro de T.V.A. ou son pays et sa dénomination ailleurs.
+        /** @var Ubl\PartyIdentification[] $buyerIdentifications */
+        $buyerIdentifications = [];
+
+        // - Si l'acheteur est dans le même pays, on ajoute son numéro d'immatriculation.
         if ($buyerCountry->isSame($sellerCountry, true)) {
-            $buyerMainIdentifier = $buyerCountry->inferMainCompanyIdentifier($this->buyer_registration_id);
-            $buyerMainIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme($buyerMainIdentifier);
-            $buyerMainIdentifierRaw = preg_replace('/[.\s-]/', '', $buyerMainIdentifier);
-            if ($buyerMainIdentifierScheme === null) {
-                throw new \LogicException("Unable to retrieve the buyer company identifier scheme.");
-            }
-            $buyerLegalEntity->setCompanyId($buyerMainIdentifierRaw, $buyerMainIdentifierScheme->value);
-
-            /** @var Ubl\PartyIdentification[] $buyerIdentifications */
-            $buyerIdentifications = [];
-
-            // - Code routage : Pour les entités publiques, on utilise le code de service de la société.
-            if ($this->buyer_is_public_entity && $this->buyer_service_code !== null) {
-                $buyerIdentifications[] = (new Ubl\PartyIdentification())
-                    ->setId($this->buyer_service_code)
-                    ->setSchemeId('0224'); // - Code routage.
+            // - Numéro d'immatriculation principal.
+            $buyerMainIdentifierScheme = null;
+            if (!$this->buyer_is_unregistered) {
+                $buyerMainIdentifier = $buyerCountry->inferMainCompanyIdentifier($this->buyer_registration_id);
+                $buyerMainIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme($buyerMainIdentifier);
+                $buyerMainIdentifierRaw = preg_replace('/[.\s-]/', '', $buyerMainIdentifier);
+                if ($buyerMainIdentifierScheme === null) {
+                    throw new \LogicException("Unable to retrieve the buyer company identifier scheme.");
+                }
+                $buyerLegalEntity->setCompanyId($buyerMainIdentifierRaw, $buyerMainIdentifierScheme->value);
             }
 
             // - Identifiant secondaire si différent de l'identifiant principal.
-            $buyerSecondaryIdentifierScheme = $buyerCountry->getCompanyIdentifierScheme(
-                $this->buyer_registration_id,
-            );
+            $buyerSecondaryIdentifierScheme = $this->buyer_registration_id !== null
+                ? $buyerCountry->getCompanyIdentifierScheme($this->buyer_registration_id)
+                : null;
             if (
+                $buyerMainIdentifierScheme !== null &&
                 $buyerSecondaryIdentifierScheme !== null &&
                 $buyerSecondaryIdentifierScheme !== $buyerMainIdentifierScheme
             ) {
@@ -4609,14 +5730,23 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     ->setId($buyerSecondaryIdentifierRaw)
                     ->setSchemeId($buyerSecondaryIdentifierScheme->value);
             }
-
-            // - Si la specification n'autorise qu'un identifiant par partie, on ne
-            //   garde que le premier (priorité au code routage des entités publiques).
-            if (!$specification->supportsMultiplePartyIdentification()) {
-                $buyerIdentifications = array_slice($buyerIdentifications, 0, 1);
+        } else {
+            // - Sinon, on récupère l'éventuel manière d'identifier ce client étranger.
+            $foreignIdentifier = $sellerCountry->inferForeignBuyerIdentifier($this);
+            if ($foreignIdentifier !== null) {
+                $buyerLegalEntity->setCompanyId(
+                    $foreignIdentifier['value'],
+                    $foreignIdentifier['scheme'],
+                );
             }
-            $buyer->setPartyIdentifications($buyerIdentifications);
         }
+
+        // - Si la specification n'autorise qu'un identifiant par partie, on ne
+        //   garde que le premier (priorité au code routage des entités publiques).
+        if (!$specification->supportsMultiplePartyIdentification()) {
+            $buyerIdentifications = array_slice($buyerIdentifications, 0, 1);
+        }
+        $buyer->setPartyIdentifications($buyerIdentifications);
 
         // - Si l'acheteur est dans la même zone T.V.A., on ajoute son numéro s'il existe.
         if (
@@ -4695,7 +5825,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
             // - Codes d'exemption.
             $taxExemptionCodes = array_map(
-                static fn ($code) => VatExemptionCodeFactory::from($code),
+                VatExemptionCodeFactory::from(...),
                 (array) ($taxExemptionCodes ?? []),
             );
             if (empty($taxExemptionCodes)) {
@@ -5166,7 +6296,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                                 ->setId(ZugferdVatTypeCodes::VALUE_ADDED_TAX)
                         ))
                         ->setId($this->global_tax_regime)
-                        ->setPercent($globalTaxRegime !== TaxRegime::OUT_OF_SCOPE->value ? 0 : null)
+                        ->setPercent(0)
                         ->setTaxExemptionReasonCode($globalTaxExemptionData['code'])
                         ->setTaxExemptionReason($globalTaxExemptionData['reason'])
                 ))
@@ -5198,7 +6328,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     $tax = [
                         'regime' => $tax['type'],
                         'base' => $tax['base']->toFloat(),
-                        'percent' => $tax['type'] !== TaxRegime::OUT_OF_SCOPE->value ? 0 : null,
+                        'percent' => 0,
                         'total' => 0,
                         ...$getExemptionData($tax['type'], $tax['reason']),
                     ];
@@ -5278,7 +6408,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             // - Moyens de paiement.
             $paymentMeans = [];
             $rawPaymentMethods = Config::get('invoices.paymentMethods');
-            if (!$this->is_credit_note && is_array($rawPaymentMethods)) {
+            if (!$this->is_credit_note && !$this->is_internal && is_array($rawPaymentMethods)) {
                 foreach (PaymentMethod::cases() as $method) {
                     $methodConfig = $rawPaymentMethods[$method->value] ?? null;
                     if ($methodConfig === null || $methodConfig === false) {
@@ -5371,7 +6501,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'buyer_reference',
         'buyer_legal_name',
         'buyer_is_public_entity',
+        'buyer_is_association',
+        'buyer_is_unregistered',
         'buyer_registration_id',
+        'buyer_association_identifier',
         'buyer_vat_number',
         'buyer_service_code',
         'buyer_routing_identifier',
@@ -5392,8 +6525,12 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'booking_end_date',
         'booking_is_full_days',
         'is_electronic',
+        'has_reporting',
+        'is_manually_delivered',
+        'is_manually_handled',
         'is_prepayment',
         'is_credit_note',
+        'is_internal',
         'is_vat_due_on_invoice',
         'global_discount_rate',
         'global_discount_breakdown',
@@ -5403,6 +6540,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'global_tax_regime',
         'global_tax_exemption_code',
         'global_tax_exemption_reason',
+        'global_tax_breakdown',
         'total_taxes',
         'total_with_taxes',
         'total_replacement',
@@ -5412,13 +6550,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         'metadata',
     ];
 
-    public function setStatusAttribute(mixed $value): void
+    protected function setStatusAttribute(mixed $value): void
     {
         $value = $value instanceof InvoiceStatus ? $value->value : $value;
         $this->attributes['status'] = $value;
     }
 
-    public function setSellerRegistrationIdAttribute(mixed $rawValue): void
+    protected function setSellerRegistrationIdAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5451,7 +6589,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setSellerVatNumberAttribute(mixed $rawValue): void
+    protected function setSellerVatNumberAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5484,7 +6622,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setSellerRoutingIdentifierAttribute(mixed $rawValue): void
+    protected function setSellerRoutingIdentifierAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5517,7 +6655,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setSellerCountryAttribute(mixed $rawValue): void
+    protected function setSellerCountryAttribute(mixed $rawValue): void
     {
         $this->attributes['seller_country'] = $rawValue instanceof Country
             ? $rawValue->getCode()
@@ -5556,7 +6694,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
     }
 
-    public function setBuyerTypeAttribute(mixed $type): void
+    protected function setBuyerTypeAttribute(mixed $type): void
     {
         $this->attributes['buyer_type'] = $type;
 
@@ -5564,8 +6702,20 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             if (!$this->isDirty('buyer_legal_name')) {
                 $this->buyer_legal_name = null;
             }
+            if (!$this->isDirty('buyer_is_public_entity')) {
+                $this->buyer_is_public_entity = false;
+            }
+            if (!$this->isDirty('buyer_is_association')) {
+                $this->buyer_is_association = false;
+            }
+            if (!$this->isDirty('buyer_is_unregistered')) {
+                $this->buyer_is_unregistered = false;
+            }
             if (!$this->isDirty('buyer_registration_id')) {
                 $this->buyer_registration_id = null;
+            }
+            if (!$this->isDirty('buyer_association_identifier')) {
+                $this->buyer_association_identifier = null;
             }
             if (!$this->isDirty('buyer_vat_number')) {
                 $this->buyer_vat_number = null;
@@ -5573,7 +6723,49 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
     }
 
-    public function setBuyerRegistrationIdAttribute(mixed $rawValue): void
+    protected function setBuyerIsPublicEntityAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_public_entity'] = $value;
+
+        // - Le code de service ne concerne que les entités publiques.
+        if (!$value && !$this->isDirty('buyer_service_code')) {
+            $this->attributes['buyer_service_code'] = null;
+        }
+    }
+
+    protected function setBuyerIsAssociationAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_association'] = $value;
+
+        // - L'identifiant d'association ne concerne que les associations.
+        if (!$value && !$this->isDirty('buyer_association_identifier')) {
+            $this->attributes['buyer_association_identifier'] = null;
+        }
+    }
+
+    protected function setBuyerIsUnregisteredAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_unregistered'] = $value;
+
+        // - Une entité sans immatriculation n'a ni numéro d'immatriculation,
+        //   ni numéro de T.V.A., ni identifiant de routage de facturation.
+        if ($value) {
+            if (!$this->isDirty('buyer_registration_id')) {
+                $this->attributes['buyer_registration_id'] = null;
+            }
+            if (!$this->isDirty('buyer_vat_number')) {
+                $this->attributes['buyer_vat_number'] = null;
+            }
+            if (!$this->isDirty('buyer_routing_identifier')) {
+                $this->attributes['buyer_routing_identifier'] = null;
+            }
+        }
+    }
+
+    protected function setBuyerRegistrationIdAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5606,7 +6798,40 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setBuyerVatNumberAttribute(mixed $rawValue): void
+    protected function setBuyerAssociationIdentifierAttribute(mixed $rawValue): void
+    {
+        // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
+        if (!is_string($rawValue)) {
+            $this->attributes['buyer_association_identifier'] = $rawValue;
+            return;
+        }
+        $rawValue = trim($rawValue);
+
+        // - Si la valeur est vide, on ne va pas plus loin.
+        if ($rawValue === '') {
+            $this->attributes['buyer_association_identifier'] = null;
+            return;
+        }
+
+        $rawBuyerCountryCode = $this->getAttributeFromArray('buyer_country');
+        $country = V::countryCode()->validate($rawBuyerCountryCode)
+            ? new Country($rawBuyerCountryCode)
+            : null;
+
+        // - Si le pays n'est pas défini, on ne peut pas normaliser.
+        if ($country === null) {
+            $this->attributes['buyer_association_identifier'] = $rawValue;
+            return;
+        }
+
+        $this->attributes['buyer_association_identifier'] = (
+            $country->isValidAssociationIdentifier($rawValue)
+                ? $country->normalizeAssociationIdentifier($rawValue)
+                : $rawValue
+        );
+    }
+
+    protected function setBuyerVatNumberAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5639,7 +6864,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setBuyerRoutingIdentifierAttribute(mixed $rawValue): void
+    protected function setBuyerRoutingIdentifierAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -5672,7 +6897,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
     }
 
-    public function setBuyerCountryAttribute(mixed $rawValue): void
+    protected function setBuyerCountryAttribute(mixed $rawValue): void
     {
         $this->attributes['buyer_country'] = $rawValue instanceof Country
             ? $rawValue->getCode()
@@ -5700,6 +6925,20 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             );
         }
 
+        // - Identifiant d'association (le cas échéant)
+        if (!$country->hasAssociationIdentifier() && !$this->isDirty('buyer_association_identifier')) {
+            $this->attributes['buyer_association_identifier'] = null;
+        } else {
+            $rawBuyerAssociationIdentifier = $this->getAttributeFromArray('buyer_association_identifier');
+            if ($rawBuyerAssociationIdentifier !== null) {
+                $this->attributes['buyer_association_identifier'] = (
+                    $country->isValidAssociationIdentifier($rawBuyerAssociationIdentifier)
+                        ? $country->normalizeAssociationIdentifier($rawBuyerAssociationIdentifier)
+                        : $rawBuyerAssociationIdentifier
+                );
+            }
+        }
+
         // - Numéro de T.V.A. de l'entreprise (le cas échéant)
         $rawBuyerVatNumber = $this->getAttributeFromArray('buyer_vat_number');
         if ($rawBuyerVatNumber !== null) {
@@ -5711,7 +6950,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
     }
 
-    public function setBookingPeriodAttribute(mixed $rawPeriod): void
+    protected function setBookingPeriodAttribute(mixed $rawPeriod): void
     {
         if ($rawPeriod === null) {
             $this->booking_start_date = null;
@@ -5726,21 +6965,28 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         $this->booking_is_full_days = $period?->isFullDays() ?? false;
     }
 
-    public function setGlobalDiscountBreakdownAttribute(mixed $value): void
+    protected function setGlobalDiscountBreakdownAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('global_discount_breakdown', $value) : null;
         $this->attributes['global_discount_breakdown'] = $value;
     }
 
-    public function setTotalTaxesAttribute(mixed $value): void
+    protected function setGlobalTaxBreakdownAttribute(mixed $value): void
+    {
+        $value = is_array($value) && empty($value) ? null : $value;
+        $value = $value !== null ? $this->castAttributeAsJson('global_tax_breakdown', $value) : null;
+        $this->attributes['global_tax_breakdown'] = $value;
+    }
+
+    protected function setTotalTaxesAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('total_taxes', $value) : null;
         $this->attributes['total_taxes'] = $value;
     }
 
-    public function setMetadataAttribute(mixed $value): void
+    protected function setMetadataAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('metadata', $value) : null;
@@ -5754,15 +7000,21 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // ------------------------------------------------------
 
     protected array $orderable = [
-        'date' => 'desc',
-        'number' => 'desc',
-        'status' => 'asc',
-        'due_date' => 'desc',
+        'date' => \SortDirection::Descending,
+        'number' => \SortDirection::Descending,
+        'status' => \SortDirection::Ascending,
+        'due_date' => \SortDirection::Descending,
         'total_without_taxes',
         'total_with_taxes',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -5779,8 +7031,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
-                ->orWhere('number', 'LIKE', $safeTerm)
-                ->orWhere('order_number', 'LIKE', $safeTerm)
+                ->whereAny(['number', 'order_number'], 'LIKE', $safeTerm)
                 ->orWhereHas('buyer', static fn (Builder $buyerQuery) => (
                     // - Ici on passe `$term` car `Beneficiary::search()` se charge de l'échappement.
                     $buyerQuery->search($term)
@@ -5788,35 +7039,83 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ));
     }
 
-    public function scopeWithStatus(Builder $query, InvoiceStatus|array $status): Builder
+    /**
+     * @param Builder<static> $query
+     * @param InvoiceStatus[]|InvoiceStatus $status
+     *
+     * @return Builder<static>
+     */
+    protected function scopeWithReportingStatus(Builder $query, InvoiceStatus|array $status): Builder
+    {
+        $reportingStatuses = InvoiceStatus::toReportingStatuses($status);
+        Assert::notEmpty($reportingStatuses, "This status has no transmission equivalent.");
+
+        return $query->whereHas('reporting', static fn (Builder $reportingQuery) => (
+            $reportingQuery->withLatestStatus($reportingStatuses)
+        ));
+    }
+
+    /**
+     * @param Builder<static> $query
+     * @param InvoiceStatus[]|InvoiceStatus $status
+     *
+     * @return Builder<static>
+     */
+    protected function scopeWithoutReportingStatus(Builder $query, InvoiceStatus|array $status): Builder
+    {
+        return $query->whereNot(static fn (Builder $subQuery) => (
+            $subQuery->withReportingStatus($status)
+        ));
+    }
+
+    /**
+     * @param Builder<static> $query
+     * @param InvoiceStatus[]|InvoiceStatus $status
+     *
+     * @return Builder<static>
+     */
+    protected function scopeWithStatus(Builder $query, InvoiceStatus|array $status): Builder
     {
         $statuses = !is_array($status) ? [$status] : $status;
         Assert::allIsInstanceOf($statuses, InvoiceStatus::class);
 
         $now = CarbonImmutable::now();
+        $isReportingEnabled = isFeatureEnabled(Feature::EINVOICING);
+
+        $includeSent = in_array(InvoiceStatus::SENT, $statuses, true);
         $includePaid = in_array(InvoiceStatus::PAID, $statuses, true);
         $includeLate = in_array(InvoiceStatus::OVERDUE, $statuses, true);
         $includeObsolete = in_array(InvoiceStatus::OBSOLETE, $statuses, true);
         $includeCancelled = in_array(InvoiceStatus::CANCELLED, $statuses, true);
+        $includeInternal = in_array(InvoiceStatus::INTERNAL, $statuses, true);
         $includePartiallyPaid = in_array(InvoiceStatus::PARTIALLY_PAID, $statuses, true);
-        $rawStatuses = array_filter($statuses, static function (InvoiceStatus $status) {
-            $statuses = [
-                InvoiceStatus::DRAFT,
-                InvoiceStatus::PENDING,
-                InvoiceStatus::SENT,
-            ];
-            return in_array($status, $statuses, true);
-        });
+        $includeReportingError = in_array(InvoiceStatus::REPORTING_ERROR, $statuses, true);
+        $includeDisputed = in_array(InvoiceStatus::DISPUTED, $statuses, true);
+        $includeRefused = in_array(InvoiceStatus::REFUSED, $statuses, true);
+        $includeStalled = in_array(InvoiceStatus::REPORTING_STALLED, $statuses, true);
+        $includeUndelivered = in_array(InvoiceStatus::REPORTING_UNDELIVERED, $statuses, true);
+        $rawStatuses = array_filter($statuses, static fn (InvoiceStatus $status) => (
+            Arr::in($status, [InvoiceStatus::DRAFT, InvoiceStatus::PENDING])
+        ));
 
         return $query->where(
             static function (Builder $subQuery) use (
                 $now,
+                $statuses,
+                $isReportingEnabled,
                 $rawStatuses,
+                $includeSent,
                 $includePaid,
                 $includeLate,
                 $includeObsolete,
                 $includeCancelled,
+                $includeInternal,
                 $includePartiallyPaid,
+                $includeReportingError,
+                $includeRefused,
+                $includeDisputed,
+                $includeStalled,
+                $includeUndelivered,
             ) {
                 $obsoleteCondition = static fn (Builder $subQuery) => (
                     $subQuery
@@ -5825,11 +7124,114 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                         ->where('due_date', '<', $now->startOfDay())
                 );
                 $cancelledCondition = static fn (Builder $subQuery) => (
-                    $subQuery->whereHas('childInvoice')
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        // @phpstan-ignore method.notFound
+                        ->cancelled()
+                );
+                $internalCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->where('is_internal', true)
+                );
+                $reportingErrorCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->where('has_reporting', true)
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                // - Facture passée "envoyée" (tentative de transmission)
+                                //   mais sans entrée de reporting : c'est une erreur.
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->whereDoesntHave('reporting')
+                                        ->where('status', InvoiceStatus::SENT->value)
+                                ))
+                                // - Si statut de reporting en erreur.
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    // @phpstan-ignore method.notFound
+                                    $subSubSubQuery->withReportingStatus(InvoiceStatus::REPORTING_ERROR)
+                                ))
+                                // - Si certains paiements sont marqués comme non
+                                //   reportés alors qu'ils devraient l'être.
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->whereHas('reporting')
+                                        ->whereHas('payments', static fn (Builder $paymentQuery) => (
+                                            // @phpstan-ignore method.notFound
+                                            $paymentQuery->unreported()
+                                        ))
+                                ))
+                                // - Ou si l'administration a refusé un signalement de données.
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery->whereHas('reporting', static fn (Builder $reportingQuery) => (
+                                        // @phpstan-ignore method.notFound
+                                        $reportingQuery->rejected()
+                                    ))
+                                ))
+                        ))
+                );
+                $refusedCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->where('has_reporting', true)
+                        // @phpstan-ignore method.notFound
+                        ->withReportingStatus(InvoiceStatus::REFUSED)
+                );
+                $disputedCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->where('has_reporting', true)
+                        // @phpstan-ignore method.notFound
+                        ->withReportingStatus(InvoiceStatus::DISPUTED)
+                );
+                $stalledCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->where('has_reporting', true)
+                        ->whereHas('reporting', static fn (Builder $reportingQuery) => (
+                            // @phpstan-ignore method.notFound
+                            $reportingQuery->stalled()
+                        ))
+                );
+                $undeliveredCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->where('has_reporting', true)
+                        ->where('is_manually_delivered', false)
+                        ->whereHas('reporting', static fn (Builder $reportingQuery) => (
+                            // @phpstan-ignore method.notFound
+                            $reportingQuery->withRoutingFailure()
+                        ))
                 );
                 $paidCondition = static fn (Builder $subQuery) => (
                     $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
                         ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->whereNot($undeliveredCondition)
                         ->whereRaw('ABS(total_with_taxes) > 0')
                         ->where(
                             InvoicePayment::query()
@@ -5841,7 +7243,14 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 );
                 $partiallyPaidCondition = static fn (Builder $subQuery) => (
                     $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
                         ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->whereNot($undeliveredCondition)
                         ->whereNot($paidCondition)
                         ->whereRaw('ABS(total_with_taxes) > 0')
                         ->where(
@@ -5854,8 +7263,187 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 );
                 $overdueCondition = static fn (Builder $subQuery) => (
                     $subQuery
-                        ->whereNot($paidCondition)
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
                         ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->whereNot($undeliveredCondition)
+                        ->whereNot($paidCondition)
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                ->where('status', InvoiceStatus::SENT->value)
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->where('has_reporting', true)
+                                        ->whereHas('reporting', static fn (Builder $subSubSubSubQuery) => (
+                                            $subSubSubSubQuery->whereIn('mode', [
+                                                ReportingMode::EINVOICING->value,
+                                                ReportingMode::MANUAL->value,
+                                            ])
+                                        ))
+                                ))
+                        ))
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->whereNotNull('due_date')
+                                        ->where('due_date', '<', $now->startOfDay())
+                                ))
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->whereNotNull('date')
+                                        ->whereNull('due_date')
+                                        ->whereNotNull('due_delay')
+                                        ->whereRaw('DATE_ADD(date, INTERVAL due_delay DAY) < ?', [$now->startOfDay()])
+                                ))
+                        ))
+                );
+                $reportingMilestoneCondition = static fn (InvoiceStatus $target) => (
+                    static fn (Builder $subQuery) => (
+                        $subQuery
+                            ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                            ->whereNot($cancelledCondition)
+                            ->whereNot($internalCondition)
+                            ->whereNot($reportingErrorCondition)
+                            ->whereNot($refusedCondition)
+                            ->whereNot($disputedCondition)
+                            ->whereNot($stalledCondition)
+                            ->whereNot($undeliveredCondition)
+                            ->whereNot($paidCondition)
+                            ->whereNot($partiallyPaidCondition)
+                            ->whereNot($overdueCondition)
+                            // - "Paiement signalé par le client" ne concerne que les factures.
+                            ->when(
+                                $target === InvoiceStatus::PAYMENT_REPORTED,
+                                static fn (Builder $subSubQuery) => (
+                                    $subSubQuery->where('is_credit_note', false)
+                                ),
+                            )
+                            ->where('has_reporting', true)
+                            // @phpstan-ignore method.notFound
+                            ->withReportingStatus($target)
+                    )
+                );
+                $sentCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->whereNot($undeliveredCondition)
+                        ->whereNot($paidCondition)
+                        ->whereNot($partiallyPaidCondition)
+                        ->whereNot($overdueCondition)
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                ->where('status', InvoiceStatus::SENT->value)
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->where('has_reporting', true)
+                                        ->whereHas('reporting', static fn (Builder $subSubSubSubQuery) => (
+                                            $subSubSubSubQuery->whereIn('mode', [
+                                                ReportingMode::EINVOICING->value,
+                                                ReportingMode::MANUAL->value,
+                                            ])
+                                        ))
+                                ))
+                        ))
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                // @phpstan-ignore method.notFound
+                                ->withoutReportingStatus([
+                                    InvoiceStatus::REPORTING_ERROR,
+                                    InvoiceStatus::DISPUTED,
+                                    InvoiceStatus::REFUSED,
+                                    InvoiceStatus::MADE_AVAILABLE,
+                                    InvoiceStatus::ACCEPTED,
+                                    InvoiceStatus::PAYMENT_REPORTED,
+                                ])
+                                ->orWhere(static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery
+                                        ->where('is_credit_note', true)
+                                        // @phpstan-ignore method.notFound
+                                        ->withReportingStatus(InvoiceStatus::PAYMENT_REPORTED)
+                                ))
+                        ))
+                );
+                $storedCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereNot($obsoleteCondition)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($reportingErrorCondition)
+                        ->whereNot($refusedCondition)
+                        ->whereNot($disputedCondition)
+                        ->whereNot($stalledCondition)
+                        ->whereNot($undeliveredCondition)
+                        ->whereNot($paidCondition)
+                        ->whereNot($partiallyPaidCondition)
+                        ->whereNot($overdueCondition)
+                        ->where(static fn (Builder $subSubQuery) => (
+                            $subSubQuery
+                                ->where('has_reporting', false)
+                                ->orWhereDoesntHave('reporting', static fn (Builder $subSubSubQuery) => (
+                                    $subSubSubQuery->whereIn('mode', [
+                                        ReportingMode::EINVOICING->value,
+                                        ReportingMode::MANUAL->value,
+                                    ])
+                                ))
+                        ))
+                        ->whereIn('status', array_map(
+                            static fn (InvoiceStatus $status) => $status->value,
+                            $rawStatuses,
+                        ))
+                );
+
+                //
+                // - Variantes "de base" (sans surcharge de transmission).
+                //   Utilisées en plus des conditions ci-dessus lorsque la fonctionnalité
+                //   e-invoicing est désactivée : La facture est alors retrouvée sur son
+                //   statut de base comme sur celui hérité du reporting.
+                //
+
+                $basicPaidCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereRaw('ABS(total_with_taxes) > 0')
+                        ->where(
+                            InvoicePayment::query()
+                                ->selectRaw('COALESCE(SUM(amount), 0)')
+                                ->whereColumn('invoice_id', 'invoices.id'),
+                            '>=',
+                            new Expression('ABS(total_with_taxes)'),
+                        )
+                );
+                $basicPartiallyPaidCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($basicPaidCondition)
+                        ->whereRaw('ABS(total_with_taxes) > 0')
+                        ->where(
+                            InvoicePayment::query()
+                                ->selectRaw('COALESCE(SUM(amount), 0)')
+                                ->whereColumn('invoice_id', 'invoices.id'),
+                            '>',
+                            0,
+                        )
+                );
+                $basicOverdueCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($basicPaidCondition)
                         ->where('status', InvoiceStatus::SENT->value)
                         ->where(static fn (Builder $subSubQuery) => (
                             $subSubQuery
@@ -5873,21 +7461,35 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                                 ))
                         ))
                 );
+                $basicSentCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($basicPaidCondition)
+                        ->whereNot($basicPartiallyPaidCondition)
+                        ->whereNot($basicOverdueCondition)
+                        ->where('status', InvoiceStatus::SENT->value)
+                );
+                $basicStoredCondition = static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereNot($obsoleteCondition)
+                        ->whereNot($cancelledCondition)
+                        ->whereNot($internalCondition)
+                        ->whereNot($basicPaidCondition)
+                        ->whereNot($basicPartiallyPaidCondition)
+                        ->whereNot($basicOverdueCondition)
+                        ->whereIn('status', array_map(
+                            static fn (InvoiceStatus $status) => $status->value,
+                            $rawStatuses,
+                        ))
+                );
 
                 $subQuery
                     ->when(!empty($rawStatuses), static fn (Builder $subSubQuery) => (
-                        $subSubQuery->orWhere(static fn (Builder $subSubQuery) => (
-                            $subSubQuery
-                                ->whereNot($paidCondition)
-                                ->whereNot($overdueCondition)
-                                ->whereNot($cancelledCondition)
-                                ->whereNot($partiallyPaidCondition)
-                                ->whereNot($obsoleteCondition)
-                                ->whereIn('status', array_map(
-                                    static fn (InvoiceStatus $status) => $status->value,
-                                    $rawStatuses,
-                                ))
-                        ))
+                        $subSubQuery->orWhere($storedCondition)
+                    ))
+                    ->when($includeSent, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($sentCondition)
                     ))
                     ->when($includeLate, static fn (Builder $subSubQuery) => (
                         $subSubQuery->orWhere($overdueCondition)
@@ -5903,15 +7505,153 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     ))
                     ->when($includeCancelled, static fn (Builder $subSubQuery) => (
                         $subSubQuery->orWhere($cancelledCondition)
+                    ))
+                    ->when($includeInternal, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($internalCondition)
+                    ))
+                    ->when($includeReportingError, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($reportingErrorCondition)
+                    ))
+                    ->when($includeRefused, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($refusedCondition)
+                    ))
+                    ->when($includeDisputed, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($disputedCondition)
+                    ))
+                    ->when($includeStalled, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($stalledCondition)
+                    ))
+                    ->when($includeUndelivered, static fn (Builder $subSubQuery) => (
+                        $subSubQuery->orWhere($undeliveredCondition)
                     ));
+
+                // - Statuts de facture pilotés par un statut de transmission.
+                $reportingMilestoneStatuses = [
+                    InvoiceStatus::ACCEPTED,
+                    InvoiceStatus::MADE_AVAILABLE,
+                    InvoiceStatus::PAYMENT_REPORTED,
+                ];
+                foreach ($reportingMilestoneStatuses as $milestoneStatus) {
+                    if (in_array($milestoneStatus, $statuses, true)) {
+                        $subQuery->orWhere($reportingMilestoneCondition($milestoneStatus));
+                    }
+                }
+
+                // - Fonctionnalité e-invoicing désactivée : On ajoute les correspondances
+                //   "de base" pour ne perdre aucune facture sur son statut de base.
+                if (!$isReportingEnabled) {
+                    $subQuery
+                        ->when(!empty($rawStatuses), static fn (Builder $subSubQuery) => (
+                            $subSubQuery->orWhere($basicStoredCondition)
+                        ))
+                        ->when($includeSent, static fn (Builder $subSubQuery) => (
+                            $subSubQuery->orWhere($basicSentCondition)
+                        ))
+                        ->when($includeLate, static fn (Builder $subSubQuery) => (
+                            $subSubQuery->orWhere($basicOverdueCondition)
+                        ))
+                        ->when($includePaid, static fn (Builder $subSubQuery) => (
+                            $subSubQuery->orWhere($basicPaidCondition)
+                        ))
+                        ->when($includePartiallyPaid, static fn (Builder $subSubQuery) => (
+                            $subSubQuery->orWhere($basicPartiallyPaidCondition)
+                        ));
+                }
             },
         );
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
+    /**
+     * @param Builder<static> $query
+     * @param bool            $includeHandled Faut-il inclure les factures gérées manuellement ?
+     *
+     * @return Builder<static>
+     */
+    protected function scopeWithFailures(Builder $query, bool $includeHandled = true): Builder
     {
-        Assert::inArray($column, $this->getOrderableColumns(), "Invalid order field.");
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
+        return $query
+            ->withStatus([
+                InvoiceStatus::REPORTING_ERROR,
+                InvoiceStatus::REFUSED,
+            ])
+            ->when(!$includeHandled, static fn (Builder $subQuery) => (
+                $subQuery->where('is_manually_handled', false)
+            ));
+    }
+
+    /**
+     * @param Builder<static> $query
+     *
+     * @return Builder<static>
+     */
+    protected function scopeCancelled(Builder $query): Builder
+    {
+        // - Un document d'annulation lui-même annulé n'annule plus rien.
+        return $query->whereHas('childInvoice', static fn (Builder $childQuery) => (
+            $childQuery->whereDoesntHave('childInvoice')
+        ));
+    }
+
+    /**
+     * @param Builder<static> $query
+     *
+     * @return Builder<static>
+     */
+    protected function scopeWithIssues(Builder $query): Builder
+    {
+        return $query->where(static fn (Builder $subQuery) => (
+            $subQuery
+                // - Facture gérée manuellement par l'utilisateur.
+                ->where('is_manually_handled', false)
+                ->where(static fn (Builder $subSubQuery) => (
+                    $subSubQuery
+                        // - Anomalies avérées.
+                        ->withFailures()
+                        // - Transmission contestée (litige).
+                        ->orWhere(static fn (Builder $subSubSubQuery) => (
+                            $subSubSubQuery->withStatus(InvoiceStatus::DISPUTED)
+                        ))
+                        // - Transmission restée sans réponse de la plateforme.
+                        ->orWhere(static fn (Builder $subSubSubQuery) => (
+                            $subSubSubQuery->withStatus(InvoiceStatus::REPORTING_STALLED)
+                        ))
+                        // - Facture déclarée mais restée à remettre au destinataire.
+                        ->orWhere(static fn (Builder $subSubSubQuery) => (
+                            $subSubSubQuery->withStatus(InvoiceStatus::REPORTING_UNDELIVERED)
+                        ))
+                        // - Transmise, mais dont des encaissements restent à déclarer.
+                        ->orWhere(static fn (Builder $subSubSubQuery) => (
+                            $subSubSubQuery
+                                ->whereHas('reporting', static fn (Builder $reportingQuery) => (
+                                    $reportingQuery->whereNot(static fn (Builder $rejectedQuery) => (
+                                        $rejectedQuery->rejected()
+                                    ))
+                                ))
+                                ->whereHas('payments', static fn (Builder $paymentQuery) => (
+                                    $paymentQuery->unreported()
+                                ))
+                        ))
+                        // - Soumise à la transmission mais pas encore transmise.
+                        ->orWhere(static fn (Builder $subSubSubQuery) => (
+                            $subSubSubQuery
+                                ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                                ->where('has_reporting', true)
+                                ->whereDoesntHave('reporting')
+                                ->whereNot(static fn (Builder $subSubSubSubQuery) => (
+                                    $subSubSubSubQuery->cancelled()
+                                ))
+                        ))
+                ))
+        ));
+    }
+
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
+        $today = CarbonImmutable::now()->format('Y-m-d');
 
         $customOrderFields = [
             'status',
@@ -5921,8 +7661,17 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             'total_with_taxes',
         ];
         if (!in_array($column, $customOrderFields, true)) {
-            return $query->orderBy($column, $direction);
+            return parent::scopeOrderBy($query, $column, $direction);
         }
+        $direction = match (true) {
+            $direction instanceof \SortDirection => match ($direction) {
+                \SortDirection::Ascending => 'asc',
+                \SortDirection::Descending => 'desc',
+            },
+            strtolower($direction) === 'asc' => 'asc',
+            strtolower($direction) === 'desc' => 'desc',
+            default => throw new \InvalidArgumentException("Invalid order direction."),
+        };
 
         if (in_array($column, ['total_without_taxes', 'total_with_taxes'], true)) {
             return $query->orderByRaw(vsprintf(
@@ -5932,13 +7681,15 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         if ($column === 'date') {
-            return $query
+            $query->getQuery()
                 ->orderByRaw(sprintf(
                     '`date` IS NULL %s',
                     $direction === 'asc' ? 'asc' : 'desc',
                 ))
                 ->orderBy($column, $direction)
                 ->orderBy('id', $direction);
+
+            return $query;
         }
 
         if ($column === 'due_date') {
@@ -5952,36 +7703,131 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         $orderedStatuses = [
             InvoiceStatus::DRAFT->value,
+            InvoiceStatus::REPORTING_ERROR->value,
+            InvoiceStatus::REPORTING_STALLED->value,
+            InvoiceStatus::REPORTING_UNDELIVERED->value,
+            InvoiceStatus::DISPUTED->value,
+            InvoiceStatus::REFUSED->value,
             InvoiceStatus::OVERDUE->value,
             InvoiceStatus::PENDING->value,
             InvoiceStatus::SENT->value,
+            InvoiceStatus::MADE_AVAILABLE->value,
+            InvoiceStatus::ACCEPTED->value,
+            InvoiceStatus::PAYMENT_REPORTED->value,
             InvoiceStatus::PARTIALLY_PAID->value,
             InvoiceStatus::PAID->value,
             InvoiceStatus::OBSOLETE->value,
             InvoiceStatus::CANCELLED->value,
+            InvoiceStatus::INTERNAL->value,
         ];
         if (strtolower($direction) === 'desc') {
             $orderedStatuses = array_reverse($orderedStatuses);
         }
 
+        $isSentComputedCondition = vsprintf(
+            "(status = '%s' OR (has_reporting = 1 AND EXISTS (%s)))",
+            [
+                InvoiceStatus::SENT->value,
+                InvoiceReporting::query()
+                    ->whereIn('mode', [
+                        ReportingMode::EINVOICING->value,
+                        ReportingMode::MANUAL->value,
+                    ])
+                    ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                    ->toRawSql(),
+            ],
+        );
         $isObsoleteCondition = vsprintf(
             <<<'SQL'
                 status = '%s'
                 AND due_date IS NOT NULL
                 AND due_date < '%s'
             SQL,
-            [
-                InvoiceStatus::DRAFT->value,
-                CarbonImmutable::now()->format('Y-m-d'),
-            ],
+            [InvoiceStatus::DRAFT->value, $today],
+        );
+        $isDraftCondition = sprintf(
+            "status = '%s'",
+            InvoiceStatus::DRAFT->value,
         );
         $isCancelledCondition = <<<'SQL'
             EXISTS (
                 SELECT 1
                 FROM invoices AS child
                 WHERE child.parent_invoice_id = invoices.id
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM invoices AS grandchild
+                    WHERE grandchild.parent_invoice_id = child.id
+                )
             )
         SQL;
+        $isInternalCondition = 'is_internal = 1';
+        $hasReportingStatusCondition = static fn (InvoiceStatus $status): string => (
+            implode(' ', [
+                sprintf(
+                    'has_reporting = 1 AND EXISTS (%s)',
+                    InvoiceReporting::query()
+                        ->withLatestStatus(InvoiceStatus::toReportingStatuses($status))
+                        ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                        ->toRawSql(),
+                ),
+                $status === InvoiceStatus::PAYMENT_REPORTED
+                    ? 'AND is_credit_note = 0'
+                    : '',
+            ])
+        );
+        $isReportingErrorCondition = implode(' OR ', [
+            // - Facture passée "envoyée" (tentative de transmission) mais sans
+            //   entrée de reporting : c'est une erreur.
+            sprintf(
+                <<<'SQL'
+                    (
+                        has_reporting = 1
+                        AND status = '%s'
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM invoice_reporting AS reporting
+                            WHERE reporting.invoice_id = invoices.id
+                        )
+                    )
+                SQL,
+                InvoiceStatus::SENT->value,
+            ),
+            // - Dernier statut de transmission en rejet.
+            sprintf('(%s)', $hasReportingStatusCondition(InvoiceStatus::REPORTING_ERROR)),
+            // - Signalement de données refusé par l'administration.
+            sprintf(
+                '(has_reporting = 1 AND EXISTS (%s))',
+                InvoiceReporting::query()
+                    ->rejected()
+                    ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                    ->toRawSql(),
+            ),
+            // - Encaissement restant à déclarer sur une facture déjà transmise.
+            vsprintf('(has_reporting = 1 AND EXISTS (%s) AND EXISTS (%s))', [
+                InvoiceReporting::query()
+                    ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                    ->toRawSql(),
+                InvoicePayment::query()
+                    ->unreported()
+                    ->whereColumn('invoice_payments.invoice_id', 'invoices.id')
+                    ->toRawSql(),
+            ]),
+        ]);
+        $isReportingStalledCondition = sprintf(
+            'has_reporting = 1 AND EXISTS (%s)',
+            InvoiceReporting::query()
+                ->stalled()
+                ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                ->toRawSql(),
+        );
+        $isReportingUndeliveredCondition = sprintf(
+            'has_reporting = 1 AND is_manually_delivered = 0 AND EXISTS (%s)',
+            InvoiceReporting::query()
+                ->withRoutingFailure()
+                ->whereColumn('invoice_reporting.invoice_id', 'invoices.id')
+                ->toRawSql(),
+        );
         $isPaidCondition = <<<'SQL'
             ABS(total_with_taxes) > 0
             AND (
@@ -5998,57 +7844,54 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 WHERE payments.invoice_id = invoices.id
             ) > 0
         SQL;
-        $isOverdueCondition = vsprintf(
+        $isOverdueCondition = strtr(
             <<<'SQL'
-                status = '%s'
+                {sentCondition}
                 AND (
-                    (due_date IS NOT NULL AND due_date < '%2$s')
+                    (due_date IS NOT NULL AND due_date < '{today}')
                     OR (
                         due_date IS NULL
                         AND date IS NOT NULL
                         AND due_delay IS NOT NULL
-                        AND DATE_ADD(date, INTERVAL due_delay DAY) < '%2$s'
+                        AND DATE_ADD(date, INTERVAL due_delay DAY) < '{today}'
                     )
                 )
             SQL,
             [
-                InvoiceStatus::SENT->value,
-                CarbonImmutable::now()->format('Y-m-d'),
+                '{today}' => $today,
+                '{sentCondition}' => $isSentComputedCondition,
             ],
         );
 
+        $cases = [
+            [$isObsoleteCondition, InvoiceStatus::OBSOLETE->value],
+            [$isDraftCondition, InvoiceStatus::DRAFT->value],
+            [$isInternalCondition, InvoiceStatus::INTERNAL->value],
+            [$isCancelledCondition, InvoiceStatus::CANCELLED->value],
+            [$isReportingErrorCondition, InvoiceStatus::REPORTING_ERROR->value],
+            [$hasReportingStatusCondition(InvoiceStatus::DISPUTED), InvoiceStatus::DISPUTED->value],
+            [$hasReportingStatusCondition(InvoiceStatus::REFUSED), InvoiceStatus::REFUSED->value],
+            [$isReportingStalledCondition, InvoiceStatus::REPORTING_STALLED->value],
+            [$isReportingUndeliveredCondition, InvoiceStatus::REPORTING_UNDELIVERED->value],
+            [$isPaidCondition, InvoiceStatus::PAID->value],
+            [$isPartiallyPaidCondition, InvoiceStatus::PARTIALLY_PAID->value],
+            [$isOverdueCondition, InvoiceStatus::OVERDUE->value],
+            [$hasReportingStatusCondition(InvoiceStatus::MADE_AVAILABLE), InvoiceStatus::MADE_AVAILABLE->value],
+            [$hasReportingStatusCondition(InvoiceStatus::ACCEPTED), InvoiceStatus::ACCEPTED->value],
+            [$hasReportingStatusCondition(InvoiceStatus::PAYMENT_REPORTED), InvoiceStatus::PAYMENT_REPORTED->value],
+            [$isSentComputedCondition, InvoiceStatus::SENT->value],
+        ];
+        $whenClauses = implode(' ', array_fill(0, count($cases), 'WHEN %s THEN ?'));
         $placeholders = implode(',', array_fill(0, count($orderedStatuses), '?'));
-        return $query
+        $query->getQuery()
             ->orderByRaw(
-                vsprintf(
-                    <<<'SQL'
-                    FIELD(
-                        CASE
-                            WHEN %1$s THEN ?
-                            WHEN %2$s THEN ?
-                            WHEN %3$s THEN ?
-                            WHEN %4$s THEN ?
-                            WHEN %5$s THEN ?
-                            ELSE status
-                        END,
-                        %6$s
-                    )
-                    SQL,
-                    [
-                        $isObsoleteCondition,
-                        $isCancelledCondition,
-                        $isPaidCondition,
-                        $isOverdueCondition,
-                        $isPartiallyPaidCondition,
-                        $placeholders,
-                    ],
+                sprintf(
+                    'FIELD(CASE %s ELSE status END, %s)',
+                    vsprintf($whenClauses, array_column($cases, 0)),
+                    $placeholders,
                 ),
                 [
-                    InvoiceStatus::OBSOLETE->value,
-                    InvoiceStatus::CANCELLED->value,
-                    InvoiceStatus::PAID->value,
-                    InvoiceStatus::OVERDUE->value,
-                    InvoiceStatus::PARTIALLY_PAID->value,
+                    ...array_column($cases, 1),
                     ...$orderedStatuses,
                 ],
             )
@@ -6058,6 +7901,8 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ))
             ->orderBy('date', $direction)
             ->orderBy('id', $direction);
+
+        return $query;
     }
 
     // ------------------------------------------------------
@@ -6066,8 +7911,26 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
+        // - Les données du cœur d'une facture ne se modifient pas.
+        if ($this->exists && $this->getRawOriginal('status') !== InvoiceStatus::DRAFT->value) {
+            $frozen = Arr::except($this->getDirty(), [
+                'status',
+                'is_manually_delivered',
+                'is_manually_handled',
+                'booking_id',
+                'deleted_at',
+                'updated_at',
+            ]);
+            if (!empty($frozen)) {
+                throw new \LogicException((
+                    "The data of a finalized invoice cannot be modified."
+                ));
+            }
+        }
+
         // - Si le fichier existe déjà ou que la création est by-passée, on ne fait rien.
         $shouldGenerateFile = $options['generateFile'] ?? (
             $this->format === BillingFormat::current()->value
@@ -6110,11 +7973,18 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return true;
     }
 
+    #[\Override]
     public function delete()
     {
         if (!$this->exists) {
             return true;
         }
+
+        // - Une facture finalisée ne peut pas être supprimée.
+        if ($this->getRawOriginal('status') !== InvoiceStatus::DRAFT->value) {
+            throw new \LogicException("A finalized invoice cannot be deleted.");
+        }
+
         $deleted = parent::delete();
 
         $uuid = $this->getAttributeFromArray('uuid');
@@ -6160,6 +8030,17 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             throw new \DomainException("Payments cannot be recorded for a cancelled invoice.");
         }
 
+        // - Une facture interne n'appelle aucun remboursement.
+        if ($this->is_internal) {
+            throw new \DomainException("Payments cannot be recorded for an internal invoice.");
+        }
+
+        // - Une facture avec des anomalies n'accepte pas de
+        //   paiement tant que la ou les anomalies n'ont pas résolues.
+        if ($this->has_failures || $this->status === InvoiceStatus::DISPUTED->value) {
+            throw new \DomainException("Payments cannot be recorded while the invoice has unresolved issues.");
+        }
+
         // - Validation de la structure des données.
         $schema = V::schemaStrict(
             new Rule\Key('amount', V::custom(static function (mixed $value): bool {
@@ -6188,8 +8069,12 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             // - Recharge les paiements à partir des données verrouillées.
             $this->unsetRelation('payments');
 
-            $amount = Decimal::of($data['amount']);
+            $amount = Decimal::of($data['amount'])->toScale(2);
+            $isReversal = $amount->isNegative();
             $totalPayable = $this->total_with_taxes->abs();
+
+            /** @var list<TaxDataStandard|TaxDataSpecial> $totalTaxes */
+            $totalTaxes = $this->total_taxes;
 
             $previousPaidTotal = $this->payments->reduce(
                 static fn (Decimal $carry, InvoicePayment $payment) => (
@@ -6205,101 +8090,409 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 throw new ValidationsException(['amount' => __('payment-amount-exceeds-remaining-due')]);
             }
 
-            // - Ventilation du paiement.
+            // - Ventilation du paiement, par taux de T.V.A. et par nature.
             $breakdown = null;
-            if ($this->global_tax_regime === null && !empty($this->total_taxes)) {
-                $ratio = !$nextPaidTotal->isZero()
-                    ? $nextPaidTotal->dividedBy($totalPayable, 6, RoundingMode::HALF_UP)
-                    : null;
+            $taxEntries = [];
+            if ($this->global_tax_regime !== null) {
+                $taxEntries[] = [
+                    'descriptor' => [
+                        'type' => $this->global_tax_regime,
+                        'rate' => null,
+                        'reason' => $this->global_tax_exemption_code !== null
+                            ? [$this->global_tax_exemption_code]
+                            : [],
+                    ],
+                    'breakdown' => $this->global_tax_breakdown,
+                ];
+            } elseif (!empty($totalTaxes)) {
+                foreach ($totalTaxes as $tax) {
+                    $rate = $tax['type'] === TaxRegime::STANDARD->value
+                        ? Decimal::of($tax['value'])->toScale(3)
+                        : null;
 
-                $deducted = Decimal::zero()->toScale(2);
-                $rawBreakdown = collect($this->total_taxes)->values()->reverse()
-                    ->reduce(
-                        static function (
-                            array $carry,
-                            array $tax,
-                            int $originalIndex,
-                        ) use (
-                            $nextPaidTotal,
-                            $ratio,
-                            &$deducted,
-                        ): array {
-                            $isPrimaryTax = $originalIndex === 0;
+                    $reason = $tax['type'] !== TaxRegime::STANDARD->value
+                        ? ($tax['reason'] ?? [])
+                        : null;
 
-                            $rate = $tax['type'] === TaxRegime::STANDARD->value
-                                ? Decimal::of($tax['value'])->toScale(3)
-                                : Decimal::zero()->toScale(3);
+                    $taxEntries[] = [
+                        'descriptor' => [
+                            'type' => $tax['type'],
+                            'rate' => $rate,
+                            'reason' => $reason,
+                        ],
+                        'breakdown' => $tax['breakdown'],
+                    ];
+                }
+            }
 
-                            $key = (string) $rate;
-                            if (!array_key_exists($key, $carry)) {
-                                $carry[$key] = [
-                                    'rate' => $rate,
+            if (!empty($taxEntries)) {
+                // - Clé d'identité d'une entrée de taxe.
+                $getTaxKey = static fn (array $tax): string => implode(':', [
+                    $tax['type'],
+                    $tax['type'] === TaxRegime::STANDARD->value
+                        ? (string) Decimal::of($tax['rate'])->toScale(3)
+                        : '',
+                    $tax['type'] !== TaxRegime::STANDARD->value
+                        ? implode(',', $tax['reason'] ?? [])
+                        : '',
+                ]);
+
+                $rawBreakdown = [];
+                foreach ($taxEntries as $taxEntry) {
+                    $key = $getTaxKey($taxEntry['descriptor']);
+                    foreach (['service', 'goods'] as $nature) {
+                        $values = $taxEntry['breakdown'][$nature];
+                        foreach (['base', 'total'] as $component) {
+                            $entryKey = $key . ':' . $nature . ':' . $component;
+                            if (!array_key_exists($entryKey, $rawBreakdown)) {
+                                $rawBreakdown[$entryKey] = [
+                                    'descriptor' => $taxEntry['descriptor'],
+                                    'nature' => $nature,
+                                    'component' => $component,
+                                    'capacity' => Decimal::zero()->toScale(2),
                                     'paid' => Decimal::zero()->toScale(2),
-                                    'target' => Decimal::zero()->toScale(2),
                                 ];
                             }
 
-                            // - Pas de cible à calculer si le cumul payé tombe à zéro
-                            //   (annulation totale des paiements précédents).
-                            if ($ratio !== null) {
-                                if (!$isPrimaryTax) {
-                                    $scaledBase = $tax['base']->abs()
-                                        ->multipliedBy($ratio)
-                                        ->toScale(2, RoundingMode::HALF_UP);
+                            $rawBreakdown[$entryKey]['capacity'] = $rawBreakdown[$entryKey]['capacity']
+                                ->plus($values[$component]);
+                        }
+                    }
+                }
 
-                                    $rateAmount = $scaledBase;
-                                    if ($tax['type'] === TaxRegime::STANDARD->value) {
-                                        $scaledTotal = $scaledBase
-                                            ->multipliedBy(Decimal::of($tax['value'])->dividedBy(100, 5))
-                                            ->toScale(2, RoundingMode::HALF_UP);
-
-                                        $rateAmount = $rateAmount->plus($scaledTotal);
-                                    }
-                                    $deducted = $deducted->plus($rateAmount);
-                                } else {
-                                    $rateAmount = $nextPaidTotal->minus($deducted);
+                // - Prise en compte des paiements passés.
+                foreach ($this->payments as $payment) {
+                    foreach ($payment->taxes_breakdown ?? [] as $entry) {
+                        $key = $getTaxKey($entry);
+                        foreach (['service', 'goods'] as $nature) {
+                            $values = $entry['breakdown'][$nature];
+                            foreach (['base', 'total'] as $component) {
+                                $entryKey = $key . ':' . $nature . ':' . $component;
+                                if (!array_key_exists($entryKey, $rawBreakdown)) {
+                                    throw new \LogicException("Unexpected missing entry for a payment tax.");
                                 }
-                                $carry[$key]['target'] = $carry[$key]['target']->plus($rateAmount);
+
+                                $rawBreakdown[$entryKey]['paid'] = $rawBreakdown[$entryKey]['paid']
+                                    ->plus($values[$component]);
+                            }
+                        }
+                    }
+                }
+
+                // - Répartition du montant sur les entrées au plus fort reste.
+                $rawBreakdownByTax = collect($rawBreakdown)
+                    ->map(static fn ($entry) => (
+                        !$isReversal
+                            ? $entry['capacity']->minus($entry['paid'])
+                            : $entry['paid']
+                    ))
+                    ->pipe(static fn ($weights) => collect(
+                        Decimal::allocate($amount->abs(), $weights->all()),
+                    ))
+                    ->reduce(
+                        static function (array $byTax, $share, $entryKey) use ($rawBreakdown, $isReversal, $getTaxKey) {
+                            $descriptor = $rawBreakdown[$entryKey]['descriptor'];
+                            $nature = $rawBreakdown[$entryKey]['nature'];
+                            $component = $rawBreakdown[$entryKey]['component'];
+
+                            $key = $getTaxKey($descriptor);
+                            if (!array_key_exists($key, $byTax)) {
+                                $byTax[$key] = [
+                                    'descriptor' => $descriptor,
+                                    'service' => [
+                                        'base' => Decimal::zero()->toScale(2),
+                                        'total' => Decimal::zero()->toScale(2),
+                                    ],
+                                    'goods' => [
+                                        'base' => Decimal::zero()->toScale(2),
+                                        'total' => Decimal::zero()->toScale(2),
+                                    ],
+                                ];
                             }
 
-                            return $carry;
+                            $byTax[$key][$nature][$component] = $byTax[$key][$nature][$component]
+                                ->plus($share->multipliedBy($isReversal ? -1 : 1));
+
+                            return $byTax;
                         },
                         [],
                     );
 
-                foreach ($this->payments as $payment) {
-                    foreach ($payment->taxes_breakdown ?? [] as $entry) {
-                        if (!array_key_exists((string) $entry['rate'], $rawBreakdown)) {
-                            throw new \LogicException("Unexpected missing rate entry for a payment tax.");
-                        }
-
-                        $rawBreakdownEntry = &$rawBreakdown[(string) $entry['rate']];
-                        $rawBreakdownEntry['paid'] = $rawBreakdownEntry['paid']->plus($entry['amount']);
-                    }
-                }
-
+                // - Reconstruction de la ventilation par entrée de taxe (et par nature).
                 $breakdown = [];
-                foreach ($rawBreakdown as $entry) {
-                    $currentAmount = $entry['target']->minus($entry['paid']);
-                    if ($currentAmount->isZero()) {
+                foreach ($rawBreakdownByTax as $entry) {
+                    $isEmpty = (
+                        $entry['service']['base']->isZero() &&
+                        $entry['service']['total']->isZero() &&
+                        $entry['goods']['base']->isZero() &&
+                        $entry['goods']['total']->isZero()
+                    );
+                    if ($isEmpty) {
+                        continue;
+                    }
+
+                    $descriptor = $entry['descriptor'];
+                    $rateAmount = Decimal::zero()
+                        ->plus($entry['service']['base'])
+                        ->plus($entry['service']['total'])
+                        ->plus($entry['goods']['base'])
+                        ->plus($entry['goods']['total']);
+
+                    if ($descriptor['type'] !== TaxRegime::STANDARD->value) {
+                        $breakdown[] = [
+                            'type' => $descriptor['type'],
+                            'reason' => $descriptor['reason'],
+                            'amount' => $rateAmount,
+                            'breakdown' => [
+                                'service' => $entry['service'],
+                                'goods' => $entry['goods'],
+                            ],
+                        ];
                         continue;
                     }
 
                     $breakdown[] = [
-                        'rate' => $entry['rate'],
-                        'amount' => $currentAmount,
+                        'type' => $descriptor['type'],
+                        'rate' => $descriptor['rate'],
+                        'amount' => $rateAmount,
+                        'breakdown' => [
+                            'service' => $entry['service'],
+                            'goods' => $entry['goods'],
+                        ],
                     ];
                 }
-                $breakdown = array_reverse($breakdown);
             }
 
-            return $this->payments()->create([
+            /** @var InvoicePayment $payment */
+            $payment = $this->payments()->make([
                 'amount' => $amount,
                 'date' => CarbonImmutable::now(),
                 'method' => $data['method'] ?? null,
                 'taxes_breakdown' => $breakdown,
                 'reference' => $data['reference'] ?? null,
             ]);
+
+            // - Un paiement n'est reporté que sur sa part transmissible.
+            $reportableTaxes = $this->seller_country->getReportablePaymentTaxes($payment);
+            $payment->has_reporting = (
+                $this->has_payment_reporting &&
+                (
+                    $reportableTaxes === null
+                        ? !$payment->amount->isZero()
+                        : !empty($reportableTaxes)
+                )
+            );
+            $payment->save();
+
+            // - Un paiement ne peut être transmis (ou déclaré transmis) qu'une fois sa facture
+            //   elle-même transmise : sinon il attend, et sera pris en charge avec elle.
+            if ($payment->has_reporting && $this->is_reported) {
+                // - Loxya transmet le paiement uniquement si un abonnement est actif
+                //   et que la facture n'a pas été transmise manuellement. Dans tous les
+                //   autres cas (transmission manuelle, ou absence d'abonnement), le
+                //   paiement est déclaré transmis manuellement : Loxya ne le transmet pas.
+                $isManual = $this->reporting?->mode === ReportingMode::MANUAL->value;
+                if (!$isManual && Config::hasSubscription()) {
+                    // - Tant que l'identité de l'organisation n'est pas vérifiée, Loxya
+                    //   ne peut rien transmettre en son nom : le paiement reste en
+                    //   attente, le déclarer transmis manuellement serait faux.
+                    if (Config::isOrganizationIdentityVerified()) {
+                        $payment->report();
+                    }
+                } else {
+                    $payment->markReported();
+                }
+            }
+
+            // - Création de l'entrée de journalisation.
+            InvoiceJournalEntry::addEntry($payment);
+
+            $payment->refresh();
+            $this->refresh();
+
+            return $payment;
+        });
+    }
+
+    /**
+     * Déclare le document remis au client par les soins du vendeur.
+     */
+    public function markDelivered(): void
+    {
+        // - Une facture annulée a été remplacée par son avoir :
+        //   il n'y a plus de document à remettre.
+        if ($this->is_cancelled) {
+            throw new \DomainException("A cancelled invoice cannot be marked as delivered.");
+        }
+
+        // - Déjà déclarée remise : il n'y a rien à redéclarer.
+        if ($this->is_manually_delivered) {
+            throw new \DomainException("This invoice has already been marked as delivered.");
+        }
+
+        if ($this->status !== InvoiceStatus::REPORTING_UNDELIVERED->value) {
+            throw new \DomainException("This invoice has not been left undelivered.");
+        }
+
+        $this->is_manually_delivered = true;
+        if (!$this->save()) {
+            throw new \RuntimeException("Unable to mark the invoice as delivered.");
+        }
+    }
+
+    /**
+     * Marque le document comme géré manuellement.
+     *
+     * L'utilisateur fait son affaire de sa situation, et
+     * Loxya cesse de le signaler. Seul un document refusé ou
+     * rejeté qui ne peut pas être annulé est concerné.
+     */
+    public function markManuallyHandled(): void
+    {
+        if (!$this->has_reporting) {
+            throw new \LogicException("This invoice is not subject to reporting.");
+        }
+
+        // - Un document annulé n'a plus rien à signaler.
+        if ($this->is_cancelled) {
+            throw new \DomainException("A cancelled invoice cannot be marked as manually handled.");
+        }
+
+        // - Si le document peut être annulé, il n'y a pas a passer
+        //   par le marquage manuel qui n'est là qu'en dernier recours.
+        if ($this->is_cancellable) {
+            throw new \DomainException("A cancellable invoice cannot be marked as manually handled.");
+        }
+
+        if (!$this->is_reporting_failed) {
+            throw new \DomainException("Only a refused or rejected invoice can be marked as manually handled.");
+        }
+
+        // - Déjà géré manuellement : il n'y a rien à redéclarer.
+        if ($this->is_manually_handled) {
+            throw new \DomainException("This invoice is already manually handled.");
+        }
+
+        $this->is_manually_handled = true;
+        if (!$this->save()) {
+            throw new \RuntimeException("Unable to mark the invoice as manually handled.");
+        }
+    }
+
+    /**
+     * Transmet électroniquement ce qui est en attente pour la facture :
+     * - La facture elle-même si elle n'a pas encore été transmise.
+     * - Chaque paiement qui doit être reporté mais ne l'a pas encore été.
+     *
+     * @return bool `true` si tout a été transmis, `false` si un envoi a échoué.
+     */
+    public function report(): bool
+    {
+        if (!$this->has_reporting) {
+            throw new \LogicException("This invoice is not subject to reporting.");
+        }
+
+        // - Une facture annulée non envoyée ne part plus
+        //   elle-même, elle a donné lieu à un avoir interne.
+        if ($this->is_cancelled && !$this->is_reported) {
+            throw new \DomainException("A cancelled invoice cannot be reported.");
+        }
+
+        // - S'il n'y a rien à transmettre ... On ne va pas plus loin.
+        if ($this->is_reported && !$this->has_unreported_payments) {
+            throw new \DomainException("This invoice has nothing left to report.");
+        }
+
+        // - Sans abonnement actif à Loxya / Loxya Cloud, Loxya ne peut pas transmettre.
+        $cloud = container(Cloud::class);
+        if (!$cloud->hasSubscription()) {
+            throw new \DomainException("An active Loxya Cloud subscription is required to transmit.");
+        }
+
+        // - Idem pour une organisation dont l'identité n'est pas vérifiée...
+        if (!$cloud->hasVerifiedIdentity()) {
+            throw new \DomainException("The identity of this organization has not been verified yet.");
+        }
+
+        // - La facture elle-même, si elle n'a pas encore été transmise.
+        if (!$this->is_reported) {
+            // - Un dépôt rejoué voit son avancement rendu à nouveau par Loxya Cloud : aucune
+            //   synchronisation ne doit le récupérer avant que son identifiant soit enregistré.
+            $syncLock = (new LockFactory(new FlockStore(CACHE_FOLDER)))
+                ->createLock(SyncReportingCommand::LOCK, ttl: null);
+
+            $waitUntil = microtime(true) + (self::REPORTING_SYNC_WAIT_TIMEOUT / 1000);
+            while (!$syncLock->acquire()) {
+                if (microtime(true) >= $waitUntil) {
+                    return false;
+                }
+                usleep(50 * 1000); // - 50 ms.
+            }
+
+            try {
+                $report = $cloud->reportInvoice($this);
+
+                $this->reporting()->create([
+                    'xid' => $report['id'],
+                    'mode' => $report['mode'],
+                ]);
+            } catch (\Throwable) {
+                return false;
+            } finally {
+                $syncLock->release();
+            }
+        }
+
+        // - Puis chaque paiement devant être reporté et qui ne l'a pas encore été.
+        $success = true;
+        foreach ($this->payments as $payment) {
+            $shouldReport = $payment->has_reporting && !$payment->is_reported;
+            if ($shouldReport && !$payment->report()) {
+                $success = false;
+            }
+        }
+
+        $this->refresh();
+        return $success;
+    }
+
+    /**
+     * Déclare cette facture, et ses paiements en attente, comme
+     * transmise manuellement en dehors de Loxya.
+     */
+    public function markReported(): void
+    {
+        if (!$this->has_reporting) {
+            throw new \LogicException("This invoice is not subject to reporting.");
+        }
+
+        // - Une facture annulée non envoyée ne part plus
+        //   elle-même, elle a donné lieu à un avoir interne.
+        if ($this->is_cancelled && !$this->is_reported) {
+            throw new \DomainException("A cancelled invoice cannot be marked as reported.");
+        }
+
+        // - S'il n'y a rien à transmettre ... On ne va pas plus loin.
+        if ($this->is_reported && !$this->has_unreported_payments) {
+            throw new \DomainException("This invoice has nothing left to mark as reported.");
+        }
+
+        dbTransaction(function () {
+            // - La facture elle-même, si elle n'a pas encore été transmise.
+            if (!$this->is_reported) {
+                $this->reporting()->create([
+                    'mode' => ReportingMode::MANUAL,
+                ]);
+            }
+
+            // - Puis chaque paiement devant être reporté et qui ne l'a pas été.
+            foreach ($this->payments as $payment) {
+                if ($payment->has_reporting && !$payment->is_reported) {
+                    $payment->markReported();
+                }
+            }
+
+            $this->refresh();
         });
     }
 
@@ -6320,16 +8513,96 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         }
 
         return dbTransaction(function () {
+            $sellerCountry = $this->seller_country;
+
             $this->date = CarbonImmutable::now();
             $this->number = static::getNextNumber();
+            $this->has_reporting = (
+                $this->format >= BillingFormat::V3->value &&
+                isFeatureEnabled(Feature::EINVOICING) &&
+                $sellerCountry->mustReportInvoice($this) &&
+                !$sellerCountry->hasExternalInvoiceReporting($this) &&
+                Config::hasSubscription()
+            );
+
+            // - En transmission automatisée, une facture publiée soumise au reporting
+            //   est transmise dès sa finalisation : son statut se décide alors à l'issue
+            //   de cette transmission. En transmission manuelle, elle reste "en attente".
+            $isAutoTransmitted = Config::get('invoices.transmissionMode') === InvoiceTransmissionMode::AUTO;
+            $willAutoTransmit = (
+                $this->has_reporting
+                && $isAutoTransmitted
+                && Config::isOrganizationIdentityVerified()
+            );
             $this->status = InvoiceStatus::PENDING->value;
 
             if (!$this->save()) {
                 throw new \RuntimeException("Unable to finalize the invoice.");
             }
 
+            if ($willAutoTransmit) {
+                $isReported = $this->report();
+
+                // - La facture ne passe "envoyée" que si le document a quitté Loxya en
+                //   direction du destinataire, ce que seul l'e-invoicing fait. En cas
+                //   d'échec, elle y passe tout de même pour matérialiser la tentative,
+                //   ce qui la place de fait en erreur de transmission.
+                if (!$isReported || !$this->has_data_reporting_only) {
+                    $this->status = InvoiceStatus::SENT->value;
+                    if (!$this->save()) {
+                        throw new \RuntimeException("Unable to finalize the invoice.");
+                    }
+                }
+            }
+
+            // - Création de l'entrée de journalisation.
+            InvoiceJournalEntry::addEntry($this);
+
             return $this->refresh();
         });
+    }
+
+    // ------------------------------------------------------
+    // -
+    // -    Méthodes liées à la journalisation
+    // -
+    // ------------------------------------------------------
+
+    #[\Override]
+    public function getJournalEntryType(): EntryType
+    {
+        return EntryType::INVOICE;
+    }
+
+    #[\Override]
+    public function getJournalData(): array
+    {
+        $totalTaxes = $this->total_with_taxes->minus($this->total_without_taxes);
+
+        return [
+            'number' => $this->number,
+            'date' => $this->date?->format('Y-m-d H:i:s'),
+            'is_credit_note' => $this->is_credit_note,
+            'parent_number' => $this->parent_invoice?->number,
+            'buyer' => $this->buyer_legal_name ?? $this->buyer_full_name,
+            'buyer_registration_id' => $this->buyer_registration_id,
+            'currency' => (string) $this->currency,
+            'total_without_taxes' => (string) $this->total_without_taxes,
+            'total_tax_amount' => (string) $totalTaxes,
+            'total_with_taxes' => (string) $this->total_with_taxes,
+            'taxes' => $this->global_tax_regime === null ? $this->raw_total_taxes : [
+                [
+                    'type' => $this->global_tax_regime,
+                    'reason' => (
+                        $this->global_tax_exemption_code !== null
+                            ? [$this->global_tax_exemption_code]
+                            : []
+                    ),
+                    'base' => (string) $this->total_without_taxes,
+                    'breakdown' => $this->raw_global_tax_breakdown,
+                ],
+            ],
+        ];
     }
 
     // ------------------------------------------------------
@@ -6339,41 +8612,30 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
     // ------------------------------------------------------
 
     /**
-     * Crée un avoir à partir d'une facture existante.
+     * Crée le document d'annulation d'un document existant :
+     * - Un avoir, pour une facture.
+     * - Une facture interne, pour un avoir refusé ou rejeté.
+     *   (sa facture d'origine n'est alors plus annulée)
      *
-     * @param Invoice $invoice La facture d'origine.
+     * @param Invoice $invoice Le document à annuler.
      * @param User    $creator L'utilisateur à l'origine de la création.
      *
-     * @return Invoice L'avoir créé.
+     * @return Invoice Le document d'annulation créé.
      */
-    public static function createCreditNote(Invoice $invoice, User $creator): Invoice
+    public static function createCancellation(Invoice $invoice, User $creator): Invoice
     {
         $organization = Config::get('organization');
 
-        Assert::true(
-            $invoice->format >= BillingFormat::V3->value,
-            "Cannot generate a credit note for a legacy invoice.",
-        );
-        Assert::false($invoice->trashed(), (
-            "Cannot generate a credit note for a deleted invoice."
+        Assert::true($invoice->is_cancellable, (
+            "This document cannot be cancelled."
         ));
-        Assert::false($invoice->is_draft, (
-            "Cannot generate a credit note for a draft invoice."
-        ));
-        Assert::false(
-            $invoice->is_credit_note || $invoice->total_with_taxes->isNegative(),
-            "Cannot create a credit note from another credit note or negative invoice.",
-        );
-        Assert::null(
-            $invoice->child_invoice,
-            "Cannot create a credit note for an invoice that already has a credit note.",
-        );
 
-        // - On ne peut pas créer un avoir d'une facture d'acompte
-        //   pour lequel le devis a eu une facture finale.
+        // - Un encaissement se déclare contre la transmission de sa facture, et une
+        //   facture annulée ne part plus : l'annuler avant de l'avoir transmise
+        //   rendrait la déclaration de ses encaissements définitivement impossible.
         Assert::true(
-            !$invoice->is_prepayment || !$invoice->parent_estimate?->has_final_invoice,
-            "Cannot create a credit note for a prepayment invoice when the estimate has been settled.",
+            !$invoice->has_reporting || $invoice->payments->isEmpty() || $invoice->is_reported,
+            "Cannot create a credit note for an unreported invoice that has payments.",
         );
 
         $buyer = $invoice->buyer;
@@ -6385,7 +8647,60 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         ));
 
         return dbTransaction(static function () use ($organization, $buyer, $invoice, $creator) {
-            $creditNote = new static([
+            // - Verrou exclusif sur le document afin de sérialiser les annulations
+            //   concurrentes (e.g. double clic) : une seule doit aboutir, les autres
+            //   revérifiant l'annulabilité du document sur des données fraîches.
+            $invoice = static::query()->lockForUpdate()->findOrFail($invoice->id);
+            Assert::true($invoice->is_cancellable, (
+                "This document cannot be cancelled."
+            ));
+
+            $sellerCountry = new Country($organization['country']);
+            $isReportable = (
+                $sellerCountry->mustReportInvoice($invoice) &&
+                !$sellerCountry->hasExternalInvoiceReporting($invoice)
+            );
+
+            // - Si la facture parente a été rejetée, celle-ci est "mort" pour
+            //   le réseau et l'avoir qui en découle doit être un avoir interne.
+            //   Sauf si un paiement a été enregistré : il appelle un remboursement,
+            //   et donc un avoir à part entière. Un avoir, lui, est toujours
+            //   annulé via une facture interne.
+            $rawParentReportingStatus = $invoice->has_reporting
+                ? $invoice->reporting?->status?->status
+                : null;
+            $parentReportingStatus = $rawParentReportingStatus !== null
+                ? InvoiceReportingStatus::from($rawParentReportingStatus)
+                : null;
+            $isInternal = $invoice->is_credit_note || (
+                $isReportable
+                && $invoice->has_reporting
+                && $invoice->payments->isEmpty()
+                && (
+                    !$invoice->is_reported ||
+                    ($parentReportingStatus?->isTerminalFailure() ?? false)
+                )
+            );
+
+            $hasReporting = (
+                isFeatureEnabled(Feature::EINVOICING) &&
+                $isReportable &&
+                !$isInternal &&
+                Config::hasSubscription()
+            );
+
+            // - En transmission automatisée, une facture soumise au reporting est
+            //   transmise dès sa création : son statut se décide alors à l'issue de
+            //   cette transmission. En transmission manuelle, elle reste "en attente".
+            $isAutoTransmitted = Config::get('invoices.transmissionMode') === InvoiceTransmissionMode::AUTO;
+            $willAutoTransmit = (
+                $hasReporting
+                && $isAutoTransmitted
+                && Config::isOrganizationIdentityVerified()
+            );
+
+            $cancellation = new static([
+                'format' => $invoice->format,
                 'number' => static::getNextNumber(),
                 'order_number' => $invoice->order_number,
                 'status' => InvoiceStatus::PENDING->value,
@@ -6450,7 +8765,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -6466,6 +8784,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_routing_identifier' => (static function () use ($organization, $buyer, $invoice) {
                     // - Si ce n'est pas une entreprise, pas d'identifiant.
                     if ($buyer->getBuyerType() !== LegalEntityType::COMPANY) {
+                        return null;
+                    }
+
+                    // - Un acheteur non immatriculé n'a pas d'identifiant de routage : la
+                    //   transaction relève alors du e-reporting et non de la facturation
+                    //   électronique routée.
+                    if ($buyer->isBuyerUnregistered()) {
                         return null;
                     }
 
@@ -6521,35 +8846,38 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'global_tax_regime' => $invoice->global_tax_regime,
                 'global_tax_exemption_code' => $invoice->global_tax_exemption_code,
                 'global_tax_exemption_reason' => $invoice->global_tax_exemption_reason,
+                'global_tax_breakdown' => $invoice->global_tax_breakdown,
 
                 // - Totaux (repris de la facture d'origine).
                 'total_without_taxes' => $invoice->total_without_taxes,
                 'total_taxes' => $invoice->total_taxes,
                 'total_with_taxes' => $invoice->total_with_taxes,
 
-                'is_credit_note' => true,
+                'is_credit_note' => !$invoice->is_credit_note,
+                'is_internal' => $isInternal,
                 'is_prepayment' => $invoice->is_prepayment,
-                'is_electronic' => (new Country($organization['country']))->useElectronicInvoices(),
-                'is_vat_due_on_invoice' => $organization['isVatDueOnInvoice'] ?? false,
+                'is_electronic' => $sellerCountry->useElectronicInvoices(),
+                'has_reporting' => $hasReporting,
+                'is_vat_due_on_invoice' => $invoice->is_vat_due_on_invoice,
                 'total_replacement' => $invoice->total_replacement,
                 'currency' => $invoice->currency,
 
                 // - Métadonnées.
                 'metadata' => $invoice->metadata,
             ]);
-            $creditNote->parentInvoice()->associate($invoice);
-            $creditNote->buyer()->associate($buyer);
-            $creditNote->author()->associate($creator);
+            $cancellation->parentInvoice()->associate($invoice);
+            $cancellation->buyer()->associate($buyer);
+            $cancellation->author()->associate($creator);
 
             if ($invoice->booking !== null) {
-                $creditNote->booking()->associate($invoice->booking);
+                $cancellation->booking()->associate($invoice->booking);
             }
 
             if ($invoice->parent_estimate !== null) {
-                $creditNote->parentEstimate()->associate($invoice->parent_estimate);
+                $cancellation->parentEstimate()->associate($invoice->parent_estimate);
             }
 
-            if (!$creditNote->save(['generateFile' => false])) {
+            if (!$cancellation->save(['generateFile' => false])) {
                 return false;
             }
 
@@ -6570,12 +8898,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     'total_without_taxes' => $originMaterial->total_without_taxes,
                     'tax_regime' => $originMaterial->tax_regime,
                     'tax_exemption_code' => $originMaterial->tax_exemption_code,
+                    'tax_id' => $originMaterial->tax_id,
                     'taxes' => $originMaterial->taxes,
                     'unit_replacement_price' => $originMaterial->unit_replacement_price,
                     'total_replacement_price' => $originMaterial->total_replacement_price,
                     'is_hidden_on_bill' => $originMaterial->is_hidden_on_bill,
                 ]);
-                $creditNote->materials()->save($invoiceMaterial);
+                $cancellation->materials()->save($invoiceMaterial);
             }
 
             // - Attache les lignes extras à l'avoir.
@@ -6591,22 +8920,42 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     'total_without_taxes' => $originExtraLine->total_without_taxes,
                     'tax_regime' => $originExtraLine->tax_regime,
                     'tax_exemption_code' => $originExtraLine->tax_exemption_code,
+                    'tax_id' => $originExtraLine->tax_id,
                     'taxes' => $originExtraLine->taxes,
                 ]);
-                $creditNote->extras()->save($invoiceExtraLine);
+                $cancellation->extras()->save($invoiceExtraLine);
             }
 
             // - Rattache les factures d'acompte de la facture d'origine à l'avoir.
             if ($invoice->prepaymentInvoices->isNotEmpty()) {
-                $creditNote->prepaymentInvoices()->attach(
+                $cancellation->prepaymentInvoices()->attach(
                     $invoice->prepaymentInvoices->pluck('id'),
                 );
             }
 
             // - On génère le PDF lié.
-            $creditNote->generatePdfFile();
+            $cancellation->generatePdfFile();
 
-            return $creditNote->refresh();
+            // - Transmission automatique dès la création.
+            if ($willAutoTransmit) {
+                $isReported = $cancellation->report();
+
+                // - L'avoir ne passe "envoyé" que si le document a quitté Loxya en direction
+                //   du destinataire, ce que seul l'e-invoicing fait. En cas d'échec, il y
+                //   passe tout de même pour matérialiser la tentative, ce qui le place en
+                //   erreur de transmission.
+                if (!$isReported || !$cancellation->has_data_reporting_only) {
+                    $cancellation->status = InvoiceStatus::SENT->value;
+                    if (!$cancellation->save()) {
+                        throw new \RuntimeException("Unable to create the cancellation document.");
+                    }
+                }
+            }
+
+            // - Création de l'entrée de journalisation.
+            InvoiceJournalEntry::addEntry($cancellation);
+
+            return $cancellation->refresh();
         });
     }
 
@@ -6665,7 +9014,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         $hasActiveInvoices = $estimate->related_invoices->contains(
             static fn (Invoice $invoice) => (
-                !$invoice->is_credit_note &&
+                !$invoice->is_cancellation &&
                 !$invoice->is_cancelled
             ),
         );
@@ -6700,6 +9049,12 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         );
 
         $amount = $amount !== null ? Decimal::of($amount) : null;
+        Assert::true(
+            !$isPrepayment || $amount->toScale(2, RoundingMode::HALF_UP)->isEqualTo($amount),
+            "The prepaid amount cannot have more than two decimal places.",
+        );
+        $amount = $amount?->toScale(2, RoundingMode::UNNECESSARY);
+
         Assert::true(!$isPrepayment || $amount->isPositive(), (
             "The prepaid amount cannot be negative."
         ));
@@ -6721,7 +9076,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 $isPrepayment ? [] : $estimate->related_invoices->filter(
                     static fn (Invoice $invoice) => (
                         $invoice->is_prepayment &&
-                        !$invoice->is_credit_note &&
+                        !$invoice->is_cancellation &&
                         !$invoice->is_cancelled
                     ),
                 ),
@@ -6741,6 +9096,8 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     $scaledTaxes = collect($estimate->total_taxes)->values()->reverse()->reduce(
                         static function (array $carry, array $tax, int $originalIndex) use ($ratio, $amount): array {
                             $isPrimaryTax = $originalIndex === 0;
+                            $originalBase = $tax['base'];
+                            $originalBreakdown = $tax['breakdown'];
 
                             if (!$isPrimaryTax) {
                                 $tax['base'] = $tax['base']
@@ -6777,6 +9134,34 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                                 $carry['base'] = $carry['base']->plus($tax['base']);
                             }
+                            $taxTotal = $tax['total'] ?? Decimal::zero()->toScale(2);
+
+                            // - Ventilation par nature reportée sur la nouvelle
+                            //   base au prorata de l'entrée d'origine.
+                            $serviceBase = $originalBase->isZero() ? $tax['base'] : (
+                                $tax['base']
+                                    ->multipliedBy($originalBreakdown['service']['base'])
+                                    ->dividedBy($originalBase, 2, RoundingMode::HALF_UP)
+                            );
+                            $goodsBase = $tax['base']->minus($serviceBase);
+
+                            $serviceTotal = $tax['base']->isZero() ? $taxTotal : (
+                                $taxTotal
+                                    ->multipliedBy($serviceBase)
+                                    ->dividedBy($tax['base'], 2, RoundingMode::HALF_UP)
+                            );
+                            $goodsTotal = $taxTotal->minus($serviceTotal);
+
+                            $tax['breakdown'] = [
+                                'service' => [
+                                    'base' => $serviceBase,
+                                    'total' => $serviceTotal,
+                                ],
+                                'goods' => [
+                                    'base' => $goodsBase,
+                                    'total' => $goodsTotal,
+                                ],
+                            ];
 
                             if (!$tax['base']->isZero()) {
                                 $carry['taxes'][] = $tax;
@@ -6827,13 +9212,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                         $prepaidTaxesByKey = [];
                         foreach ($prepaymentInvoices as $prepaymentInvoice) {
                             foreach ($prepaymentInvoice->total_taxes ?? [] as $tax) {
-                                $identifier = $tax['type'] !== TaxRegime::STANDARD->value ? $tax['type'] : (
-                                    md5(serialize([
+                                $identifier = $tax['type'] !== TaxRegime::STANDARD->value
+                                    ? md5(serialize([$tax['type'], $tax['reason'] ?? []]))
+                                    : md5(serialize([
                                         $tax['type'],
                                         $tax['name'] ?? null,
                                         (string) $tax['value']->toScale(3),
-                                    ]))
-                                );
+                                    ]));
                                 if (!array_key_exists($identifier, $prepaidTaxesByKey)) {
                                     $prepaidTaxesByKey[$identifier] = $tax;
                                 } else {
@@ -6846,19 +9231,36 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                                         $currentTotal = &$prepaidTaxesByKey[$identifier]['total'];
                                         $currentTotal = $currentTotal->plus($tax['total']);
                                     }
+
+                                    $carriedBreakdown = &$prepaidTaxesByKey[$identifier]['breakdown'];
+                                    $carriedBreakdown = [
+                                        'service' => [
+                                            'base' => $carriedBreakdown['service']['base']
+                                                ->plus($tax['breakdown']['service']['base']),
+                                            'total' => $carriedBreakdown['service']['total']
+                                                ->plus($tax['breakdown']['service']['total']),
+                                        ],
+                                        'goods' => [
+                                            'base' => $carriedBreakdown['goods']['base']
+                                                ->plus($tax['breakdown']['goods']['base']),
+                                            'total' => $carriedBreakdown['goods']['total']
+                                                ->plus($tax['breakdown']['goods']['total']),
+                                        ],
+                                    ];
+                                    unset($carriedBreakdown);
                                 }
                             }
                         }
 
                         $totalTaxes = array_values(array_filter(array_map(
                             static function (array $tax) use ($prepaidTaxesByKey): ?array {
-                                $identifier = $tax['type'] !== TaxRegime::STANDARD->value ? $tax['type'] : (
-                                    md5(serialize([
+                                $identifier = $tax['type'] !== TaxRegime::STANDARD->value
+                                    ? md5(serialize([$tax['type'], $tax['reason'] ?? []]))
+                                    : md5(serialize([
                                         $tax['type'],
                                         $tax['name'] ?? null,
                                         (string) $tax['value']->toScale(3),
-                                    ]))
-                                );
+                                    ]));
 
                                 // - Si cette taxe n'a pas été prépayée, on garde sa valeur originale.
                                 $prepaymentTax = $prepaidTaxesByKey[$identifier] ?? null;
@@ -6876,6 +9278,29 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                                         ->minus($prepaymentTax['total'])
                                         ->toScale(2);
                                 }
+
+                                // - Ventilation par nature, moins la part déjà facturée en acompte.
+                                $serviceBase = $tax['breakdown']['service']['base']
+                                    ->minus($prepaymentTax['breakdown']['service']['base'])
+                                    ->toScale(2);
+                                $goodsBase = $tax['base']->minus($serviceBase);
+
+                                $serviceTotal = $tax['breakdown']['service']['total']
+                                    ->minus($prepaymentTax['breakdown']['service']['total'])
+                                    ->toScale(2);
+                                $goodsTotal = ($tax['total'] ?? Decimal::zero()->toScale(2))
+                                    ->minus($serviceTotal);
+
+                                $tax['breakdown'] = [
+                                    'service' => [
+                                        'base' => $serviceBase,
+                                        'total' => $serviceTotal,
+                                    ],
+                                    'goods' => [
+                                        'base' => $goodsBase,
+                                        'total' => $goodsTotal,
+                                    ],
+                                ];
 
                                 // - Si la taxe a été intégralement prépayée, on la retire.
                                 $isNull = (
@@ -6903,7 +9328,46 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 }
             }
 
+            $sellerCountry = new Country($organization['country']);
+            $hasReporting = (
+                isFeatureEnabled(Feature::EINVOICING) &&
+                $sellerCountry->mustReportInvoice($estimate) &&
+                !$sellerCountry->hasExternalInvoiceReporting($estimate) &&
+                Config::hasSubscription()
+            );
+
+            // - En transmission automatisée, une facture soumise au reporting est
+            //   transmise dès sa création : son statut se décide alors à l'issue de
+            //   cette transmission. En transmission manuelle, elle reste "en attente".
+            $isAutoTransmitted = Config::get('invoices.transmissionMode') === InvoiceTransmissionMode::AUTO;
+            $willAutoTransmit = (
+                $hasReporting
+                && $isAutoTransmitted
+                && Config::isOrganizationIdentityVerified()
+            );
+
+            // - On ajuste le breakdown du regime global, s'il existe, en fonction de la facture.
+            $globalTaxBreakdown = $estimate->global_tax_breakdown;
+            if ($globalTaxBreakdown !== null) {
+                $serviceBase = $estimate->total_without_taxes->isZero() ? $totalWithoutTaxes : (
+                    $totalWithoutTaxes
+                        ->multipliedBy($globalTaxBreakdown['service']['base'])
+                        ->dividedBy($estimate->total_without_taxes, 2, RoundingMode::HALF_UP)
+                );
+                $globalTaxBreakdown = [
+                    'service' => [
+                        'base' => $serviceBase,
+                        'total' => Decimal::zero()->toScale(2),
+                    ],
+                    'goods' => [
+                        'base' => $totalWithoutTaxes->minus($serviceBase),
+                        'total' => Decimal::zero()->toScale(2),
+                    ],
+                ];
+            }
+
             $invoice = new static([
+                'format' => $estimate->format,
                 'number' => static::getNextNumber(),
                 'status' => InvoiceStatus::PENDING->value,
                 'date' => CarbonImmutable::now(),
@@ -6967,7 +9431,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -6983,6 +9450,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_routing_identifier' => (static function () use ($organization, $buyer, $estimate) {
                     // - Si ce n'est pas une entreprise, pas d'identifiant.
                     if ($buyer->getBuyerType() !== LegalEntityType::COMPANY) {
+                        return null;
+                    }
+
+                    // - Un acheteur non immatriculé n'a pas d'identifiant de routage : la
+                    //   transaction relève alors du e-reporting et non de la facturation
+                    //   électronique routée.
+                    if ($buyer->isBuyerUnregistered()) {
                         return null;
                     }
 
@@ -7054,6 +9528,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'global_tax_regime' => $estimate->global_tax_regime,
                 'global_tax_exemption_code' => $estimate->global_tax_exemption_code,
                 'global_tax_exemption_reason' => $estimate->global_tax_exemption_reason,
+                'global_tax_breakdown' => $globalTaxBreakdown,
 
                 // - Totaux.
                 'total_without_taxes' => $totalWithoutTaxes,
@@ -7062,7 +9537,8 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                 'is_prepayment' => $isPrepayment,
                 'is_credit_note' => false,
-                'is_electronic' => (new Country($organization['country']))->useElectronicInvoices(),
+                'is_electronic' => $sellerCountry->useElectronicInvoices(),
+                'has_reporting' => $hasReporting,
                 'is_vat_due_on_invoice' => $organization['isVatDueOnInvoice'] ?? false,
                 'total_replacement' => !$isPrepayment ? $estimate->total_replacement : null,
                 'currency' => $estimate->currency,
@@ -7117,6 +9593,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                         'total_without_taxes' => $estimateMaterial->total_without_taxes,
                         'tax_regime' => $estimateMaterial->tax_regime,
                         'tax_exemption_code' => $estimateMaterial->tax_exemption_code,
+                        'tax_id' => $estimateMaterial->tax_id,
                         'taxes' => $estimateMaterial->taxes,
                         'unit_replacement_price' => $estimateMaterial->unit_replacement_price,
                         'total_replacement_price' => $estimateMaterial->total_replacement_price,
@@ -7138,6 +9615,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                         'total_without_taxes' => $estimateExtra->total_without_taxes,
                         'tax_regime' => $estimateExtra->tax_regime,
                         'tax_exemption_code' => $estimateExtra->tax_exemption_code,
+                        'tax_id' => $estimateExtra->tax_id,
                         'taxes' => $estimateExtra->taxes,
                     ]);
                     $invoice->extras()->save($invoiceExtraLine);
@@ -7194,6 +9672,25 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
             // - On génère le PDF lié.
             $invoice->generatePdfFile();
+
+            // - Transmission automatique dès la création.
+            if ($willAutoTransmit) {
+                $isReported = $invoice->report();
+
+                // - L'avoir ne passe "envoyé" que si le document a quitté Loxya en direction
+                //   du destinataire, ce que seul l'e-invoicing fait. En cas d'échec, il y
+                //   passe tout de même pour matérialiser la tentative, ce qui le place en
+                //   erreur de transmission.
+                if (!$isReported || !$invoice->has_data_reporting_only) {
+                    $invoice->status = InvoiceStatus::SENT->value;
+                    if (!$invoice->save()) {
+                        throw new \RuntimeException("Unable to create the invoice.");
+                    }
+                }
+            }
+
+            // - Création de l'entrée de journalisation.
+            InvoiceJournalEntry::addEntry($invoice);
 
             $estimate->unsetRelation('relatedInvoices');
             return $invoice->refresh();
@@ -7330,6 +9827,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 }
 
                 return array_replace($datum, [
+                    'uuid' => Str::rawUuid(),
                     'total_without_discount' => $totalWithoutDiscount,
                     'total_discount' => $totalDiscount,
                     'total_without_taxes' => $totalWithoutTaxes,
@@ -7351,19 +9849,30 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
         $globalDiscountRate = Decimal::of($data['global_discount_rate']);
         if ($globalTaxRegime !== null) {
-            if ($totalWithoutGlobalDiscount->isLessThanOrEqualTo(0) || $globalDiscountRate->isZero()) {
+            // - Base de la remise globale.
+            $globalDiscountBase = $linesData
+                ->reduce(
+                    static fn (Decimal $currentTotal, array $line) => (
+                        // - Pas de remise sur une ligne négative.
+                        $currentTotal->plus(Decimal::max($line['total_without_taxes'], 0))
+                    ),
+                    Decimal::zero(),
+                )
+                ->toScale(2, RoundingMode::UNNECESSARY);
+
+            if ($globalDiscountBase->isLessThanOrEqualTo(0) || $globalDiscountRate->isZero()) {
                 $globalDiscountBreakdown = [];
             } else {
-                $globalDiscountValue = $totalWithoutGlobalDiscount
+                $globalDiscountValue = $globalDiscountBase
                     ->multipliedBy($globalDiscountRate->dividedBy(100, 6))
                     ->toScale(2, RoundingMode::HALF_UP);
 
-                $globalDiscountTotal = $totalWithoutGlobalDiscount
+                $globalDiscountTotal = $globalDiscountBase
                     ->minus($globalDiscountValue)
                     ->toScale(2, RoundingMode::UNNECESSARY);
 
                 $globalDiscountBreakdown = [[
-                    'base' => $totalWithoutGlobalDiscount,
+                    'base' => $globalDiscountBase,
                     'value' => $globalDiscountValue,
                     'total' => $globalDiscountTotal,
                     'tax' => [
@@ -7384,6 +9893,9 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                 $groups = [];
                 foreach ($linesData as $line) {
+                    $isService = $line['is_service'];
+                    $isDeduction = $line['total_without_taxes']->isNegative();
+
                     // - Pas de remise sur une ligne négative.
                     if (!$raw && $line['total_without_taxes']->isLessThanOrEqualTo(0)) {
                         continue;
@@ -7405,72 +9917,98 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     //   sur une exemption.
                     if ($line['tax_regime'] !== TaxRegime::STANDARD->value || empty($taxes)) {
                         [$regime, $exemptionCode] = $line['tax_regime'] !== TaxRegime::STANDARD->value
-                            ? [$line['tax_regime'] ?? TaxRegime::EXEMPTED->value, $line['tax_exemption_code']]
+                            ? [$line['tax_regime'], $line['tax_exemption_code']]
                             : [TaxRegime::EXEMPTED->value, null];
 
-                        if (!array_key_exists($regime, $groups)) {
-                            $groups[$regime] = [
+                        // - À partir du format V4, chaque motif d'exemption a sa propre ligne de
+                        //   taxe (ventilation) ; avant, les motifs d'un même régime sont regroupés.
+                        $identifier = BillingFormat::current()->value >= BillingFormat::V4->value
+                            ? md5(serialize([$regime, $exemptionCode]))
+                            : $regime;
+
+                        if (!array_key_exists($identifier, $groups)) {
+                            $groups[$identifier] = [
                                 'base' => Decimal::zero(),
+                                'service' => Decimal::zero(),
+                                'deduction' => Decimal::zero(),
                                 'tax' => [
                                     'type' => $regime,
                                     'reason' => [],
                                 ],
                             ];
                         }
-                        if (
-                            $exemptionCode !== null
-                            && !in_array($exemptionCode, $groups[$regime]['tax']['reason'], true)
-                        ) {
-                            $groups[$regime]['tax']['reason'][] = $exemptionCode;
+                        $group = &$groups[$identifier];
+
+                        if ($exemptionCode !== null && !in_array($exemptionCode, $group['tax']['reason'], true)) {
+                            $group['tax']['reason'][] = $exemptionCode;
                         }
 
-                        /** @var Decimal $currentBase */
-                        $currentBase = &$groups[$regime]['base'];
-                        $currentBase = $currentBase->plus($line['total_without_taxes']);
+                        $group['base'] = $group['base']
+                            ->plus($line['total_without_taxes']);
+
+                        if ($isService) {
+                            $group['service'] = $group['service']
+                                ->plus($line['total_without_taxes']);
+                        }
+
+                        if ($isDeduction) {
+                            $group['deduction'] = $group['deduction']
+                                ->plus($line['total_without_taxes']);
+                        }
 
                         continue;
                     }
 
-                    $taxesCount = count($taxes);
-                    $distributedBase = $line['total_without_taxes']
-                        ->dividedBy($taxesCount, 8, RoundingMode::DOWN);
+                    $identifier = md5(serialize([
+                        $line['tax_regime'],
+                        ...array_map(
+                            static fn (array $tax) => [
+                                $tax['name'] ?? null,
+                                (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
+                            ],
+                            $taxes,
+                        ),
+                    ]));
+                    if (!array_key_exists($identifier, $groups)) {
+                        $groups[$identifier] = [
+                            'base' => Decimal::zero(),
+                            'service' => Decimal::zero(),
+                            'deduction' => Decimal::zero(),
+                            'tax' => count($taxes) <= 1
+                                ? array_merge(Arr::first($taxes), ['type' => $line['tax_regime']])
+                                : array_map(
+                                    static fn (array $tax) => (
+                                        array_merge($tax, ['type' => $line['tax_regime']])
+                                    ),
+                                    $taxes,
+                                ),
+                        ];
+                    }
+                    $group = &$groups[$identifier];
 
-                    $allocatedBase = Decimal::zero();
-                    foreach ($taxes as $index => $tax) {
-                        $isLast = $index === $taxesCount - 1;
+                    $group['base'] = $group['base']
+                        ->plus($line['total_without_taxes']);
 
-                        $identifier = md5(serialize([
-                            $line['tax_regime'],
-                            $tax['name'] ?? null,
-                            (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
-                        ]));
-                        if (!array_key_exists($identifier, $groups)) {
-                            $groups[$identifier] = [
-                                'base' => Decimal::zero(),
-                                'tax' => array_merge($tax, [
-                                    'type' => $line['tax_regime'],
-                                ]),
-                            ];
-                        }
+                    if ($isService) {
+                        $group['service'] = $group['service']
+                            ->plus($line['total_without_taxes']);
+                    }
 
-                        /** @var Decimal $currentBase */
-                        $currentBase = &$groups[$identifier]['base'];
-                        $currentBase = $currentBase->plus($distributedBase);
-                        $allocatedBase = $allocatedBase->plus($distributedBase);
-
-                        // - Reliquat ajouté au groupe du plus gros taux (qui est le dernier vu le tri plus haut).
-                        if ($isLast) {
-                            $baseRemainder = $line['total_without_taxes']->minus($allocatedBase);
-                            $currentBase = $currentBase->plus($baseRemainder);
-                        }
+                    if ($isDeduction) {
+                        $group['deduction'] = $group['deduction']
+                            ->plus($line['total_without_taxes']);
                     }
                 }
 
                 $groups = collect($groups)
-                    ->map(static function (array $group) use ($globalDiscountRateRatio) {
+                    ->map(static function (array $group) use ($globalDiscountRateRatio, $raw) {
                         $base = $group['base']->toScale(2, RoundingMode::UNNECESSARY);
 
-                        $value = Decimal::max($group['base'], 0)
+                        // - On récupère la base brute en ré-integrant les déductions.
+                        //   (donc on obtient la somme des lignes positives uniquement)
+                        $rawBase = $base->minus($group['deduction']);
+
+                        $value = $rawBase
                             ->multipliedBy($globalDiscountRateRatio)
                             ->toScale(2, RoundingMode::HALF_UP);
 
@@ -7478,12 +10016,30 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                             ->minus($value)
                             ->toScale(2, RoundingMode::UNNECESSARY);
 
-                        return [
+                        $result = [
                             'base' => $base,
                             'value' => $value,
                             'total' => $total,
                             'tax' => $group['tax'],
                         ];
+
+                        // - Ventilation par nature.
+                        if ($raw) {
+                            // - On calcul la base de service en partant de son montant réel
+                            //   sur la base brute puis en ramenant sur le total après remise.
+                            $serviceBase = $rawBase->isZero() ? $total : (
+                                $total
+                                    ->multipliedBy($group['service']->minus($group['deduction']))
+                                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+                            );
+
+                            $result['breakdown'] = [
+                                'service' => $serviceBase,
+                                'goods' => $total->minus($serviceBase),
+                            ];
+                        }
+
+                        return $result;
                     })
                     ->sort(static fn ($a, $b) => (
                         Decimal::of($b['value'])->compareTo($a['value'])
@@ -7496,53 +10052,47 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             $globalDiscountBreakdown = $buildBreakdown(false);
 
             $rawDiscountBreakdown = $buildBreakdown(true);
-            $rawTaxes = $linesData->reduce(
-                static function (array $currentTaxes, array $line) use ($rawDiscountBreakdown) {
-                    // - Exemptions "explicites" ou la ligne n'a pas de taxe définie
-                    //   avec un régime standard, si c'est le cas, elle est exemptée sans motif.
-                    if ($line['tax_regime'] !== TaxRegime::STANDARD->value || empty($line['taxes'])) {
-                        $regime = $line['tax_regime'] !== TaxRegime::STANDARD->value
-                            ? ($line['tax_regime'] ?? TaxRegime::EXEMPTED->value)
-                            : TaxRegime::EXEMPTED->value;
-
-                        if (array_key_exists($regime, $currentTaxes)) {
-                            return $currentTaxes;
-                        }
-
-                        if (!array_key_exists($regime, $rawDiscountBreakdown)) {
-                            throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                        }
-                        $discountData = $rawDiscountBreakdown[$regime];
-
-                        $currentTaxes[$regime] = [
-                            'type' => $discountData['tax']['type'],
-                            'reason' => $discountData['tax']['reason'],
-                            'base' => $discountData['total'],
+            $rawTaxes = collect($rawDiscountBreakdown)->reduce(
+                static function (array $currentTaxes, array $group, string $groupIdentifier) {
+                    // - Exemptions.
+                    if (!Arr::isList($group['tax']) && $group['tax']['type'] !== TaxRegime::STANDARD->value) {
+                        $currentTaxes[$groupIdentifier] = [
+                            'type' => $group['tax']['type'],
+                            'reason' => $group['tax']['reason'],
+                            'base' => $group['total'],
+                            'breakdown' => $group['breakdown'],
                         ];
-
                         return $currentTaxes;
                     }
 
                     // - Taxes normales.
-                    foreach ($line['taxes'] as $tax) {
+                    $components = Arr::isList($group['tax']) ? $group['tax'] : [$group['tax']];
+                    foreach ($components as $tax) {
                         $identifier = md5(serialize([
-                            $line['tax_regime'],
+                            $tax['type'],
                             $tax['name'] ?? null,
                             (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
                         ]));
-                        if (array_key_exists($identifier, $currentTaxes)) {
-                            continue;
+                        if (!array_key_exists($identifier, $currentTaxes)) {
+                            $currentTaxes[$identifier] = array_merge($tax, [
+                                'base' => Decimal::zero()->toScale(2),
+                                'breakdown' => [
+                                    'service' => Decimal::zero()->toScale(2),
+                                    'goods' => Decimal::zero()->toScale(2),
+                                ],
+                            ]);
                         }
+                        $currentTax = &$currentTaxes[$identifier];
 
-                        if (!array_key_exists($identifier, $rawDiscountBreakdown)) {
-                            throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                        }
-                        $discountData = $rawDiscountBreakdown[$identifier];
+                        $currentTax['base'] = $currentTax['base']
+                            ->plus($group['total']);
 
-                        $currentTaxes[$identifier] = array_merge($tax, [
-                            'type' => $line['tax_regime'],
-                            'base' => $discountData['total'],
-                        ]);
+                        $currentTax['breakdown'] = [
+                            'service' => $currentTax['breakdown']['service']
+                                ->plus($group['breakdown']['service']),
+                            'goods' => $currentTax['breakdown']['goods']
+                                ->plus($group['breakdown']['goods']),
+                        ];
                     }
 
                     return $currentTaxes;
@@ -7550,7 +10100,6 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 [],
             );
 
-            $collator = new \Collator(container('i18n')->getLocale());
             $totalTaxes = collect($rawTaxes)
                 ->map(static function (array $rawTax) {
                     if ($rawTax['type'] === TaxRegime::STANDARD->value) {
@@ -7558,25 +10107,61 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                             ->multipliedBy(Decimal::of($rawTax['value'])->dividedBy(100, 5))
                             ->toScale(2, RoundingMode::HALF_UP);
                     }
+                    $total = $rawTax['total'] ?? Decimal::zero()->toScale(2);
+
+                    // - Ventilation par nature.
+                    $serviceTotal = $rawTax['base']->isZero() ? $total : (
+                        $total
+                            ->multipliedBy($rawTax['breakdown']['service'])
+                            ->dividedBy($rawTax['base'], 2, RoundingMode::HALF_UP)
+                    );
+                    $rawTax['breakdown'] = [
+                        'service' => [
+                            'base' => $rawTax['breakdown']['service'],
+                            'total' => $serviceTotal,
+                        ],
+                        'goods' => [
+                            'base' => $rawTax['breakdown']['goods'],
+                            'total' => $total->minus($serviceTotal),
+                        ],
+                    ];
+
                     return $rawTax;
                 })
-                ->sort(static function ($a, $b) use ($collator) {
+                ->sort(static function ($a, $b) {
                     $aIsExemption = $a['type'] !== TaxRegime::STANDARD->value;
                     $bIsExemption = $b['type'] !== TaxRegime::STANDARD->value;
                     if ($aIsExemption || $bIsExemption) {
                         if ($aIsExemption xor $bIsExemption) {
                             return $aIsExemption ? 1 : -1;
                         }
-                        return $a['type'] <=> $b['type'];
+
+                        // - Type.
+                        $typeComparison = $a['type'] <=> $b['type'];
+                        if ($typeComparison !== 0) {
+                            return $typeComparison;
+                        }
+
+                        // - Raison d'exemption.
+                        $aReason = collect($a['reason'] ?? [])->sort()->implode(',');
+                        $bReason = collect($b['reason'] ?? [])->sort()->implode(',');
+                        return $aReason <=> $bReason;
                     }
 
-                    $result = $collator->compare($a['name'] ?? '', $b['name'] ?? '');
+                    $result = Str::compare($a['name'] ?? '', $b['name'] ?? '', strict: true);
                     return $result === 0
                         ? Decimal::of($b['value'])->compareTo($a['value'])
                         : $result;
                 })
                 ->values()
                 ->all();
+        }
+
+        // - Sans la ventilation de remise globale est vide c'est qu'on n'a pas
+        //   pu ajouter cette remise (e.g. aucune ligne positive), la remise est
+        //   donc sans objet : On ramène donc le taux à 0.
+        if (empty($globalDiscountBreakdown)) {
+            $globalDiscountRate = Decimal::zero();
         }
 
         $totalGlobalDiscount = collect($globalDiscountBreakdown)
@@ -7592,6 +10177,55 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             ->minus($totalGlobalDiscount)
             ->toScale(2, RoundingMode::UNNECESSARY);
 
+        // - Ventilation par nature d'un régime global.
+        $globalTaxBreakdown = null;
+        if ($globalTaxRegime !== null) {
+            $nature = [
+                'base' => Decimal::zero(),
+                'service' => Decimal::zero(),
+                'deduction' => Decimal::zero(),
+            ];
+            foreach ($linesData as $line) {
+                $isService = $line['is_service'];
+                $isDeduction = $line['total_without_taxes']->isNegative();
+
+                $nature['base'] = $nature['base']
+                    ->plus($line['total_without_taxes']);
+
+                if ($isService) {
+                    $nature['service'] = $nature['service']
+                        ->plus($line['total_without_taxes']);
+                }
+
+                if ($isDeduction) {
+                    $nature['deduction'] = $nature['deduction']
+                        ->plus($line['total_without_taxes']);
+                }
+            }
+
+            // - On récupère la base brute en ré-integrant les déductions.
+            //   (donc on obtient la somme des lignes positives uniquement)
+            $rawBase = $nature['base']->minus($nature['deduction']);
+
+            $totalBase = $totalWithoutTaxes;
+            $serviceBase = $rawBase->isZero() ? $totalBase : (
+                $totalBase
+                    ->multipliedBy($nature['service']->minus($nature['deduction']))
+                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+            );
+            $goodsBase = $totalBase->minus($serviceBase);
+            $globalTaxBreakdown = [
+                'service' => [
+                    'base' => $serviceBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+                'goods' => [
+                    'base' => $goodsBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+            ];
+        }
+
         $totalWithTaxes = collect($totalTaxes ?? [])
             ->reduce(
                 static fn (Decimal $current, array $tax) => (
@@ -7601,7 +10235,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 ),
                 $totalWithoutTaxes,
             )
-            ->toScale(2, RoundingMode::UNNECESSARY);
+            ->toScale(2, RoundingMode::HALF_UP);
 
         return dbTransaction(static function () use (
             $buyer,
@@ -7613,6 +10247,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             $globalTaxRegime,
             $globalTaxExemptionCode,
             $globalTaxExemptionReason,
+            $globalTaxBreakdown,
             $totalWithoutGlobalDiscount,
             $globalDiscountBreakdown,
             $totalGlobalDiscount,
@@ -7682,7 +10317,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -7698,6 +10336,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_routing_identifier' => (static function () use ($organization, $buyer, $globalTaxRegime) {
                     // - Si ce n'est pas une entreprise, pas d'identifiant.
                     if ($buyer->getBuyerType() !== LegalEntityType::COMPANY) {
+                        return null;
+                    }
+
+                    // - Un acheteur non immatriculé n'a pas d'identifiant de routage : la
+                    //   transaction relève alors du e-reporting et non de la facturation
+                    //   électronique routée.
+                    if ($buyer->isBuyerUnregistered()) {
                         return null;
                     }
 
@@ -7747,6 +10392,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'global_tax_regime' => $globalTaxRegime,
                 'global_tax_exemption_code' => $globalTaxExemptionCode,
                 'global_tax_exemption_reason' => $globalTaxExemptionReason,
+                'global_tax_breakdown' => $globalTaxBreakdown,
 
                 // - Totaux.
                 'total_without_taxes' => $totalWithoutTaxes,
@@ -7780,7 +10426,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             $lines = $invoice->extras()->makeMany($linesData);
 
             $lineErrors = $lines
-                ->filter(static fn ($line) => !$line->isValid())
+                ->reject(static fn ($line) => $line->isValid())
                 ->map(static fn ($line) => $line->validationErrors())
                 ->all();
 
@@ -7832,7 +10478,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         // - S'il n'y a pas au moins une ligne "normale", la facture ne peut pas être générée.
         $hasBillableMaterial = $booking->materials->some(
             static function (EventMaterial $bookingMaterial) {
-                if ($bookingMaterial->material->is_hidden_on_bill) {
+                if ($bookingMaterial->is_hidden_on_bill) {
                     $isFree = (
                         $bookingMaterial->unit_price->isZero() &&
                         $bookingMaterial->total_without_taxes->isZero()
@@ -7852,6 +10498,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         return dbTransaction(static function () use ($organization, $booking, $buyer, $creator, $additionalData) {
             $lang = $buyer->user?->language ?? Config::get('defaultLang');
             $i18n = new I18n($lang);
+
+            // - Si la ventilation de remise globale est vide c'est qu'on n'a pas
+            //   pu ajouter cette remise (e.g. aucune ligne positive), la remise est
+            //   donc sans objet : On ramène donc le taux à 0.
+            $globalDiscountRate = !empty($booking->global_discount_breakdown)
+                ? $booking->global_discount_rate
+                : Decimal::zero();
 
             $invoice = new static([
                 'status' => InvoiceStatus::DRAFT->value,
@@ -7913,7 +10566,10 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -7929,6 +10585,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'buyer_routing_identifier' => (static function () use ($organization, $buyer, $booking) {
                     // - Si ce n'est pas une entreprise, pas d'identifiant.
                     if ($buyer->getBuyerType() !== LegalEntityType::COMPANY) {
+                        return null;
+                    }
+
+                    // - Un acheteur non immatriculé n'a pas d'identifiant de routage : la
+                    //   transaction relève alors du e-reporting et non de la facturation
+                    //   électronique routée.
+                    if ($buyer->isBuyerUnregistered()) {
                         return null;
                     }
 
@@ -7975,7 +10638,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
                 // - Remise.
                 'total_without_global_discount' => $booking->total_without_global_discount,
-                'global_discount_rate' => $booking->global_discount_rate,
+                'global_discount_rate' => $globalDiscountRate,
                 'global_discount_breakdown' => $booking->global_discount_breakdown,
                 'total_global_discount' => $booking->total_global_discount,
 
@@ -7983,6 +10646,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'global_tax_regime' => $booking->global_tax_regime,
                 'global_tax_exemption_code' => $booking->global_tax_exemption_code,
                 'global_tax_exemption_reason' => $booking->global_tax_exemption_reason,
+                'global_tax_breakdown' => $booking->global_tax_breakdown,
 
                 // - Totaux.
                 'total_without_taxes' => $booking->total_without_taxes,
@@ -8042,12 +10706,11 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
 
             // - Attache le matériel à la facture.
             foreach ($booking->materials as $bookingMaterial) {
-                $material = $bookingMaterial->material;
                 $invoiceMaterial = new InvoiceMaterial([
                     'material_id' => $bookingMaterial->material_id,
                     'name' => $bookingMaterial->name,
                     'reference' => $bookingMaterial->reference,
-                    'description' => $material->description,
+                    'description' => $bookingMaterial->description,
                     'quantity' => $bookingMaterial->quantity,
                     'unit_price' => $bookingMaterial->unit_price,
                     'degressive_rate' => $bookingMaterial->degressive_rate,
@@ -8058,10 +10721,11 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     'total_without_taxes' => $bookingMaterial->total_without_taxes,
                     'tax_regime' => $bookingMaterial->tax_regime,
                     'tax_exemption_code' => $bookingMaterial->tax_exemption_code,
+                    'tax_id' => $bookingMaterial->tax_id,
                     'taxes' => $bookingMaterial->taxes,
                     'unit_replacement_price' => $bookingMaterial->unit_replacement_price,
                     'total_replacement_price' => $bookingMaterial->total_replacement_price,
-                    'is_hidden_on_bill' => $material->is_hidden_on_bill,
+                    'is_hidden_on_bill' => $bookingMaterial->is_hidden_on_bill,
                 ]);
                 $invoice->materials()->save($invoiceMaterial);
             }
@@ -8079,6 +10743,7 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     'total_without_taxes' => $bookingExtraLine->total_without_taxes,
                     'tax_regime' => $bookingExtraLine->tax_regime,
                     'tax_exemption_code' => $bookingExtraLine->tax_exemption_code,
+                    'tax_id' => $bookingExtraLine->tax_id,
                     'taxes' => $bookingExtraLine->taxes,
                 ]);
                 $invoice->extras()->save($invoiceExtraLine);
@@ -8153,10 +10818,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                 'global_tax_regime',
                 'global_tax_exemption_code',
                 'global_tax_exemption_reason',
+                'global_tax_breakdown',
                 'total_taxes',
                 'total_with_taxes',
                 'is_prepayment',
                 'is_credit_note',
+                'is_cancellation',
+                'is_internal',
                 'is_overdue',
                 'is_cancelled',
                 'currency',
@@ -8179,11 +10847,18 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
             'global_tax_regime',
             'global_tax_exemption_code',
             'global_tax_exemption_reason',
+            'global_tax_breakdown',
             'total_taxes',
             'total_with_taxes',
             'is_electronic',
+            'has_failures',
+            'has_issues',
+            'has_reporting',
+            'is_reported',
             'is_prepayment',
             'is_credit_note',
+            'is_cancellation',
+            'is_internal',
             'is_overdue',
             'is_cancelled',
             'currency',
@@ -8208,7 +10883,23 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
         $data['child_invoice'] = $this->childInvoice?->serialize(self::SERIALIZE_EXCERPT);
 
         if ($format === self::SERIALIZE_DETAILS) {
+            $data['is_reportable'] = $this->is_reportable;
+            $data['is_unreportable'] = $this->is_unreportable;
+            $data['has_data_reporting_only'] = $this->has_data_reporting_only;
+            $data['has_external_reporting'] = $this->has_external_reporting;
+            $data['reporting_channel'] = $this->reporting_channel?->value;
+            $data['has_payment_reporting'] = $this->has_payment_reporting;
+            $data['is_delivered'] = $this->is_delivered;
+            $data['is_manually_handled'] = $this->is_manually_handled;
             $data['is_prepayment_final'] = $this->is_prepayment_final;
+            $data['is_cancellable'] = $this->is_cancellable;
+
+            // - Factures enfants, y compris celles elles-mêmes annulées.
+            $data['child_invoices'] = $this->childInvoices
+                ->map(static fn (Invoice $childInvoice) => (
+                    $childInvoice->serialize(self::SERIALIZE_EXCERPT)
+                ))
+                ->all();
 
             // - Factures d'acomptes liées (uniquement pour les factures de solde).
             if ($this->is_prepayment_final) {
@@ -8218,6 +10909,9 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, BuyerInt
                     ))
                     ->all();
             }
+
+            // - Reporting.
+            $data['reporting'] = $this->reporting;
 
             // - Paiements.
             $data['payments'] = $this->payments;

@@ -12,151 +12,95 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class AllowanceCharge implements XmlSerializable, XmlDeserializable
 {
-    private $chargeIndicator;
+    private bool $chargeIndicator = false;
 
-    private $allowanceChargeReasonCode;
+    private int|string|null $allowanceChargeReasonCode = null;
 
-    private $allowanceChargeReason;
+    private ?string $allowanceChargeReason = null;
 
-    private $multiplierFactorNumeric;
+    private ?float $multiplierFactorNumeric = null;
 
-    private $baseAmount;
+    private ?float $baseAmount = null;
 
-    private $amount;
+    private ?float $amount = null;
 
-    private $taxCategory;
+    private ?TaxCategory $taxCategory = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return bool
-     */
     public function isChargeIndicator(): bool
     {
         return $this->chargeIndicator;
     }
 
-    /**
-     * @param bool $chargeIndicator
-     *
-     * @return static
-     */
-    public function setChargeIndicator(bool $chargeIndicator)
+    public function setChargeIndicator(bool $chargeIndicator): static
     {
         $this->chargeIndicator = $chargeIndicator;
         return $this;
     }
 
-    /**
-     * @return int|string|null
-     */
-    public function getAllowanceChargeReasonCode()
+    public function getAllowanceChargeReasonCode(): int|string|null
     {
         return $this->allowanceChargeReasonCode;
     }
 
-    /**
-     * @param int|string|null $allowanceChargeReasonCode
-     *
-     * @return static
-     */
-    public function setAllowanceChargeReasonCode($allowanceChargeReasonCode)
+    public function setAllowanceChargeReasonCode(int|string|null $allowanceChargeReasonCode): static
     {
         $this->allowanceChargeReasonCode = $allowanceChargeReasonCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getAllowanceChargeReason(): ?string
     {
         return $this->allowanceChargeReason;
     }
 
-    /**
-     * @param string $allowanceChargeReason
-     *
-     * @return static
-     */
-    public function setAllowanceChargeReason(?string $allowanceChargeReason)
+    public function setAllowanceChargeReason(?string $allowanceChargeReason): static
     {
         $this->allowanceChargeReason = $allowanceChargeReason;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getMultiplierFactorNumeric(): ?float
     {
         return $this->multiplierFactorNumeric;
     }
 
-    /**
-     * @param float $multiplierFactorNumeric
-     *
-     * @return static
-     */
-    public function setMultiplierFactorNumeric(?float $multiplierFactorNumeric)
+    public function setMultiplierFactorNumeric(?float $multiplierFactorNumeric): static
     {
         $this->multiplierFactorNumeric = $multiplierFactorNumeric;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getBaseAmount(): ?float
     {
         return $this->baseAmount;
     }
 
-    /**
-     * @param float $baseAmount
-     *
-     * @return static
-     */
-    public function setBaseAmount(?float $baseAmount)
+    public function setBaseAmount(?float $baseAmount): static
     {
         $this->baseAmount = $baseAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getAmount(): ?float
     {
         return $this->amount;
     }
 
-    /**
-     * @param float $amount
-     *
-     * @return static
-     */
-    public function setAmount(?float $amount)
+    public function setAmount(?float $amount): static
     {
         $this->amount = $amount;
         return $this;
     }
 
-    /**
-     * @return TaxCategory
-     */
     public function getTaxCategory(): ?TaxCategory
     {
         return $this->taxCategory;
     }
 
-    /**
-     * @param TaxCategory $taxCategory
-     *
-     * @return static
-     */
-    public function setTaxCategory(?TaxCategory $taxCategory)
+    public function setTaxCategory(?TaxCategory $taxCategory): static
     {
         $this->taxCategory = $taxCategory;
         return $this;
@@ -164,10 +108,6 @@ class AllowanceCharge implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -223,13 +163,10 @@ class AllowanceCharge implements XmlSerializable, XmlDeserializable
     }
 
     /**
-     * Parse allowance charge reason code, converting numeric strings to int, preserving non-numeric strings.
-     *
-     * @param string|null $value
-     *
-     * @return int|string|null
+     * Parse allowance charge reason code, converting numeric
+     * strings to int, preserving non-numeric strings.
      */
-    private static function parseAllowanceChargeReasonCode(?string $value)
+    private static function parseAllowanceChargeReasonCode(?string $value): int|string|null
     {
         if ($value === null) {
             return null;
@@ -244,12 +181,8 @@ class AllowanceCharge implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

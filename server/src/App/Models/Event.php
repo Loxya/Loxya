@@ -4,11 +4,10 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +25,7 @@ use Loxya\Contracts\Pdfable;
 use Loxya\Contracts\PeriodInterface;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsDecimal;
+use Loxya\Models\Enums\BillingFormat;
 use Loxya\Models\Enums\EstimateStatus;
 use Loxya\Models\Enums\Group;
 use Loxya\Models\Enums\InvoiceStatus;
@@ -33,11 +33,14 @@ use Loxya\Models\Traits\Caching;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Services\Auth;
 use Loxya\Services\I18n;
+use Loxya\Support\Arr;
 use Loxya\Support\Assert;
 use Loxya\Support\Collections\MaterialsCollection;
 use Loxya\Support\Invoicing\StrictTaxRegime;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Pdf\Document as PdfDocument;
 use Loxya\Support\Pdf\PdfInterface;
 use Loxya\Support\Period;
@@ -52,10 +55,15 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  * Événement.
  *
  * // - Tax type.
+ * @phpstan-type TaxBreakdown array{
+ *     service: array{ base: Decimal, total: Decimal },
+ *     goods: array{ base: Decimal, total: Decimal }
+ * }
  * @phpstan-type TaxDataSpecial array{
  *     type: value-of<TaxRegime>,
  *     reason: list<string>,
  *     base: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxDataStandard array{
  *     type: value-of<TaxRegime>,
@@ -63,6 +71,7 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  *     value: Decimal,
  *     base: Decimal,
  *     total: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxData TaxDataSpecial|TaxDataStandard
  *
@@ -76,11 +85,16 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  *     name?: string,
  *     value: Decimal,
  * }
- * @phpstan-type TaxDataDiscount TaxDataSpecialDiscount|TaxDataStandardDiscount
+ * @phpstan-type TaxDataDiscount (
+ *     TaxDataSpecialDiscount |
+ *     TaxDataStandardDiscount |
+ *     TaxDataStandardDiscount[]
+ * )
  * @phpstan-type DiscountData array{
  *    base: Decimal,
  *    value: Decimal,
  *    total: Decimal,
+ *    breakdown?: array{ service: Decimal, goods: Decimal },
  *    tax: TaxDataDiscount,
  * }
  *
@@ -100,6 +114,7 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  * @property string $mobilization_end_date
  * @property Period $mobilization_period
  * @property-read Decimal|null $total_without_global_discount
+ * @property-read Decimal|null $global_discount_base
  * @property Decimal|null $global_discount_rate
  * @property-read list<DiscountData>|null $global_discount_breakdown
  * @property-read Decimal|null $total_global_discount
@@ -107,6 +122,7 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  * @property-read value-of<TaxRegime>|null $global_tax_regime
  * @property-read value-of<VatExemptionCodeInterface>|null $global_tax_exemption_code
  * @property-read string|null $global_tax_exemption_reason
+ * @property-read TaxBreakdown|null $global_tax_breakdown
  * @property-read list<TaxData>|null $total_taxes
  * @property-read Decimal|null $total_with_taxes
  * @property-read Decimal $total_replacement
@@ -158,18 +174,20 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
  * @property-read Collection<array-key, Document> $documents
  * @property-read Collection<array-key, Property> $totalisable_properties
  *
- * @method static Builder|static search(string|string[] $term)
- * @method static Builder|static inProgress()
- * @method static Builder|static endingToday()
- * @method static Builder|static returnInventoryTodo(bool $lax = false)
- * @method static Builder|static inPeriod(PeriodInterface $period, bool $withOverdue = false)
- * @method static Builder|static closureSameOrAfter(string|\DateTimeInterface $date)
- * @method static Builder|static havingMaterialInPark(int $parkId)
- * @method static Builder|static notReturned(PeriodInterface $period)
- * @method static Builder|static withInvolvedUser(User $user, bool $checkBeneficiaries = true)
- * @method static Builder|static onlyWithMaterialsSelectableBy(User $user)
- * @method static Builder|static prepareSerialize(string $format)
+ * @method static Builder<static> search(string|string[] $term)
+ * @method static Builder<static> inProgress()
+ * @method static Builder<static> endingToday()
+ * @method static Builder<static> departureInventoryTodo()
+ * @method static Builder<static> returnInventoryTodo(bool $lax = false)
+ * @method static Builder<static> inPeriod(PeriodInterface $period, bool $withOverdue = false)
+ * @method static Builder<static> closureSameOrAfter(string|\DateTimeInterface $date)
+ * @method static Builder<static> havingMaterialInPark(int $parkId)
+ * @method static Builder<static> notReturned(PeriodInterface $period)
+ * @method static Builder<static> withInvolvedUser(User $user, bool $checkBeneficiaries = true)
+ * @method static Builder<static> onlyWithMaterialsSelectableBy(User $user)
+ * @method static Builder<static> prepareSerialize(string $format)
  */
+#[Table('events')]
 final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 {
     use Serializer;
@@ -177,20 +195,20 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     use Caching;
 
     /** L'identifiant unique du modèle. */
-    public const TYPE = 'event';
+    public const string TYPE = 'event';
 
     // - Types de sérialisation.
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
-    public const SERIALIZE_BOOKING_EXCERPT = 'booking-excerpt';
-    public const SERIALIZE_BOOKING_SUMMARY = 'booking-summary';
-    public const SERIALIZE_BOOKING_DEFAULT = 'booking-default';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_BOOKING_EXCERPT = 'booking-excerpt';
+    public const string SERIALIZE_BOOKING_SUMMARY = 'booking-summary';
+    public const string SERIALIZE_BOOKING_DEFAULT = 'booking-default';
 
     // - Nombre de jours avant la date de mobilisation prévue
     //   pour qu'un inventaire de départ puisse être commencé.
     //   TODO: Permettre de configurer ça à l'avenir ?
-    public const DEPARTURE_INVENTORY_DELAY = 30;
+    public const int DEPARTURE_INVENTORY_DELAY = 30;
 
     protected $attributes = [
         'color' => null,
@@ -217,26 +235,26 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
         $this->validation = fn () => [
             'title' => V::notEmpty()->length(2, 191),
-            'reference' => V::custom([$this, 'checkReference']),
-            'color' => V::nullable(V::custom([$this, 'checkColor'])),
-            'operation_start_date' => V::custom([$this, 'checkOperationStartDate']),
-            'operation_end_date' => V::custom([$this, 'checkOperationEndDate']),
+            'reference' => V::custom($this->checkReference(...)),
+            'color' => V::nullable(V::custom($this->checkColor(...))),
+            'operation_start_date' => V::custom($this->checkOperationStartDate(...)),
+            'operation_end_date' => V::custom($this->checkOperationEndDate(...)),
             'operation_is_full_days' => V::boolType(),
-            'mobilization_start_date' => V::custom([$this, 'checkMobilizationStartDate']),
-            'mobilization_end_date' => V::custom([$this, 'checkMobilizationEndDate']),
+            'mobilization_start_date' => V::custom($this->checkMobilizationStartDate(...)),
+            'mobilization_end_date' => V::custom($this->checkMobilizationEndDate(...)),
             'is_confirmed' => V::boolType(),
-            'is_archived' => V::custom([$this, 'checkIsArchived']),
+            'is_archived' => V::custom($this->checkIsArchived(...)),
             'is_billable' => V::boolType(),
-            'global_discount_rate' => V::custom([$this, 'checkGlobalDiscountRate']),
-            'currency' => V::custom([$this, 'checkCurrency']),
+            'global_discount_rate' => V::custom($this->checkGlobalDiscountRate(...)),
+            'currency' => V::custom($this->checkCurrency(...)),
             'is_departure_inventory_done' => V::boolType(),
-            'departure_inventory_datetime' => V::custom([$this, 'checkDepartureInventoryDatetime']),
-            'departure_inventory_author_id' => V::custom([$this, 'checkDepartureInventoryAuthorId']),
+            'departure_inventory_datetime' => V::custom($this->checkDepartureInventoryDatetime(...)),
+            'departure_inventory_author_id' => V::custom($this->checkDepartureInventoryAuthorId(...)),
             'is_return_inventory_done' => V::boolType(),
-            'return_inventory_datetime' => V::custom([$this, 'checkReturnInventoryDatetime']),
-            'return_inventory_author_id' => V::custom([$this, 'checkReturnInventoryAuthorId']),
-            'manager_id' => V::custom([$this, 'checkManagerId']),
-            'author_id' => V::custom([$this, 'checkAuthorId']),
+            'return_inventory_datetime' => V::custom($this->checkReturnInventoryDatetime(...)),
+            'return_inventory_author_id' => V::custom($this->checkReturnInventoryAuthorId(...)),
+            'manager_id' => V::custom($this->checkManagerId(...)),
+            'author_id' => V::custom($this->checkAuthorId(...)),
         ];
     }
 
@@ -246,7 +264,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     // -
     // ------------------------------------------------------
 
-    public function checkReference(mixed $value)
+    protected function checkReference(mixed $value): mixed
     {
         V::create()
             ->nullable(V::alnum('.,-/_ ')->length(1, 64))
@@ -267,7 +285,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return !$alreadyExists ?: 'reference-already-in-use';
     }
 
-    public function checkOperationStartDate(mixed $value)
+    protected function checkOperationStartDate(mixed $value): mixed
     {
         if (!V::notEmpty()->dateTime()->validate($value)) {
             return false;
@@ -284,7 +302,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             : $startDate->format('i:s') === '00:00';
     }
 
-    public function checkOperationEndDate(mixed $value)
+    protected function checkOperationEndDate(mixed $value): mixed
     {
         $dateChecker = V::notEmpty()->dateTime();
         if (!$dateChecker->validate($value)) {
@@ -310,7 +328,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $endDate->isAfter($startDateRaw) ?: 'end-date-must-be-after-start-date';
     }
 
-    public function checkMobilizationStartDate(mixed $value)
+    protected function checkMobilizationStartDate(mixed $value): mixed
     {
         $dateChecker = V::notEmpty()->dateTime();
         if (!$dateChecker->validate($value)) {
@@ -358,7 +376,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return true;
     }
 
-    public function checkMobilizationEndDate(mixed $value)
+    protected function checkMobilizationEndDate(mixed $value): mixed
     {
         $dateChecker = V::notEmpty()->dateTime();
         if (!$dateChecker->validate($value)) {
@@ -415,13 +433,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return true;
     }
 
-    public function checkColor(mixed $value)
+    protected function checkColor(mixed $value): mixed
     {
         $colorChecker = V::regex('/^#?[0-9a-f]{6}$/i');
         return $colorChecker->validate($value) ?: 'invalid-hexadecimal-color';
     }
 
-    public function checkGlobalDiscountRate(mixed $value)
+    protected function checkGlobalDiscountRate(mixed $value): mixed
     {
         if (!$this->is_billable) {
             return V::nullType();
@@ -437,7 +455,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function checkCurrency(mixed $value)
+    protected function checkCurrency(mixed $value): mixed
     {
         return V::create()
             ->notEmpty()
@@ -445,7 +463,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->validate($value);
     }
 
-    public function checkIsArchived(mixed $value)
+    protected function checkIsArchived(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -472,7 +490,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $isPastAndInventoryDone ?: 'event-cannot-be-archived';
     }
 
-    public function checkDepartureInventoryAuthorId(mixed $value)
+    protected function checkDepartureInventoryAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -489,7 +507,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return User::includes($value);
     }
 
-    public function checkDepartureInventoryDatetime(mixed $value)
+    protected function checkDepartureInventoryDatetime(mixed $value): mixed
     {
         $dateChecker = V::nullable(V::dateTime());
         if (!$dateChecker->validate($value)) {
@@ -501,7 +519,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             : true;
     }
 
-    public function checkReturnInventoryAuthorId(mixed $value)
+    protected function checkReturnInventoryAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -518,7 +536,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return User::includes($value);
     }
 
-    public function checkReturnInventoryDatetime(mixed $value)
+    protected function checkReturnInventoryDatetime(mixed $value): mixed
     {
         $dateChecker = V::nullable(V::dateTime());
         if (!$dateChecker->validate($value)) {
@@ -530,7 +548,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             : true;
     }
 
-    public function checkManagerId(mixed $value)
+    protected function checkManagerId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -543,7 +561,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return User::includes($value);
     }
 
-    public function checkAuthorId(mixed $value)
+    protected function checkAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -562,6 +580,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<EventTechnician, $this> */
     public function technicians(): HasMany
     {
         return $this->hasMany(EventTechnician::class, 'event_id')
@@ -569,19 +588,24 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->orderBy('id');
     }
 
+    /** @return HasMany<EventPosition, $this> */
     public function positions(): HasMany
     {
         return $this->hasMany(EventPosition::class, 'event_id')
             ->orderBy('id');
     }
 
+    /** @return BelongsToMany<Beneficiary, $this> */
     public function beneficiaries(): BelongsToMany
     {
         return $this->belongsToMany(Beneficiary::class, 'event_beneficiaries')
             ->using(EventBeneficiary::class)
+            ->withPivot('position')
+            ->orderByPivot('position')
             ->orderByPivot('id');
     }
 
+    /** @return HasMany<EventMaterial, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(EventMaterial::class, 'event_id')
@@ -589,24 +613,28 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->orderBy('id');
     }
 
+    /** @return HasMany<EventExtra, $this> */
     public function extras(): HasMany
     {
         return $this->hasMany(EventExtra::class, 'event_id')
             ->orderBy('id');
     }
 
+    /** @return MorphMany<Invoice, $this> */
     public function invoices(): MorphMany
     {
         return $this->morphMany(Invoice::class, 'booking')
-            ->customOrderBy('date', 'desc');
+            ->orderBy('date', \SortDirection::Descending);
     }
 
+    /** @return MorphMany<Estimate, $this> */
     public function estimates(): MorphMany
     {
         return $this->morphMany(Estimate::class, 'booking')
-            ->customOrderBy('date', 'desc');
+            ->orderBy('date', \SortDirection::Descending);
     }
 
+    /** @return MorphMany<Document, $this> */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'entity')
@@ -614,24 +642,28 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->orderBy('id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function departureInventoryAuthor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'departure_inventory_author_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function returnInventoryAuthor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'return_inventory_author_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class)
             ->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class)
@@ -645,13 +677,16 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     // ------------------------------------------------------
 
     public $appends = [
+        'is_editable',
         'total_without_global_discount',
+        'global_discount_base',
         'global_discount_breakdown',
         'total_global_discount',
         'total_without_taxes',
         'global_tax_regime',
         'global_tax_exemption_code',
         'global_tax_exemption_reason',
+        'global_tax_breakdown',
         'total_taxes',
         'total_with_taxes',
         'materials_count',
@@ -687,12 +722,12 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getMainBeneficiaryAttribute(): Beneficiary|null
+    protected function getMainBeneficiaryAttribute(): Beneficiary|null
     {
         return $this->beneficiaries->first();
     }
 
-    public function getMobilizationPeriodAttribute(): Period
+    protected function getMobilizationPeriodAttribute(): Period
     {
         return new Period(
             $this->mobilization_start_date,
@@ -700,7 +735,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getOperationPeriodAttribute(): Period
+    protected function getOperationPeriodAttribute(): Period
     {
         return new Period(
             $this->operation_start_date,
@@ -709,7 +744,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getMaterialsCountAttribute(): int
+    protected function getMaterialsCountAttribute(): int
     {
         return $this->materials->sum(
             static fn (EventMaterial $material) => $material->quantity,
@@ -717,13 +752,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return Collection<array-key, Beneficiary> */
-    public function getBeneficiariesAttribute(): Collection
+    protected function getBeneficiariesAttribute(): Collection
     {
         return $this->getRelationValue('beneficiaries');
     }
 
     /** @return Collection<array-key, EventTechnician> */
-    public function getTechniciansAttribute(): Collection
+    protected function getTechniciansAttribute(): Collection
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS)) {
             return new Collection([]);
@@ -733,7 +768,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return Collection<array-key, EventPosition> */
-    public function getPositionsAttribute(): Collection
+    protected function getPositionsAttribute(): Collection
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS)) {
             return new Collection([]);
@@ -743,39 +778,39 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return Collection<array-key, EventMaterial> */
-    public function getMaterialsAttribute(): Collection
+    protected function getMaterialsAttribute(): Collection
     {
         return $this->getRelationValue('materials');
     }
 
     /** @return Collection<array-key, EventExtra> */
-    public function getExtrasAttribute(): Collection
+    protected function getExtrasAttribute(): Collection
     {
         return $this->getRelationValue('extras');
     }
 
-    public function getManagerAttribute(): User|null
+    protected function getManagerAttribute(): User|null
     {
         return $this->getRelationValue('manager');
     }
 
-    public function getAuthorAttribute(): User|null
+    protected function getAuthorAttribute(): User|null
     {
         return $this->getRelationValue('author');
     }
 
-    public function getDepartureInventoryAuthorAttribute(): User|null
+    protected function getDepartureInventoryAuthorAttribute(): User|null
     {
         return $this->getRelationValue('departureInventoryAuthor');
     }
 
-    public function getReturnInventoryAuthorAttribute(): User|null
+    protected function getReturnInventoryAuthorAttribute(): User|null
     {
         return $this->getRelationValue('returnInventoryAuthor');
     }
 
     /** @return int[] */
-    public function getParksAttribute(): array
+    protected function getParksAttribute(): array
     {
         return $this->materials
             ->reduce(
@@ -793,7 +828,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return int[] */
-    public function getCategoriesAttribute(): array
+    protected function getCategoriesAttribute(): array
     {
         return $this->materials
             ->pluck('category_id')
@@ -805,19 +840,19 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return Collection<array-key, Estimate> */
-    public function getEstimatesAttribute(): Collection
+    protected function getEstimatesAttribute(): Collection
     {
         return $this->getRelationValue('estimates');
     }
 
     /** @return Collection<array-key, Invoice> */
-    public function getInvoicesAttribute(): Collection
+    protected function getInvoicesAttribute(): Collection
     {
         return $this->getRelationValue('invoices');
     }
 
     /** @return Collection<array-key, Property> */
-    public function getTotalisablePropertiesAttribute(): Collection
+    protected function getTotalisablePropertiesAttribute(): Collection
     {
         $totalisableProperties = Property::query()
             ->where('is_totalisable', true)
@@ -831,7 +866,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
                     $material = $eventMaterial->material;
                     $materialProperty = $material->properties->find($property->id);
-                    if (!$materialProperty || $quantity === 0) {
+                    if (!$materialProperty || $quantity <= 0) {
                         continue;
                     }
 
@@ -847,10 +882,12 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             new Collection(),
         );
 
-        return $results->append('value')->sortBy('name');
+        return $results->append('value')->sort(
+            static fn ($a, $b) => Str::compare($a->name, $b->name),
+        );
     }
 
-    public function getTotalWithoutGlobalDiscountAttribute(): Decimal|null
+    protected function getTotalWithoutGlobalDiscountAttribute(): Decimal|null
     {
         if (!$this->is_billable) {
             return null;
@@ -873,8 +910,27 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->toScale(2, RoundingMode::UNNECESSARY);
     }
 
+    protected function getGlobalDiscountBaseAttribute(): Decimal|null
+    {
+        if (!$this->is_billable) {
+            return null;
+        }
+
+        return (new CoreCollection())
+            ->concat($this->materials)
+            ->concat($this->extras)
+            ->reduce(
+                static fn (Decimal $total, EventMaterial|EventExtra $line) => (
+                    // - Les lignes négatives ne sont pas remisées.
+                    $total->plus(Decimal::max($line->total_without_taxes, 0))
+                ),
+                Decimal::zero(),
+            )
+            ->toScale(2, RoundingMode::UNNECESSARY);
+    }
+
     /** @return list<DiscountData>|null */
-    public function getGlobalDiscountBreakdownAttribute(): array|null
+    protected function getGlobalDiscountBreakdownAttribute(): array|null
     {
         if (!$this->is_billable) {
             return null;
@@ -882,21 +938,21 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
         // - Lorsqu'il y a un seul régime de taxe globale ...
         if ($this->global_tax_regime !== null) {
-            $base = $this->total_without_global_discount;
-            if ($base->isLessThanOrEqualTo(0) || $this->global_discount_rate->isZero()) {
+            $globalDiscountBase = $this->global_discount_base;
+            if ($globalDiscountBase->isLessThanOrEqualTo(0) || $this->global_discount_rate->isZero()) {
                 return [];
             }
 
-            $value = $base
+            $value = $globalDiscountBase
                 ->multipliedBy($this->global_discount_rate->dividedBy(100, 6))
                 ->toScale(2, RoundingMode::HALF_UP);
 
-            $total = $base
+            $total = $globalDiscountBase
                 ->minus($value)
                 ->toScale(2, RoundingMode::UNNECESSARY);
 
             return [[
-                'base' => $base,
+                'base' => $globalDiscountBase,
                 'value' => $value,
                 'total' => $total,
                 'tax' => [
@@ -912,7 +968,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $this->getGlobalDiscountBreakdown(raw: false);
     }
 
-    public function getTotalGlobalDiscountAttribute(): Decimal|null
+    protected function getTotalGlobalDiscountAttribute(): Decimal|null
     {
         if (!$this->is_billable) {
             return null;
@@ -932,7 +988,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->toScale(2, RoundingMode::UNNECESSARY);
     }
 
-    public function getTotalWithoutTaxesAttribute(): Decimal|null
+    protected function getTotalWithoutTaxesAttribute(): Decimal|null
     {
         if (!$this->is_billable) {
             return null;
@@ -944,7 +1000,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getGlobalTaxRegimeAttribute(): string|null
+    protected function getGlobalTaxRegimeAttribute(): string|null
     {
         if (!$this->is_billable) {
             return null;
@@ -967,7 +1023,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getGlobalTaxExemptionCodeAttribute(): string|null
+    protected function getGlobalTaxExemptionCodeAttribute(): string|null
     {
         if (!$this->is_billable) {
             return null;
@@ -977,7 +1033,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $isVatExempted ? Config::get('organization.vatExemptionCode')?->value : null;
     }
 
-    public function getGlobalTaxExemptionReasonAttribute(): string|null
+    protected function getGlobalTaxExemptionReasonAttribute(): string|null
     {
         if (!$this->is_billable) {
             return null;
@@ -987,11 +1043,11 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $isVatExempted ? Config::get('organization.vatExemptionReason') : null;
     }
 
-    /** @return list<TaxData>|null */
-    public function getTotalTaxesAttribute(): array|null
+    /** @return TaxBreakdown|null */
+    protected function getGlobalTaxBreakdownAttribute(): array|null
     {
-        // - Seul l'absence de régime global autorise les taxes par ligne.
-        if (!$this->is_billable || $this->global_tax_regime !== null) {
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        if (!$this->is_billable || $this->global_tax_regime === null) {
             return null;
         }
 
@@ -1006,54 +1062,100 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                 && $line->total_without_taxes->isZero()
             ));
 
+        $base = Decimal::zero();
+        $service = Decimal::zero();
+        $deduction = Decimal::zero();
+        foreach ($lines as $line) {
+            $isService = $line instanceof EventExtra ? $line->is_service : true;
+            $isDeduction = $line->total_without_taxes->isNegative();
+
+            $base = $base->plus($line->total_without_taxes);
+
+            if ($isService) {
+                $service = $service
+                    ->plus($line->total_without_taxes);
+            }
+
+            if ($isDeduction) {
+                $deduction = $deduction
+                    ->plus($line->total_without_taxes);
+            }
+        }
+
+        // - On récupère la base brute en ré-integrant les déductions.
+        //   (donc on obtient la somme des lignes positives uniquement)
+        $rawBase = $base->minus($deduction);
+
+        $totalBase = $this->total_without_taxes;
+        $serviceBase = $rawBase->isZero() ? $totalBase : (
+            $totalBase
+                ->multipliedBy($service->minus($deduction))
+                ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+        );
+        $goodsBase = $totalBase->minus($serviceBase);
+
+        return [
+            'service' => [
+                'base' => $serviceBase,
+                'total' => Decimal::zero()->toScale(2),
+            ],
+            'goods' => [
+                'base' => $goodsBase,
+                'total' => Decimal::zero()->toScale(2),
+            ],
+        ];
+    }
+
+    /** @return list<TaxData>|null */
+    protected function getTotalTaxesAttribute(): array|null
+    {
+        // - Seul l'absence de régime global autorise les taxes par ligne.
+        if (!$this->is_billable || $this->global_tax_regime !== null) {
+            return null;
+        }
+
         $discountBreakdown = $this->getGlobalDiscountBreakdown(raw: true);
-        $rawTaxes = $lines->reduce(
-            static function (array $currentTaxes, EventMaterial|EventExtra $line) use ($discountBreakdown) {
-                // - Exemptions "explicites" ou la ligne n'a pas de taxe définie
-                //   avec un régime standard, si c'est le cas, elle est exemptée sans motif.
-                if ($line->tax_regime !== TaxRegime::STANDARD->value || empty($line->taxes)) {
-                    $regime = $line->tax_regime === TaxRegime::STANDARD->value
-                        ? TaxRegime::EXEMPTED->value
-                        : $line->tax_regime;
-
-                    if (array_key_exists($regime, $currentTaxes)) {
-                        return $currentTaxes;
-                    }
-
-                    if (!array_key_exists($regime, $discountBreakdown)) {
-                        throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                    }
-                    $discountData = $discountBreakdown[$regime];
-
-                    $currentTaxes[$regime] = [
-                        'type' => $discountData['tax']['type'],
-                        'reason' => $discountData['tax']['reason'],
-                        'base' => $discountData['total'],
+        $rawTaxes = collect($discountBreakdown)->reduce(
+            static function (array $currentTaxes, array $group, string $groupIdentifier) {
+                // - Exemptions.
+                if (!Arr::isList($group['tax']) && $group['tax']['type'] !== TaxRegime::STANDARD->value) {
+                    $currentTaxes[$groupIdentifier] = [
+                        'type' => $group['tax']['type'],
+                        'reason' => $group['tax']['reason'],
+                        'base' => $group['total'],
+                        'breakdown' => $group['breakdown'],
                     ];
-
                     return $currentTaxes;
                 }
 
                 // - Taxes normales.
-                foreach ($line->taxes as $tax) {
+                $components = Arr::isList($group['tax']) ? $group['tax'] : [$group['tax']];
+                foreach ($components as $tax) {
                     $identifier = md5(serialize([
-                        $line->tax_regime,
+                        $tax['type'],
                         $tax['name'] ?? null,
                         (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
                     ]));
-                    if (array_key_exists($identifier, $currentTaxes)) {
-                        continue;
+                    if (!array_key_exists($identifier, $currentTaxes)) {
+                        $currentTaxes[$identifier] = array_merge($tax, [
+                            'base' => Decimal::zero()->toScale(2),
+                            'breakdown' => [
+                                'service' => Decimal::zero()->toScale(2),
+                                'goods' => Decimal::zero()->toScale(2),
+                            ],
+                        ]);
                     }
+                    $currentTax = &$currentTaxes[$identifier];
 
-                    if (!array_key_exists($identifier, $discountBreakdown)) {
-                        throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                    }
-                    $discountData = $discountBreakdown[$identifier];
+                    $currentTax['base'] = $currentTax['base']
+                        ->plus($group['total']);
 
-                    $currentTaxes[$identifier] = array_merge($tax, [
-                        'type' => $line->tax_regime,
-                        'base' => $discountData['total'],
-                    ]);
+                    $currentTax['breakdown'] = [
+                        'service' => $currentTax['breakdown']['service']
+                            ->plus($group['breakdown']['service']),
+                        'goods' => $currentTax['breakdown']['goods']
+                            ->plus($group['breakdown']['goods']),
+                    ];
                 }
 
                 return $currentTaxes;
@@ -1061,7 +1163,6 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             [],
         );
 
-        $collator = new \Collator(container('i18n')->getLocale());
         return collect($rawTaxes)
             ->map(static function (array $rawTax) {
                 if ($rawTax['type'] === TaxRegime::STANDARD->value) {
@@ -1069,19 +1170,48 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                         ->multipliedBy(Decimal::of($rawTax['value'])->dividedBy(100, 5))
                         ->toScale(2, RoundingMode::HALF_UP);
                 }
+                $total = $rawTax['total'] ?? Decimal::zero()->toScale(2);
+
+                // - Ventilation par nature.
+                $serviceTotal = $rawTax['base']->isZero() ? $total : (
+                    $total
+                        ->multipliedBy($rawTax['breakdown']['service'])
+                        ->dividedBy($rawTax['base'], 2, RoundingMode::HALF_UP)
+                );
+                $rawTax['breakdown'] = [
+                    'service' => [
+                        'base' => $rawTax['breakdown']['service'],
+                        'total' => $serviceTotal,
+                    ],
+                    'goods' => [
+                        'base' => $rawTax['breakdown']['goods'],
+                        'total' => $total->minus($serviceTotal),
+                    ],
+                ];
+
                 return $rawTax;
             })
-            ->sort(static function ($a, $b) use ($collator) {
+            ->sort(static function ($a, $b) {
                 $aIsExemption = $a['type'] !== TaxRegime::STANDARD->value;
                 $bIsExemption = $b['type'] !== TaxRegime::STANDARD->value;
                 if ($aIsExemption || $bIsExemption) {
                     if ($aIsExemption xor $bIsExemption) {
                         return $aIsExemption ? 1 : -1;
                     }
-                    return $a['type'] <=> $b['type'];
+
+                    // - Type.
+                    $typeComparison = $a['type'] <=> $b['type'];
+                    if ($typeComparison !== 0) {
+                        return $typeComparison;
+                    }
+
+                    // - Raison d'exemption.
+                    $aReason = collect($a['reason'] ?? [])->sort()->implode(',');
+                    $bReason = collect($b['reason'] ?? [])->sort()->implode(',');
+                    return $aReason <=> $bReason;
                 }
 
-                $result = $collator->compare($a['name'] ?? '', $b['name'] ?? '');
+                $result = Str::compare($a['name'] ?? '', $b['name'] ?? '', strict: true);
                 return $result === 0
                     ? Decimal::of($b['value'])->compareTo($a['value'])
                     : $result;
@@ -1090,7 +1220,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->all();
     }
 
-    public function getTotalWithTaxesAttribute(): Decimal|null
+    protected function getTotalWithTaxesAttribute(): Decimal|null
     {
         if (!$this->is_billable) {
             return null;
@@ -1109,7 +1239,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getTotalReplacementAttribute(): Decimal
+    protected function getTotalReplacementAttribute(): Decimal
     {
         return $this->materials
             ->reduce(
@@ -1121,7 +1251,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->toScale(2, RoundingMode::UNNECESSARY);
     }
 
-    public function getTotalWeightAttribute(): Decimal
+    protected function getTotalWeightAttribute(): Decimal
     {
         return $this->materials
             ->reduce(
@@ -1133,7 +1263,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->toScale(3, RoundingMode::UNNECESSARY);
     }
 
-    public function getIsEditableAttribute(): bool
+    protected function getIsEditableAttribute(): bool
     {
         return (
             // - Un événement archivé n'est pas modifiable.
@@ -1146,12 +1276,12 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getHasMaterialsAttribute(): bool
+    protected function getHasMaterialsAttribute(): bool
     {
         return !$this->materials->isEmpty();
     }
 
-    public function getHasMissingMaterialsAttribute(): bool|null
+    protected function getHasMissingMaterialsAttribute(): bool|null
     {
         if (!$this->exists || $this->is_archived) {
             return null;
@@ -1166,7 +1296,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $this->cacheGet(
             'has_missing_materials',
             function (?CacheItemInterface $cacheItem) {
-                if ($cacheItem) {
+                if ($cacheItem !== null) {
                     $cacheItem->expiresAfter(new \DateInterval('P1D'));
                 }
                 return $this->missingMaterials()->isNotEmpty();
@@ -1174,14 +1304,14 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getHasDeletedMaterialsAttribute(): bool
+    protected function getHasDeletedMaterialsAttribute(): bool
     {
         return $this->materials->some(
-            static fn (EventMaterial $material) => $material->is_deleted,
+            static fn (EventMaterial $material) => $material->is_trashed,
         );
     }
 
-    public function getHasUnassignedMandatoryPositionsAttribute(): bool|null
+    protected function getHasUnassignedMandatoryPositionsAttribute(): bool|null
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS) || !$this->exists || $this->is_archived) {
             return null;
@@ -1194,14 +1324,14 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         ));
     }
 
-    public function getIsDepartureInventoryPeriodOpenAttribute(): bool
+    protected function getIsDepartureInventoryPeriodOpenAttribute(): bool
     {
         return $this->mobilization_period->getStartDate()
             ->subDays(self::DEPARTURE_INVENTORY_DELAY)
             ->isPast();
     }
 
-    public function getIsDepartureInventoryPeriodClosedAttribute(): bool
+    protected function getIsDepartureInventoryPeriodClosedAttribute(): bool
     {
         // - Si l'inventaire de retour est fait, la période de réalisation
         //   des inventaires de départ est forcément fermée.
@@ -1220,7 +1350,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $inventoryPeriodCloseDate->isPast();
     }
 
-    public function getCanFinishDepartureInventoryAttribute(): bool
+    protected function getCanFinishDepartureInventoryAttribute(): bool
     {
         if ($this->is_archived) {
             return false;
@@ -1249,7 +1379,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getIsReturnInventoryPeriodOpenAttribute(): bool
+    protected function getIsReturnInventoryPeriodOpenAttribute(): bool
     {
         // NOTE: C'est la date de début d'événement qui fait foi pour permettre
         //       le retour, pas la date de début de mobilisation.
@@ -1258,7 +1388,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $this->operation_period->isPastOrOngoing();
     }
 
-    public function getCanFinishReturnInventoryAttribute(): bool
+    protected function getCanFinishReturnInventoryAttribute(): bool
     {
         if ($this->is_archived) {
             return false;
@@ -1283,7 +1413,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getIsReturnInventoryStartedAttribute(): bool
+    protected function getIsReturnInventoryStartedAttribute(): bool
     {
         // - Si l'inventaire de retour est terminé, c'est qu'il a forcément commencé.
         if ($this->is_return_inventory_done) {
@@ -1300,7 +1430,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $this->materials->whereNotNull('quantity_returned')->isNotEmpty();
     }
 
-    public function getHasNotReturnedMaterialsAttribute(): bool|null
+    protected function getHasNotReturnedMaterialsAttribute(): bool|null
     {
         // - Pas de calcul pour les événements archivés (ou pas encore persisté).
         if (!$this->exists || $this->is_archived) {
@@ -1320,7 +1450,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $this->cacheGet(
             'has_not_returned_materials',
             function (?CacheItemInterface $cacheItem) {
-                if ($cacheItem) {
+                if ($cacheItem !== null) {
                     $cacheItem->expiresAfter(new \DateInterval('P1D'));
                 }
 
@@ -1333,7 +1463,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         );
     }
 
-    public function getHasMaterialsReturnedBrokenAttribute(): bool|null
+    protected function getHasMaterialsReturnedBrokenAttribute(): bool|null
     {
         // - Pas de calcul pour les événements archivés (ou pas encore persisté).
         if (!$this->exists || $this->is_archived) {
@@ -1433,6 +1563,9 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
         $groups = [];
         foreach ($lines as $line) {
+            $isService = $line instanceof EventExtra ? $line->is_service : true;
+            $isDeduction = $line->total_without_taxes->isNegative();
+
             // - Pas de remise sur une ligne négative.
             if (!$raw && $line->total_without_taxes->isLessThanOrEqualTo(0)) {
                 continue;
@@ -1457,66 +1590,95 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                     ? [$line->tax_regime, $line->tax_exemption_code]
                     : [TaxRegime::EXEMPTED->value, null];
 
-                if (!array_key_exists($regime, $groups)) {
-                    $groups[$regime] = [
+                // - À partir du format V4, chaque motif d'exemption a sa propre ligne de
+                //   taxe (ventilation) ; avant, les motifs d'un même régime sont regroupés.
+                $identifier = BillingFormat::current()->value >= BillingFormat::V4->value
+                    ? md5(serialize([$regime, $exemptionCode]))
+                    : $regime;
+
+                if (!array_key_exists($identifier, $groups)) {
+                    $groups[$identifier] = [
                         'base' => Decimal::zero(),
+                        'service' => Decimal::zero(),
+                        'deduction' => Decimal::zero(),
                         'tax' => [
                             'type' => $regime,
                             'reason' => [],
                         ],
                     ];
                 }
-                if ($exemptionCode !== null && !in_array($exemptionCode, $groups[$regime]['tax']['reason'], true)) {
-                    $groups[$regime]['tax']['reason'][] = $exemptionCode;
+                $group = &$groups[$identifier];
+
+                if ($exemptionCode !== null && !in_array($exemptionCode, $group['tax']['reason'], true)) {
+                    $group['tax']['reason'][] = $exemptionCode;
                 }
 
-                /** @var Decimal $currentBase */
-                $currentBase = &$groups[$regime]['base'];
-                $currentBase = $currentBase->plus($line->total_without_taxes);
+                $group['base'] = $group['base']
+                    ->plus($line->total_without_taxes);
+
+                if ($isService) {
+                    $group['service'] = $group['service']
+                        ->plus($line->total_without_taxes);
+                }
+
+                if ($isDeduction) {
+                    $group['deduction'] = $group['deduction']
+                        ->plus($line->total_without_taxes);
+                }
 
                 continue;
             }
 
-            $taxesCount = count($taxes);
-            $distributedBase = $line->total_without_taxes
-                ->dividedBy($taxesCount, 8, RoundingMode::DOWN);
+            $identifier = md5(serialize([
+                $line->tax_regime,
+                ...array_map(
+                    static fn (array $tax) => [
+                        $tax['name'] ?? null,
+                        (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
+                    ],
+                    $taxes,
+                ),
+            ]));
+            if (!array_key_exists($identifier, $groups)) {
+                $groups[$identifier] = [
+                    'base' => Decimal::zero(),
+                    'service' => Decimal::zero(),
+                    'deduction' => Decimal::zero(),
+                    'tax' => count($taxes) <= 1
+                        ? array_merge(Arr::first($taxes), ['type' => $line->tax_regime])
+                        : array_map(
+                            static fn (array $tax) => (
+                                array_merge($tax, ['type' => $line->tax_regime])
+                            ),
+                            $taxes,
+                        ),
+                ];
+            }
+            $group = &$groups[$identifier];
 
-            $allocatedBase = Decimal::zero();
-            foreach ($taxes as $index => $tax) {
-                $isLast = $index === $taxesCount - 1;
+            $group['base'] = $group['base']
+                ->plus($line->total_without_taxes);
 
-                $identifier = md5(serialize([
-                    $line->tax_regime,
-                    $tax['name'] ?? null,
-                    (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
-                ]));
-                if (!array_key_exists($identifier, $groups)) {
-                    $groups[$identifier] = [
-                        'base' => Decimal::zero(),
-                        'tax' => array_merge($tax, [
-                            'type' => $line->tax_regime,
-                        ]),
-                    ];
-                }
+            if ($isService) {
+                $group['service'] = $group['service']
+                    ->plus($line->total_without_taxes);
+            }
 
-                /** @var Decimal $currentBase */
-                $currentBase = &$groups[$identifier]['base'];
-                $currentBase = $currentBase->plus($distributedBase);
-                $allocatedBase = $allocatedBase->plus($distributedBase);
-
-                // - Reliquat ajouté au groupe du plus gros taux (qui est le dernier vu le tri plus haut).
-                if ($isLast) {
-                    $baseRemainder = $line->total_without_taxes->minus($allocatedBase);
-                    $currentBase = $currentBase->plus($baseRemainder);
-                }
+            if ($isDeduction) {
+                $group['deduction'] = $group['deduction']
+                    ->plus($line->total_without_taxes);
             }
         }
 
         $groups = collect($groups)
-            ->map(static function (array $group) use ($globalDiscountRate) {
+            ->map(static function (array $group) use ($globalDiscountRate, $raw) {
                 $base = $group['base']->toScale(2, RoundingMode::UNNECESSARY);
 
-                $value = Decimal::max($group['base'], 0)
+                // - On récupère la base brute en ré-integrant les déductions.
+                //   (donc on obtient la somme des lignes positives uniquement)
+                $rawBase = $base->minus($group['deduction']);
+
+                $value = $rawBase
                     ->multipliedBy($globalDiscountRate)
                     ->toScale(2, RoundingMode::HALF_UP);
 
@@ -1524,12 +1686,30 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                     ->minus($value)
                     ->toScale(2, RoundingMode::UNNECESSARY);
 
-                return [
+                $result = [
                     'base' => $base,
                     'value' => $value,
                     'total' => $total,
                     'tax' => $group['tax'],
                 ];
+
+                // - Ventilation par nature.
+                if ($raw) {
+                    // - On calcul la base de service en partant de son montant réel
+                    //   sur la base brute puis en ramenant sur le total après remise.
+                    $serviceBase = $rawBase->isZero() ? $total : (
+                        $total
+                            ->multipliedBy($group['service']->minus($group['deduction']))
+                            ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+                    );
+
+                    $result['breakdown'] = [
+                        'service' => $serviceBase,
+                        'goods' => $total->minus($serviceBase),
+                    ];
+                }
+
+                return $result;
             })
             ->sort(static fn ($a, $b) => (
                 Decimal::of($b['value'])->compareTo($a['value'])
@@ -1568,7 +1748,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         'note',
     ];
 
-    public function setOperationPeriodAttribute(mixed $rawPeriod): void
+    protected function setOperationPeriodAttribute(mixed $rawPeriod): void
     {
         $period = Period::tryFrom($rawPeriod);
 
@@ -1577,7 +1757,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         $this->operation_is_full_days = $period?->isFullDays() ?? false;
     }
 
-    public function setMobilizationPeriodAttribute(mixed $rawPeriod): void
+    protected function setMobilizationPeriodAttribute(mixed $rawPeriod): void
     {
         $period = Period::tryFrom($rawPeriod);
 
@@ -1585,13 +1765,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         $this->mobilization_end_date = $period?->getEndDate()?->format('Y-m-d H:i:s');
     }
 
-    public function setReferenceAttribute(mixed $value): void
+    protected function setReferenceAttribute(mixed $value): void
     {
         $value = is_string($value) ? trim($value) : $value;
         $this->attributes['reference'] = $value;
     }
 
-    public function setIsBillableAttribute(mixed $isBillable): void
+    protected function setIsBillableAttribute(mixed $isBillable): void
     {
         $this->attributes['is_billable'] = $isBillable;
 
@@ -1607,13 +1787,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         }
     }
 
-    public function setDescriptionAttribute(mixed $value): void
+    protected function setDescriptionAttribute(mixed $value): void
     {
         $value = is_string($value) ? trim($value) : $value;
         $this->attributes['description'] = $value === '' ? null : $value;
     }
 
-    public function setNoteAttribute(mixed $value): void
+    protected function setNoteAttribute(mixed $value): void
     {
         $value = is_string($value) ? trim($value) : $value;
         $this->attributes['note'] = $value === '' ? null : $value;
@@ -1625,10 +1805,29 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         $oldOperationPeriod = $this->exists ? $this->operation_period : null;
         $oldMobilizationPeriod = $this->exists ? $this->mobilization_period : null;
+
+        // - Le groupe "scheduling" n'a pas accès à la facturation : les données
+        //   de facturation éventuellement fournies sont ignorées (les valeurs
+        //   existantes sont conservées, ou celles par défaut à la création).
+        if (Auth::is(Group::SCHEDULING)) {
+            $data = Arr::except($data, [
+                'is_billable',
+                'global_discount_rate',
+                'currency',
+                'extras',
+            ]);
+
+            // - L'auteur conditionne le droit de suppression pour ce groupe :
+            //   il ne doit pas pouvoir être modifié une fois l'événement créé.
+            if ($this->exists) {
+                $data = Arr::except($data, ['author_id']);
+            }
+        }
 
         // - Si la facturabilité est désactivée, on s'assure que la remise globale est annulée.
         if (array_key_exists('is_billable', $data) && $data['is_billable'] === false) {
@@ -1694,8 +1893,16 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         if (isset($data['materials'])) {
             Assert::isArray($data['materials'], "Key `materials` must be an array.");
 
+            // - Le groupe "scheduling" n'a pas accès à la facturation.
+            $materials = !Auth::is(Group::SCHEDULING) ? $data['materials'] : array_map(
+                static fn ($materialData) => (
+                    Arr::only((array) $materialData, ['id', 'quantity', 'units', 'lists'])
+                ),
+                $data['materials'],
+            );
+
             try {
-                $this->syncMaterials($data['materials']);
+                $this->syncMaterials($materials);
             } catch (ValidationsException $e) {
                 throw new ValidationsException([
                     'materials' => $e->getValidationErrors(),
@@ -1726,13 +1933,22 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ->filter(static fn (EventMaterial $material) => (
                 $material->quantity_missing > 0
             ))
-            ->sortBy('name')
+            ->sort(static fn ($a, $b) => Str::compare($a->name, $b->name))
             ->values();
     }
 
     public function syncBeneficiaries(array $beneficiariesIds): static
     {
-        $this->beneficiaries()->sync($beneficiariesIds);
+        // - L'ordre de la liste fait foi : Le premier bénéficiaire est le bénéficiaire
+        //   principal. On persiste donc la position de chacun dans le pivot.
+        $this->beneficiaries()->sync(
+            collect($beneficiariesIds)
+                ->values()
+                ->mapWithKeys(static fn (int $beneficiaryId, int $position) => (
+                    [$beneficiaryId => ['position' => $position]]
+                ))
+                ->all(),
+        );
         return $this->refresh();
     }
 
@@ -1776,7 +1992,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             EventTechnician::destroy($outdatedTechnicians);
 
             $errors = $technicians
-                ->filter(static fn ($technician) => !$technician->isValid())
+                ->reject(static fn ($technician) => $technician->isValid())
                 ->keyBy('technician_id')
                 ->map(static fn ($technician) => $technician->validationErrors())
                 ->all();
@@ -1835,7 +2051,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
             /** @var Material $material */
             $material = Material::withTrashed()->find($materialData['id']);
-            if ($material === null || ($savedEventMaterial === null && $material->is_deleted)) {
+            if ($material === null || ($savedEventMaterial === null && $material->is_trashed)) {
                 throw new \InvalidArgumentException(
                     "One or more materials added to the event does not exist.",
                 );
@@ -2008,7 +2224,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             ]);
 
             // - Quand on ajoute un matériel qui n'existe pas encore dans la liste, il faut définir
-            //   le prix unitaire du matériel (obligatoire quand la réservation est facturable).
+            //   le prix unitaire du matériel (obligatoire quand l'événement est facturable).
             if ($this->is_billable && $eventMaterial->unit_price === null) {
                 $eventMaterial->unit_price = $material->rental_price;
             }
@@ -2059,6 +2275,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         /** @var Collection<int, EventExtra> $savedExtraLines */
         $savedExtraLines = $this->extras()->get()->keyBy('uuid');
 
+        /** @var Collection<int, EventExtra> $extraLines */
         $extraLines = new CoreCollection();
         foreach ($extraLinesData as $index => $extraLineData) {
             $savedExtraLine = $savedExtraLines->get($extraLineData['uuid']);
@@ -2114,7 +2331,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             EventExtra::destroy($outdatedLines);
 
             $errors = $extraLines
-                ->filter(static fn ($extraLine) => !$extraLine->isValid())
+                ->reject(static fn ($extraLine) => $extraLine->isValid())
                 ->map(static fn ($extraLine) => $extraLine->validationErrors())
                 ->all();
 
@@ -2353,10 +2570,11 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         }
         $inventoryData = (new CoreCollection($inventoryData))->keyBy('id');
 
+        $data = [];
         $errors = [];
         foreach ($this->materials as $eventMaterial) {
             $material = $eventMaterial->material;
-            $addError = static function ($message) use ($material, &$errors) {
+            $addError = static function (string $message) use ($material, &$errors) {
                 $errors[] = ['id' => $material->id, 'message' => __($message)];
             };
 
@@ -2376,6 +2594,10 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
             $eventMaterial->quantity_departed = $quantityDeparted;
             $eventMaterial->departure_comment = $materialInventory['comment'] ?? null;
+
+            $data[] = [
+                'material' => $eventMaterial,
+            ];
         }
 
         if (!empty($errors)) {
@@ -2384,9 +2606,11 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         }
 
         try {
-            dbTransaction(function () {
-                foreach ($this->materials as $eventMaterial) {
-                    $eventMaterial->save();
+            dbTransaction(static function () use ($data) {
+                foreach ($data as $currentData) {
+                    /** @var EventMaterial $material */
+                    $material = $currentData['material'];
+                    $material->save();
                 }
             });
         } catch (ValidationsException) {
@@ -2468,7 +2692,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         });
     }
 
-    public function cancelDepartureInventory()
+    public function cancelDepartureInventory(): static
     {
         if ($this->is_archived) {
             throw new \LogicException("This event is archived.");
@@ -2551,10 +2775,11 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         }
         $inventoryData = (new CoreCollection($inventoryData))->keyBy('id');
 
+        $data = [];
         $errors = [];
         foreach ($this->materials as $eventMaterial) {
             $material = $eventMaterial->material;
-            $addError = static function ($message) use ($material, &$errors) {
+            $addError = static function (string $message) use ($material, &$errors) {
                 $errors[] = ['id' => $material->id, 'message' => __($message)];
             };
 
@@ -2582,6 +2807,10 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
             $eventMaterial->quantity_returned = $quantityReturned;
             $eventMaterial->quantity_returned_broken = $quantityReturnedBroken;
+
+            $data[] = [
+                'material' => $eventMaterial,
+            ];
         }
 
         if (!empty($errors)) {
@@ -2590,13 +2819,15 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         }
 
         try {
-            dbTransaction(function () {
-                foreach ($this->materials as $eventMaterial) {
-                    $eventMaterial->save();
+            dbTransaction(static function () use ($data) {
+                foreach ($data as $currentData) {
+                    /** @var EventMaterial $material */
+                    $material = $currentData['material'];
+                    $material->save();
                 }
             });
         } catch (ValidationsException) {
-            // - Ls erreurs de validation sont censées être gérées pour chaque matériel dans le code au-dessus.
+            // - Les erreurs de validation sont censées être gérées pour chaque matériel dans le code au-dessus.
             //   On ne peut pas laisser passer des erreurs de validation non formatées.
             throw new \LogicException("Unexpected validation errors occurred while saving the return inventory.");
         } finally {
@@ -2711,7 +2942,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         });
     }
 
-    public function cancelReturnInventory()
+    public function cancelReturnInventory(): static
     {
         if ($this->is_archived) {
             throw new \LogicException("This event is archived.");
@@ -2869,6 +3100,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             if ($this->is_billable && $keepBillingData) {
                 $extraLines = $this->extras
                     ->map(static fn (EventExtra $extraLine) => [
+                        'uuid' => Str::rawUuid(),
                         'is_service' => $extraLine->is_service,
                         'description' => $extraLine->description,
                         'quantity' => $extraLine->quantity,
@@ -2898,14 +3130,16 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                 /** @var Material $rawMaterial */
                 $rawMaterial = $rawMaterials->get($material->material_id);
 
-                $availableQuantity = $rawMaterial->available_quantity;
+                $missingQuantity = $material->quantity - $rawMaterial->available_quantity;
+                $missingQuantity = clamp($missingQuantity, min: 0, max: $material->quantity);
 
-                $missingQuantity = $material->quantity - $availableQuantity;
-                $missingQuantity = min($missingQuantity, $material->quantity);
-
-                return tap(clone $material, static function (EventMaterial $material) use ($missingQuantity) {
-                    $material->quantity_missing = $missingQuantity;
-                });
+                return tap(
+                    clone $material,
+                    static function (EventMaterial $material) use ($missingQuantity, $rawMaterial) {
+                        $material->quantity_missing = $missingQuantity;
+                        $material->setRelation('material', $rawMaterial);
+                    },
+                );
             },
         );
 
@@ -2920,7 +3154,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
     // -
     // ------------------------------------------------------
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -2937,8 +3177,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
-                ->orWhere('title', 'LIKE', $safeTerm)
-                ->orWhere('location', 'LIKE', $safeTerm)
+                ->whereAny(['title', 'location'], 'LIKE', $safeTerm)
                 ->orWhereHas('beneficiaries', static fn (Builder $beneficiariesQuery) => (
                     // - Ici on passe `$term` et non `$safeTerm`, car `Beneficiary::search()`
                     //   se chargera de l'échappement.
@@ -2957,7 +3196,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         ));
     }
 
-    public function scopeInProgress(Builder $rootQuery): Builder
+    protected function scopeInProgress(Builder $rootQuery): Builder
     {
         $useManualReturn = Config::get('returnPolicy') === ReturnPolicy::MANUAL;
         $now = CarbonImmutable::now();
@@ -2980,10 +3219,10 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                             ))
                     ))
             ))
-            ->orderBy('mobilization_start_date', 'asc');
+            ->orderBy('mobilization_start_date', \SortDirection::Ascending);
     }
 
-    public function scopePrepareSerialize(Builder $query, string $format = self::SERIALIZE_DEFAULT): Builder
+    protected function scopePrepareSerialize(Builder $query, string $format = self::SERIALIZE_DEFAULT): Builder
     {
         switch ($format) {
             case self::SERIALIZE_BOOKING_EXCERPT:
@@ -3020,7 +3259,14 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         return $query;
     }
 
-    public function scopeInPeriod(Builder $rootQuery, PeriodInterface $period, bool $withOverdue = false): Builder
+    /**
+     * @param Builder<static> $rootQuery
+     * @param PeriodInterface $period
+     * @param bool            $withOverdue
+     *
+     * @return Builder<static>
+     */
+    protected function scopeInPeriod(Builder $rootQuery, PeriodInterface $period, bool $withOverdue = false): Builder
     {
         $useManualReturn = Config::get('returnPolicy') === ReturnPolicy::MANUAL;
         $now = CarbonImmutable::now();
@@ -3063,10 +3309,16 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                             )
                     ))
             ))
-            ->orderBy('mobilization_start_date', 'asc');
+            ->orderBy('mobilization_start_date', \SortDirection::Ascending);
     }
 
-    public function scopeHavingMaterialInPark(Builder $query, int $parkId): Builder
+    /**
+     * @param Builder<static> $query
+     * @param int             $parkId
+     *
+     * @return Builder<static>
+     */
+    protected function scopeHavingMaterialInPark(Builder $query, int $parkId): Builder
     {
         return $query->whereHas('materials', static fn (Builder $eventMaterialQuery) => (
             $eventMaterialQuery->whereHas('material', static fn (Builder $materialQuery) => (
@@ -3079,7 +3331,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         ));
     }
 
-    public function scopeNotReturned(Builder $query, PeriodInterface $period): Builder
+    protected function scopeNotReturned(Builder $query, PeriodInterface $period): Builder
     {
         $start = $period->getStartDate();
         $end = $period->getEndDate();
@@ -3099,14 +3351,14 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             });
     }
 
-    public function scopeEndingToday(Builder $query): Builder
+    protected function scopeEndingToday(Builder $query): Builder
     {
         return $query
             ->where('mobilization_end_date', '>', Carbon::today()->startOfDay())
             ->where('mobilization_end_date', '<=', Carbon::tomorrow()->startOfDay());
     }
 
-    public function scopeDepartureInventoryTodo(Builder $query): Builder
+    protected function scopeDepartureInventoryTodo(Builder $query): Builder
     {
         return $query
             ->where('is_departure_inventory_done', false)
@@ -3120,17 +3372,24 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
      *
      * @param bool $lax Est-ce qu'il faut limiter la récupération aux 30 derniers jours ?
      */
-    public function scopeReturnInventoryTodo(Builder $query, bool $lax = false): Builder
+    protected function scopeReturnInventoryTodo(Builder $query, bool $lax = false): Builder
     {
         return $query
             ->where('mobilization_end_date', '<=', Carbon::now())
+            ->whereHas('materials')
             ->where('is_return_inventory_done', false)
             ->when($lax, static fn (Builder $subQuery) => (
                 $subQuery->where('mobilization_end_date', '>=', Carbon::now()->subDays(30))
             ));
     }
 
-    public function scopeClosureSameOrAfter(Builder $rootQuery, string|\DateTimeInterface $date): Builder
+    /**
+     * @param Builder<static>           $rootQuery
+     * @param string|\DateTimeInterface $date
+     *
+     * @return Builder<static>
+     */
+    protected function scopeClosureSameOrAfter(Builder $rootQuery, string|\DateTimeInterface $date): Builder
     {
         $useManualReturn = Config::get('returnPolicy') === ReturnPolicy::MANUAL;
 
@@ -3168,7 +3427,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
      * donné est impliqué (bénéficiaire, technicien,
      * chef de projet).
      */
-    public function scopeWithInvolvedUser(Builder $query, User $user, bool $checkBeneficiaries = true): Builder
+    protected function scopeWithInvolvedUser(Builder $query, User $user, bool $checkBeneficiaries = true): Builder
     {
         return $query->where(static function (Builder $query) use ($user, $checkBeneficiaries) {
             $query->whereBelongsTo($user, 'manager');
@@ -3202,13 +3461,13 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
 
     public function toPdf(?I18n $i18n = null, string $sortedBy = 'lists'): PdfInterface
     {
-        $i18n ??= container('i18n');
+        $i18n ??= container(I18n::class);
 
         $supportedSorts = ['lists', 'parks'];
         if (!in_array($sortedBy, $supportedSorts, true)) {
             throw new \InvalidArgumentException(vsprintf(
                 "Unsupported release sheet sort \"%s\". Valid values are: \"%s\".",
-                [$sortedBy, join('", "', $supportedSorts)],
+                [$sortedBy, implode('", "', $supportedSorts)],
             ));
         }
 
@@ -3223,7 +3482,9 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         $materialsSorted = new Collection();
 
         if ($sortedBy === 'lists') {
-            $listMaterials = $materials->sortBy('reference', SORT_NATURAL);
+            $listMaterials = $materials->sort(
+                static fn ($a, $b) => Str::compare($a->reference, $b->reference),
+            );
             $listMaterials = match ($displayMode) {
                 'categories' => $listMaterials->byCategories(),
                 'sub-categories' => $listMaterials->bySubCategories(),
@@ -3235,7 +3496,9 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         if ($sortedBy === 'parks') {
             $parks = $materials->byParks();
             foreach ($parks as $parkName => $parkMaterials) {
-                $materialsSorted->put($parkName, $parkMaterials->sortBy('reference', SORT_NATURAL));
+                $materialsSorted->put($parkName, $parkMaterials->sort(
+                    static fn ($a, $b) => Str::compare($a->reference, $b->reference),
+                ));
             }
         }
 
@@ -3294,147 +3557,163 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         $user = Auth::user();
         $isTeamMember = Auth::is([Group::ADMINISTRATION, Group::SUPERVISION, Group::OPERATION]);
         $isReadonlyMember = Auth::is([Group::READONLY_PLANNING_GENERAL]);
+        $isSchedulingMember = Auth::is(Group::SCHEDULING);
+        $needsAvailabilities = Arr::in($format, [
+            self::SERIALIZE_DETAILS,
+            self::SERIALIZE_BOOKING_DEFAULT,
+        ]);
 
         /** @var Event $event */
-        $event = tap(clone $this, static function (Event $event) use ($format) {
-            $event->append(['operation_period', 'mobilization_period']);
+        $event = tap(
+            $needsAvailabilities ? $this->withAvailabilities() : clone $this,
+            static function (Event $event) use ($format) {
+                $event->append(['operation_period', 'mobilization_period']);
 
-            switch ($format) {
-                case self::SERIALIZE_DETAILS:
-                    $event->append([
-                        'manager',
-                        'beneficiaries',
-                        'technicians',
-                        'positions',
-                        'total_replacement',
-                        'total_weight',
-                        'materials',
-                        'departure_inventory_author',
-                        'return_inventory_author',
-                        'is_return_inventory_started',
-                        'has_materials',
-                        'has_not_returned_materials',
-                        'has_missing_materials',
-                        'has_deleted_materials',
-                        'has_unassigned_mandatory_positions',
-                        'author',
-                    ]);
-                    if ($event->is_billable) {
-                        $event->append(['extras', 'estimates', 'invoices']);
-                    }
-                    break;
-
-                case self::SERIALIZE_SUMMARY:
-                    $event->unappend([
-                        'total_without_global_discount',
-                        'global_discount_breakdown',
-                        'total_global_discount',
-                        'total_without_taxes',
-                        'global_tax_regime',
-                        'global_tax_exemption_code',
-                        'global_tax_exemption_reason',
-                        'total_taxes',
-                        'total_with_taxes',
-                    ]);
-                    break;
-
-                case self::SERIALIZE_DEFAULT:
-                    $event
-                        ->append([
-                            'beneficiaries',
-                            'has_materials',
-                        ])
-                        ->unappend([
-                            'total_without_global_discount',
-                            'global_discount_breakdown',
-                            'total_global_discount',
-                            'total_without_taxes',
-                            'global_tax_regime',
-                            'global_tax_exemption_code',
-                            'global_tax_exemption_reason',
-                            'total_taxes',
-                            'total_with_taxes',
-                        ]);
-                    break;
-
-                case self::SERIALIZE_BOOKING_EXCERPT:
-                    $event
-                        ->append([
+                switch ($format) {
+                    case self::SERIALIZE_DETAILS:
+                        $event->append([
                             'manager',
                             'beneficiaries',
                             'technicians',
-                            'has_materials',
-                            'has_not_returned_materials',
-                            'has_unassigned_mandatory_positions',
-                            'categories',
-                            'parks',
-                            'author',
-                        ])
-                        ->unappend([
-                            'total_without_global_discount',
-                            'global_discount_breakdown',
-                            'total_global_discount',
-                            'total_without_taxes',
-                            'global_tax_regime',
-                            'global_tax_exemption_code',
-                            'global_tax_exemption_reason',
-                            'total_taxes',
-                            'total_with_taxes',
-                        ]);
-                    break;
-
-                case self::SERIALIZE_BOOKING_SUMMARY:
-                    $event
-                        ->append([
-                            'manager',
-                            'beneficiaries',
-                            'technicians',
+                            'positions',
+                            'total_replacement',
+                            'total_weight',
+                            'materials',
+                            'departure_inventory_author',
+                            'return_inventory_author',
+                            'is_return_inventory_started',
                             'has_materials',
                             'has_not_returned_materials',
                             'has_missing_materials',
+                            'has_deleted_materials',
                             'has_unassigned_mandatory_positions',
-                            'categories',
-                            'parks',
                             'author',
-                        ])
-                        ->unappend([
+                        ]);
+                        if ($event->is_billable) {
+                            $event->append(['extras', 'estimates', 'invoices']);
+                        }
+                        break;
+
+                    case self::SERIALIZE_SUMMARY:
+                        $event->unappend([
                             'total_without_global_discount',
+                            'global_discount_base',
                             'global_discount_breakdown',
                             'total_global_discount',
                             'total_without_taxes',
                             'global_tax_regime',
                             'global_tax_exemption_code',
                             'global_tax_exemption_reason',
+                            'global_tax_breakdown',
                             'total_taxes',
                             'total_with_taxes',
                         ]);
-                    break;
+                        break;
 
-                case self::SERIALIZE_BOOKING_DEFAULT:
-                    $event->append([
-                        'manager',
-                        'beneficiaries',
-                        'technicians',
-                        'materials',
-                        'positions',
-                        'departure_inventory_author',
-                        'return_inventory_author',
-                        'is_return_inventory_started',
-                        'has_materials',
-                        'has_not_returned_materials',
-                        'has_missing_materials',
-                        'has_deleted_materials',
-                        'has_unassigned_mandatory_positions',
-                        'total_replacement',
-                        'total_weight',
-                        'author',
-                    ]);
-                    if ($event->is_billable) {
-                        $event->append(['extras', 'estimates', 'invoices']);
-                    }
-                    break;
-            }
-        });
+                    case self::SERIALIZE_DEFAULT:
+                        $event
+                            ->append([
+                                'beneficiaries',
+                                'has_materials',
+                            ])
+                            ->unappend([
+                                'total_without_global_discount',
+                                'global_discount_base',
+                                'global_discount_breakdown',
+                                'total_global_discount',
+                                'total_without_taxes',
+                                'global_tax_regime',
+                                'global_tax_exemption_code',
+                                'global_tax_exemption_reason',
+                                'global_tax_breakdown',
+                                'total_taxes',
+                                'total_with_taxes',
+                            ]);
+                        break;
+
+                    case self::SERIALIZE_BOOKING_EXCERPT:
+                        $event
+                            ->append([
+                                'manager',
+                                'beneficiaries',
+                                'technicians',
+                                'has_materials',
+                                'has_not_returned_materials',
+                                'has_unassigned_mandatory_positions',
+                                'categories',
+                                'parks',
+                                'author',
+                            ])
+                            ->unappend([
+                                'total_without_global_discount',
+                                'global_discount_base',
+                                'global_discount_breakdown',
+                                'total_global_discount',
+                                'total_without_taxes',
+                                'global_tax_regime',
+                                'global_tax_exemption_code',
+                                'global_tax_exemption_reason',
+                                'global_tax_breakdown',
+                                'total_taxes',
+                                'total_with_taxes',
+                            ]);
+                        break;
+
+                    case self::SERIALIZE_BOOKING_SUMMARY:
+                        $event
+                            ->append([
+                                'manager',
+                                'beneficiaries',
+                                'technicians',
+                                'has_materials',
+                                'has_not_returned_materials',
+                                'has_missing_materials',
+                                'has_unassigned_mandatory_positions',
+                                'categories',
+                                'parks',
+                                'author',
+                            ])
+                            ->unappend([
+                                'total_without_global_discount',
+                                'global_discount_base',
+                                'global_discount_breakdown',
+                                'total_global_discount',
+                                'total_without_taxes',
+                                'global_tax_regime',
+                                'global_tax_exemption_code',
+                                'global_tax_exemption_reason',
+                                'global_tax_breakdown',
+                                'total_taxes',
+                                'total_with_taxes',
+                            ]);
+                        break;
+
+                    case self::SERIALIZE_BOOKING_DEFAULT:
+                        $event->append([
+                            'manager',
+                            'beneficiaries',
+                            'technicians',
+                            'materials',
+                            'positions',
+                            'departure_inventory_author',
+                            'return_inventory_author',
+                            'is_return_inventory_started',
+                            'has_materials',
+                            'has_not_returned_materials',
+                            'has_missing_materials',
+                            'has_deleted_materials',
+                            'has_unassigned_mandatory_positions',
+                            'total_replacement',
+                            'total_weight',
+                            'author',
+                        ]);
+                        if ($event->is_billable) {
+                            $event->append(['extras', 'estimates', 'invoices']);
+                        }
+                        break;
+                }
+            },
+        );
 
         $data = new DotArray($event->attributesForSerialization());
 
@@ -3447,6 +3726,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                     'is_confirmed',
                     'is_billable',
                     'is_archived',
+                    'is_editable',
                     'is_departure_inventory_done',
                     'departure_inventory_datetime',
                     'is_return_inventory_done',
@@ -3515,7 +3795,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         if (!$canSeeBilling) {
             $data->delete(['estimates', 'invoices']);
         } elseif (!$isTeamMember) {
-            // - Les brouillons ne sont pas accessibles par les utilisateurs non-membres de l'équipe.
+            // - Les brouillons ne sont pas accessibles par les bénéficiaires.
             $hiddenStatusesMap = [
                 'estimates' => [
                     EstimateStatus::DRAFT->value,
@@ -3540,11 +3820,12 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
             }
         }
 
-        // - Si l'utilisateur n'est pas un membre de l'équipe, qu'il
-        //   n'est pas le chef de projet, ou un technicien assigné à l'événement,
-        //   on enlève les notes du payload.
+        // - Si l'utilisateur n'est pas un membre de l'équipe (ou du groupe "scheduling"),
+        //   qu'il n'est pas le chef de projet, un technicien assigné à l'événement
+        //   ou le préparateur de commande, on enlève les notes du payload.
         $canSeeNotes = (
             $isTeamMember ||
+            $isSchedulingMember ||
             (
                 $user !== null &&
                 $isReadonlyMember &&
@@ -3564,6 +3845,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
         if (!$event->is_billable) {
             $data->delete([
                 'total_without_global_discount',
+                'global_discount_base',
                 'global_discount_rate',
                 'global_discount_breakdown',
                 'total_global_discount',
@@ -3571,6 +3853,7 @@ final class Event extends BaseModel implements Serializable, Bookable, Pdfable
                 'global_tax_regime',
                 'global_tax_exemption_code',
                 'global_tax_exemption_reason',
+                'global_tax_breakdown',
                 'total_taxes',
                 'total_with_taxes',
             ]);

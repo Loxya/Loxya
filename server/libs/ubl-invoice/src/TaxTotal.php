@@ -13,35 +13,26 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class TaxTotal implements XmlSerializable, XmlDeserializable
 {
-    private $taxAmount;
+    private ?float $taxAmount = null;
 
-    private $taxSubTotals = [];
+    /** @var TaxSubTotal[] */
+    private array $taxSubTotals = [];
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return float|null
-     */
     public function getTaxAmount(): ?float
     {
         return $this->taxAmount;
     }
 
-    /**
-     * @param float|null $taxAmount
-     *
-     * @return static
-     */
-    public function setTaxAmount(?float $taxAmount)
+    public function setTaxAmount(?float $taxAmount): static
     {
         $this->taxAmount = $taxAmount;
         return $this;
     }
 
-    /**
-     * @return array<TaxSubTotal>
-     */
+    /** @return array<TaxSubTotal> */
     public function getTaxSubTotals(): array
     {
         return $this->taxSubTotals;
@@ -52,18 +43,13 @@ class TaxTotal implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setTaxSubTotals(array $taxSubTotals)
+    public function setTaxSubTotals(array $taxSubTotals): static
     {
         $this->taxSubTotals = $taxSubTotals;
         return $this;
     }
 
-    /**
-     * @param TaxSubTotal $taxSubTotal
-     *
-     * @return static
-     */
-    public function addTaxSubTotal(TaxSubTotal $taxSubTotal)
+    public function addTaxSubTotal(TaxSubTotal $taxSubTotal): static
     {
         $this->taxSubTotals[] = $taxSubTotal;
         return $this;
@@ -73,10 +59,8 @@ class TaxTotal implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->taxAmount === null) {
             throw new InvalidArgumentException('Missing taxtotal taxamount');
@@ -85,10 +69,6 @@ class TaxTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -111,12 +91,8 @@ class TaxTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

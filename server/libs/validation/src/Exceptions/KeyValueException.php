@@ -12,7 +12,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class KeyValueException extends ValidationException
 {
-    public const COMPONENT = 'component';
+    public const string COMPONENT = 'component';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -25,6 +25,7 @@ final class KeyValueException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('component') ? self::COMPONENT : self::STANDARD;

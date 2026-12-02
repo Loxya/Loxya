@@ -11,13 +11,11 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class DebitNote extends Invoice implements XmlSerializable, XmlDeserializable
 {
-    public $xmlTagName = 'DebitNote';
+    public string $xmlTagName = 'DebitNote';
 
-    protected $invoiceTypeCode = InvoiceTypeCode::DEBIT_NOTE;
+    protected int $invoiceTypeCode = InvoiceTypeCode::DEBIT_NOTE;
 
-    /**
-     * @return DebitNoteLine[]
-     */
+    /** @return DebitNoteLine[] */
     public function getDebitNoteLines(): ?array
     {
         return $this->invoiceLines;
@@ -28,7 +26,7 @@ class DebitNote extends Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setDebitNoteLines(array $debitNoteLines)
+    public function setDebitNoteLines(array $debitNoteLines): static
     {
         $this->invoiceLines = $debitNoteLines;
         return $this;
@@ -36,12 +34,9 @@ class DebitNote extends Invoice implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    #[\Override]
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

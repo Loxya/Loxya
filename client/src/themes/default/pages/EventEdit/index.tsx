@@ -6,6 +6,7 @@ import isTruthy from '@/utils/isTruthy';
 import { defineComponent } from 'vue';
 import CriticalError, { ErrorType } from '@/themes/default/components/CriticalError';
 import apiEvents from '@/stores/api/events';
+import { Group } from '@/stores/api/groups';
 import Page from '@/themes/default/components/Page';
 import Loading from '@/themes/default/components/Loading';
 import Stepper from '@/themes/default/components/Stepper';
@@ -61,6 +62,13 @@ const EventEdit = defineComponent({
                 : config.billingMode !== BillingMode.NONE;
         },
 
+        hasBillingStep(): boolean {
+            return (
+                !!this.isBillable &&
+                !this.$store.getters['auth/is'](Group.SCHEDULING)
+            );
+        },
+
         isTechniciansEnabled(): boolean {
             return config.features.technicians;
         },
@@ -78,7 +86,7 @@ const EventEdit = defineComponent({
         },
 
         steps(): Array<StepData<Step>> {
-            const { $t: __, event, isBillable, isTechniciansEnabled } = this;
+            const { $t: __, event, hasBillingStep, isTechniciansEnabled } = this;
             const isPersisted = event !== null;
 
             return [
@@ -105,7 +113,7 @@ const EventEdit = defineComponent({
                     reachable: isPersisted,
                     filled: (event?.materials ?? []).length > 0,
                 },
-                isBillable && {
+                hasBillingStep && {
                     id: Step.BILLING,
                     name: __('page.event-edit.steps.billing.title'),
                     reachable: isPersisted,
@@ -146,6 +154,21 @@ const EventEdit = defineComponent({
             this.isLoading = false;
             this.event = event;
             this.isDirty = false;
+
+            // - Si l'événement était "nouveau" et qu'il a été persisté, on met
+            //   à jour l'URL avec l'identifiant de l'événement tout juste créé.
+            //
+            // NOTE: On utilise directement l'API History plutôt que `$router.replace()`
+            //       car cela changerait la `key` du `<router-view>` et provoquerait un
+            //       remontage du composant, et donc de son état actuel.
+            if (this.isNew) {
+                this.id = event.id;
+                const { href } = this.$router.resolve({
+                    name: 'edit-event',
+                    params: { id: event.id.toString() },
+                });
+                window.history.replaceState(window.history.state, '', href);
+            }
         },
 
         handleStepDataChange() {
@@ -249,16 +272,7 @@ const EventEdit = defineComponent({
             try {
                 const event = await apiEvents.one(id!);
 
-                const isEditable = (
-                    // - Un événement archivé n'est pas modifiable.
-                    !event.is_archived &&
-
-                    // - Un événement ne peut être modifié que si son inventaire de retour
-                    //   n'a pas été effectué (sans quoi celui-ci n'aurait plus aucun sens,
-                    //   d'autant que le stock global a pu être impacté suite à cet inventaire).
-                    !event.is_return_inventory_done
-                );
-                if (!isEditable) {
+                if (!event.is_editable) {
                     this.$toasted.error(__('page.event-edit.cannot-be-modified'));
                     this.$router.replace({ name: 'schedule' });
                     return;

@@ -15,7 +15,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class IpException extends ValidationException
 {
-    public const NETWORK_RANGE = 'network_range';
+    public const string NETWORK_RANGE = 'network_range';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -28,6 +28,7 @@ final class IpException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if (!$this->getParam('range')) {

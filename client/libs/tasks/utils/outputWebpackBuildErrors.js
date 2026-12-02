@@ -95,8 +95,8 @@ const formatMessage = (message) => {
     lines = message.split('\n');
 
     // Remove duplicated newlines
-    lines = lines.filter((line, index, arr) => (
-        index === 0 || line.trim() !== '' || line.trim() !== arr[index - 1].trim()
+    lines = lines.filter((line, index, array) => (
+        index === 0 || line.trim() !== '' || line.trim() !== array[index - 1].trim()
     ));
 
     // Reassemble the message

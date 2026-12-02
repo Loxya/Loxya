@@ -21,7 +21,7 @@ final class AddNewSetting extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(['key' => 'eventSummary.showLegalNumbers'])
             ->execute();
     }

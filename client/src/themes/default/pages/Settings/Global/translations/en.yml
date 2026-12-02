@@ -14,7 +14,6 @@ categories:
     add-a-subcategory: Add a sub-category
     display-materials-list: See the material of this category
 
-    name-length-not-valid: The name must have a length between 2 and 96 characters.
     cannot-delete-not-empty: 'Impossible to delete this category, because it''s not empty!'
 
     #
@@ -109,6 +108,8 @@ calendar:
     enable-public-calendar: Enable external calendar access?
     public-calendar-url: External calendar URL
     save-to-get-calendar-url: Please save your changes to get the calendar URL.
+    behavior-section-title: Calendar behavior
+    keepColorWhenPast: Keep the color of past events and reservations?
     saved: Calendar settings has been successfully saved.
 
     #

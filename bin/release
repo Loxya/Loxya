@@ -78,7 +78,20 @@ if ! [ -x "$(command -v jq)" ]; then
     exit 1
 fi
 
-echo -ne "\e[1m\e[34m\n-> Mise à jour du CHANGELOG et du fichier de version...\e[0m"
+# - Nécessaire pour envoyer les sourcemaps au monitoring (cf. `~/.sentryclirc`).
+echo -e "\e[1m\e[34m\n-> Vérification de la configuration du monitoring...\e[0m"
+UPLOAD_SOURCEMAPS=true
+if ! [ -x "$(command -v sentry-cli)" ] || ! sentry-cli info > /dev/null 2>&1; then
+    read -p "   \`sentry-cli\` absent, non configuré ou injoignable, continuer sans envoyer les sourcemaps (y/n) ? " -n 1 -r
+    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+        echo -e "\e[1m\e[33m\n\nReleasing annulé.\e[0m"
+        exit 1
+    fi
+    echo
+    UPLOAD_SOURCEMAPS=false
+fi
+
+echo -ne "\e[1m\e[34m-> Mise à jour du CHANGELOG et du fichier de version...\e[0m"
 if ! $isPreRelease; then
     echo
     CHANGELOG_REGEX="$FULL_VERSION\s+\(UNRELEASED\)"
@@ -103,6 +116,15 @@ rm -rf "$BUILD_PATH" "$RELEASE_PATH" "$RELEASE_PATH.zip"
 echo -e "\e[1m\e[34m-> Compilation des sources du client...\e[0m"
 (cd ./client && npm install --silent > /dev/null)
 (cd ./client && npm run build --silent -- --production --silent > /dev/null)
+
+if $UPLOAD_SOURCEMAPS; then
+    echo -e "\e[1m\e[34m-> Envoi des sourcemaps du client au suivi d'erreurs...\e[0m"
+    if ! (cd ./client && sentry-cli sourcemaps inject ./dist > /dev/null && sentry-cli sourcemaps upload --release "$FULL_VERSION" ./dist > /dev/null); then
+        echo -e "\e[1m\e[31m\nERREUR: L'envoi des sourcemaps a échoué.\e[0m" >&2
+        exit 1
+    fi
+fi
+find ./client/dist -name '*.map' -delete
 
 echo -e "\e[1m\e[34m-> Copie des sources vers le dossier de distribution...\e[0m"
 mkdir -p "$BUILD_PATH"
@@ -138,7 +160,6 @@ find src/views -type f -exec chmod 664 {} \;
 
 echo -e "\e[1m\e[34m-> Installation des dépendances back-end...\e[0m"
 query=(
-    'del(."require-dev")'
     'del(.autoload."psr-4"."Loxya\\Tests\\")'
     'del(.autoload."psr-4"."Loxya\\Tests\\Fixtures\\")'
     'del(.scripts."create-migration")'
@@ -150,8 +171,7 @@ query=(
 query=$(IFS='|' ; echo "${query[*]}")
 jq $query composer.json > tmp.composer.json
 mv tmp.composer.json composer.json
-composer update --lock --quiet
-composer install --quiet
+composer install --no-dev --quiet
 
 cd "$ROOT"
 
@@ -181,6 +201,7 @@ if $PUSH; then
         PUSH_TAGS+=("${MINOR_VERSION}" "${MAJOR_VERSION}" "latest")
     fi
     for tag in "${PUSH_TAGS[@]}"; do
+        docker tag "${IMAGE_NAME}:${VERSION}" "${IMAGE_NAME}:${tag}"
         docker push "${IMAGE_NAME}:${tag}"
         docker rmi "${IMAGE_NAME}:${tag}"
     done

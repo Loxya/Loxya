@@ -49,8 +49,12 @@ const TechnicianViewSchedule = defineComponent({
         now: markRaw(DateTime.now()),
     }),
     computed: {
-        formattedAssignments(): CalendarItem[] {
+        scheduleEntries(): CalendarItem[] {
             const { $t: __, now } = this;
+
+            const withIcon = (iconName: string | null, text: string): string => (
+                iconName ? `<i class="fas fa-${iconName}"></i> ${text}` : text
+            );
 
             return this.assignments.map((assignment: TechnicianEvent): CalendarItem => {
                 const { event } = assignment;
@@ -80,8 +84,8 @@ const TechnicianViewSchedule = defineComponent({
                     : formattedPeriod;
 
                 return {
-                    id: assignment.id,
-                    summary: `${eventInfos}\n${assignmentInfos}`,
+                    id: `event-${assignment.id}`,
+                    summary: withIcon('calendar-alt', `${eventInfos}\n${assignmentInfos}`),
                     period,
                     color: color?.toHexString() ?? null,
                     className: ['TechnicianViewSchedule__item', {
@@ -137,7 +141,11 @@ const TechnicianViewSchedule = defineComponent({
             const { id } = this.technician;
 
             try {
-                this.assignments = await apiTechnicians.assignments(id);
+                const fetchAssignments = async (): Promise<void> => {
+                    this.assignments = await apiTechnicians.assignments(id);
+                };
+
+                await fetchAssignments();
                 this.isFetched = true;
             } catch (error) {
                 // eslint-disable-next-line no-console
@@ -150,7 +158,7 @@ const TechnicianViewSchedule = defineComponent({
         const {
             isFetched,
             hasCriticalError,
-            formattedAssignments,
+            scheduleEntries,
             handleDoubleClickItem,
         } = this;
 
@@ -165,7 +173,7 @@ const TechnicianViewSchedule = defineComponent({
         return (
             <div class="TechnicianViewSchedule">
                 <MonthCalendar
-                    items={formattedAssignments}
+                    items={scheduleEntries}
                     onDoubleClickItem={handleDoubleClickItem}
                 />
             </div>

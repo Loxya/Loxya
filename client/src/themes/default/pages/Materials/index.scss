@@ -21,6 +21,9 @@
         &--rental-price,
         &--replacement-price,
         &--quantity-broken,
+        &--weight,
+        &--origin-country,
+        &--property,
         &--tags {
             display: none;
         }
@@ -58,6 +61,9 @@
 
         @media (min-width: globals.$screen-desktop) {
             &--quantity-broken,
+            &--weight,
+            &--origin-country,
+            &--property,
             &--tags {
                 display: table-cell;
             }

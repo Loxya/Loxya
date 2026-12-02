@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Enums\CustomFieldType;
 use Loxya\Models\Enums\PropertyEntity;
 use Loxya\Models\Property;
@@ -175,7 +175,7 @@ final class PropertyTest extends TestCase
             'type' => CustomFieldType::DATE->value,
         ]);
         $expected = [
-            'id' => 8,
+            'id' => 10,
             'name' => 'Testing',
             'entities' => [PropertyEntity::MATERIAL->value],
             'type' => CustomFieldType::DATE->value,

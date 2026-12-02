@@ -26,7 +26,7 @@ type Props = {
     /**
      * La raison pour laquelle l'inventaire de retour est indisponible.
      *
-     * Voir {@see {@link UnavailabilityReason}}
+     * Voir {@link UnavailabilityReason}
      */
     reason: UnavailabilityReason,
 };

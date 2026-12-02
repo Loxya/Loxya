@@ -4,17 +4,19 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection as CoreCollection;
 use Loxya\Config\Config;
+use Loxya\Config\Enums\BillingMode;
+use Loxya\Config\Enums\Feature;
 use Loxya\Contracts\Pdfable;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsCountry;
@@ -22,9 +24,13 @@ use Loxya\Models\Casts\AsDecimal;
 use Loxya\Models\Enums\BillingFormat;
 use Loxya\Models\Enums\BillingType;
 use Loxya\Models\Enums\CustomFieldType;
+use Loxya\Models\Enums\EstimateResync;
 use Loxya\Models\Enums\EstimateStatus;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Enums\LegalEntityType;
+use Loxya\Models\Traits\HasUuid;
 use Loxya\Models\Traits\Serializer;
+use Loxya\Services\Auth;
 use Loxya\Services\I18n;
 use Loxya\Support\Address;
 use Loxya\Support\Addressing\AddressField;
@@ -40,6 +46,8 @@ use Loxya\Support\Invoicing\PaymentMethod;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeFactory;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Pdf\Document as PdfDocument;
 use Loxya\Support\Pdf\PdfInterface;
 use Loxya\Support\Pdf\RawPdf;
@@ -54,10 +62,15 @@ use Respect\Validation\Rules as Rule;
  * Devis.
  *
  * // - Tax type.
+ * @phpstan-type TaxBreakdown array{
+ *     service: array{ base: Decimal, total: Decimal },
+ *     goods: array{ base: Decimal, total: Decimal }
+ * }
  * @phpstan-type TaxDataSpecial array{
  *     type: value-of<TaxRegime>,
  *     reason: list<string>,
  *     base: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxDataStandard array{
  *     type: value-of<TaxRegime>,
@@ -65,6 +78,7 @@ use Respect\Validation\Rules as Rule;
  *     value: Decimal,
  *     base: Decimal,
  *     total: Decimal,
+ *     breakdown: TaxBreakdown,
  * }
  * @phpstan-type TaxDataLegacy array{
  *     name: string,
@@ -84,7 +98,11 @@ use Respect\Validation\Rules as Rule;
  *     name?: string,
  *     value: Decimal,
  * }
- * @phpstan-type TaxDataDiscount TaxDataSpecialDiscount|TaxDataStandardDiscount
+ * @phpstan-type TaxDataDiscount (
+ *     TaxDataSpecialDiscount |
+ *     TaxDataStandardDiscount |
+ *     TaxDataStandardDiscount[]
+ * )
  * @phpstan-type DiscountData array{
  *    base: Decimal,
  *    value: Decimal,
@@ -125,7 +143,10 @@ use Respect\Validation\Rules as Rule;
  * @property string|null $buyer_reference
  * @property string|null $buyer_legal_name
  * @property bool $buyer_is_public_entity
+ * @property bool $buyer_is_association
+ * @property bool $buyer_is_unregistered
  * @property string|null $buyer_registration_id
+ * @property string|null $buyer_association_identifier
  * @property string|null $buyer_vat_number
  * @property string|null $buyer_service_code
  * @property string|null $buyer_first_name
@@ -150,12 +171,18 @@ use Respect\Validation\Rules as Rule;
  * @property bool|null $booking_is_full_days
  * @property Period|null $booking_period
  * @property-read bool $is_draft
+ * @property-read bool $is_standalone
+ * @property-read bool $is_editable
+ * @property-read bool $is_resyncable
+ * @property-read bool $is_outdated
  * @property-read bool $is_obsolete
  * @property-read bool $has_final_invoice
+ * @property-read bool $will_report_invoice
  * @property bool $is_vat_due_on_invoice
  * @property Decimal|null $degressive_rate
  * @property Decimal|null $daily_total
  * @property Decimal $total_without_global_discount
+ * @property-read Decimal $global_discount_base
  * @property Decimal $global_discount_rate
  * @property list<DiscountData> $global_discount_breakdown
  * @property Decimal $total_global_discount
@@ -163,6 +190,7 @@ use Respect\Validation\Rules as Rule;
  * @property value-of<TaxRegime>|null $global_tax_regime
  * @property value-of<VatExemptionCodeInterface>|null $global_tax_exemption_code
  * @property string|null $global_tax_exemption_reason
+ * @property TaxBreakdown|null $global_tax_breakdown
  * @property list<TaxData>|null $total_taxes
  * @property Decimal $total_with_taxes
  * @property Decimal|null $total_replacement
@@ -183,96 +211,108 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, Invoice> $relatedInvoices
  * @property-read Collection<array-key, Invoice> $related_invoices
  *
- * @method static Builder|static search(string|string[] $term)
- * @method static Builder|static withStatus(EstimateStatus[] | EstimateStatus $status)
+ * @method static Builder<static> search(string|string[] $term)
+ * @method static Builder<static> withStatus(EstimateStatus[] | EstimateStatus $status)
  */
+#[Table('estimates')]
 final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerInterface
 {
+    use HasUuid;
     use Serializer;
     use SoftDeletes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_EXCERPT = 'excerpt';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_EXCERPT = 'excerpt';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
 
-    private const PDF_BASEPATH = (
+    private const string PDF_BASEPATH = (
         DATA_FOLDER . DS . 'estimates'
     );
 
+    protected $attributes = [
+        'buyer_is_public_entity' => false,
+        'buyer_is_association' => false,
+        'buyer_is_unregistered' => false,
+    ];
+
     public function __construct(array $attributes = [])
     {
-        $attributes['uuid'] ??= (string) Str::uuid();
         $attributes['format'] ??= BillingFormat::current()->value;
         $attributes['status'] ??= EstimateStatus::DRAFT->value;
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'uuid' => V::custom([$this, 'checkUuid']),
+            'uuid' => V::custom($this->checkUuid(...)),
             'format' => V::enumValue(BillingFormat::class),
-            'status' => V::custom([$this, 'checkStatus']),
-            'number' => V::custom([$this, 'checkNumber']),
-            'date' => V::custom([$this, 'checkDate']),
-            'due_date' => V::custom([$this, 'checkDueDate']),
-            'due_delay' => V::custom([$this, 'checkDueDelay']),
+            'status' => V::custom($this->checkStatus(...)),
+            'number' => V::custom($this->checkNumber(...)),
+            'date' => V::custom($this->checkDate(...)),
+            'due_date' => V::custom($this->checkDueDate(...)),
+            'due_delay' => V::custom($this->checkDueDelay(...)),
             'seller_legal_name' => V::notEmpty()->length(2, 100),
-            'seller_registration_id' => V::custom([$this, 'checkSellerRegistrationId']),
-            'seller_vat_number' => V::custom([$this, 'checkSellerVatNumber']),
-            'seller_legal_type' => V::custom([$this, 'checkSellerLegalType']),
-            'seller_share_capital' => V::custom([$this, 'checkSellerShareCapital']),
-            'seller_activity_code' => V::custom([$this, 'checkSellerActivityCode']),
+            'seller_registration_id' => V::custom($this->checkSellerRegistrationId(...)),
+            'seller_vat_number' => V::custom($this->checkSellerVatNumber(...)),
+            'seller_legal_type' => V::custom($this->checkSellerLegalType(...)),
+            'seller_share_capital' => V::custom($this->checkSellerShareCapital(...)),
+            'seller_activity_code' => V::custom($this->checkSellerActivityCode(...)),
             'seller_trade_registry_city' => V::nullable(V::stringVal()->length(null, 50)),
-            'seller_street' => V::custom([$this, 'checkSellerStreet']),
-            'seller_additional_street' => V::custom([$this, 'checkSellerAdditionalStreet']),
-            'seller_postal_code' => V::custom([$this, 'checkSellerPostalCode']),
-            'seller_administrative_area' => V::custom([$this, 'checkSellerAdministrativeArea']),
-            'seller_locality' => V::custom([$this, 'checkSellerLocality']),
+            'seller_street' => V::custom($this->checkSellerStreet(...)),
+            'seller_additional_street' => V::custom($this->checkSellerAdditionalStreet(...)),
+            'seller_postal_code' => V::custom($this->checkSellerPostalCode(...)),
+            'seller_administrative_area' => V::custom($this->checkSellerAdministrativeArea(...)),
+            'seller_locality' => V::custom($this->checkSellerLocality(...)),
             'seller_country' => V::notEmpty()->countryCode(),
             'seller_email' => V::nullable(V::email()),
-            'seller_phone' => V::custom([$this, 'checkSellerPhone']),
-            'buyer_id' => V::custom([$this, 'checkBuyerId']),
+            'seller_phone' => V::custom($this->checkSellerPhone(...)),
+            'buyer_id' => V::custom($this->checkBuyerId(...)),
             'buyer_type' => V::enumValue(LegalEntityType::class),
             'buyer_reference' => V::nullable(V::length(null, 191)),
-            'buyer_legal_name' => V::custom([$this, 'checkBuyerLegalName']),
-            'buyer_is_public_entity' => V::custom([$this, 'checkBuyerIsPublicEntity']),
-            'buyer_registration_id' => V::custom([$this, 'checkBuyerRegistrationId']),
-            'buyer_vat_number' => V::custom([$this, 'checkBuyerVatNumber']),
-            'buyer_first_name' => V::custom([$this, 'checkBuyerFirstName']),
-            'buyer_last_name' => V::custom([$this, 'checkBuyerLastName']),
-            'buyer_street' => V::custom([$this, 'checkBuyerStreet']),
-            'buyer_additional_street' => V::custom([$this, 'checkBuyerAdditionalStreet']),
-            'buyer_postal_code' => V::custom([$this, 'checkBuyerPostalCode']),
-            'buyer_administrative_area' => V::custom([$this, 'checkBuyerAdministrativeArea']),
-            'buyer_locality' => V::custom([$this, 'checkBuyerLocality']),
+            'buyer_legal_name' => V::custom($this->checkBuyerLegalName(...)),
+            'buyer_is_public_entity' => V::custom($this->checkBuyerIsPublicEntity(...)),
+            'buyer_is_association' => V::custom($this->checkBuyerIsAssociation(...)),
+            'buyer_is_unregistered' => V::custom($this->checkBuyerIsUnregistered(...)),
+            'buyer_registration_id' => V::custom($this->checkBuyerRegistrationId(...)),
+            'buyer_association_identifier' => V::custom($this->checkBuyerAssociationIdentifier(...)),
+            'buyer_vat_number' => V::custom($this->checkBuyerVatNumber(...)),
+            'buyer_service_code' => V::nullable(V::length(null, 50)),
+            'buyer_first_name' => V::custom($this->checkBuyerFirstName(...)),
+            'buyer_last_name' => V::custom($this->checkBuyerLastName(...)),
+            'buyer_street' => V::custom($this->checkBuyerStreet(...)),
+            'buyer_additional_street' => V::custom($this->checkBuyerAdditionalStreet(...)),
+            'buyer_postal_code' => V::custom($this->checkBuyerPostalCode(...)),
+            'buyer_administrative_area' => V::custom($this->checkBuyerAdministrativeArea(...)),
+            'buyer_locality' => V::custom($this->checkBuyerLocality(...)),
             'buyer_country' => V::notEmpty()->countryCode(),
             'buyer_email' => V::nullable(V::email()),
-            'buyer_phone' => V::custom([$this, 'checkBuyerPhone']),
-            'booking_type' => V::custom([$this, 'checkBookingType']),
-            'booking_id' => V::custom([$this, 'checkBookingId']),
-            'booking_title' => V::custom([$this, 'checkBookingTitle']),
-            'booking_reference' => V::custom([$this, 'checkBookingReference']),
-            'booking_start_date' => V::custom([$this, 'checkBookingStartDate']),
-            'booking_end_date' => V::custom([$this, 'checkBookingEndDate']),
-            'booking_is_full_days' => V::custom([$this, 'checkBookingIsFullDays']),
+            'buyer_phone' => V::custom($this->checkBuyerPhone(...)),
+            'booking_type' => V::custom($this->checkBookingType(...)),
+            'booking_id' => V::custom($this->checkBookingId(...)),
+            'booking_title' => V::custom($this->checkBookingTitle(...)),
+            'booking_reference' => V::custom($this->checkBookingReference(...)),
+            'booking_start_date' => V::custom($this->checkBookingStartDate(...)),
+            'booking_end_date' => V::custom($this->checkBookingEndDate(...)),
+            'booking_is_full_days' => V::custom($this->checkBookingIsFullDays(...)),
             'is_vat_due_on_invoice' => V::boolType(),
-            'degressive_rate' => V::custom([$this, 'checkDegressiveRate']),
-            'daily_total' => V::custom([$this, 'checkDailyTotal']),
-            'global_discount_rate' => V::custom([$this, 'checkGlobalDiscountRate']),
-            'global_discount_breakdown' => V::custom([$this, 'checkGlobalDiscountBreakdown']),
-            'total_without_global_discount' => V::custom([$this, 'checkAmount']),
-            'total_global_discount' => V::custom([$this, 'checkAmount'], false),
-            'total_without_taxes' => V::custom([$this, 'checkAmount']),
-            'global_tax_regime' => V::custom([$this, 'checkGlobalTaxRegime']),
-            'global_tax_exemption_code' => V::custom([$this, 'checkGlobalTaxExemptionCode']),
-            'global_tax_exemption_reason' => V::custom([$this, 'checkGlobalTaxExemptionReason']),
-            'total_taxes' => V::custom([$this, 'checkTotalTaxes']),
-            'total_with_taxes' => V::custom([$this, 'checkAmount']),
-            'total_replacement' => V::nullable(V::custom([$this, 'checkAmount'], false)),
+            'degressive_rate' => V::custom($this->checkDegressiveRate(...)),
+            'daily_total' => V::custom($this->checkDailyTotal(...)),
+            'global_discount_rate' => V::custom($this->checkGlobalDiscountRate(...)),
+            'global_discount_breakdown' => V::custom($this->checkGlobalDiscountBreakdown(...)),
+            'total_without_global_discount' => V::custom($this->checkAmount(...)),
+            'total_global_discount' => V::custom($this->checkAmount(...), false),
+            'total_without_taxes' => V::custom($this->checkAmount(...)),
+            'global_tax_regime' => V::custom($this->checkGlobalTaxRegime(...)),
+            'global_tax_exemption_code' => V::custom($this->checkGlobalTaxExemptionCode(...)),
+            'global_tax_exemption_reason' => V::custom($this->checkGlobalTaxExemptionReason(...)),
+            'global_tax_breakdown' => V::custom($this->checkGlobalTaxBreakdown(...)),
+            'total_taxes' => V::custom($this->checkTotalTaxes(...)),
+            'total_with_taxes' => V::custom($this->checkAmount(...)),
+            'total_replacement' => V::nullable(V::custom($this->checkAmount(...), false)),
             'special_mentions' => V::nullable(V::stringType()),
-            'currency' => V::custom([$this, 'checkCurrency']),
+            'currency' => V::custom($this->checkCurrency(...)),
             'lang' => V::nullable(V::in(array_keys(I18n::AVAILABLE_LANGUAGES))),
-            'author_id' => V::custom([$this, 'checkAuthorId']),
-            'metadata' => V::custom([$this, 'checkMetadata']),
+            'author_id' => V::custom($this->checkAuthorId(...)),
+            'metadata' => V::custom($this->checkMetadata(...)),
         ];
     }
 
@@ -282,7 +322,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
     // -
     // ------------------------------------------------------
 
-    public function checkUuid(mixed $value)
+    protected function checkUuid(mixed $value): mixed
     {
         V::notEmpty()->uuid(4)->check($value);
 
@@ -296,7 +336,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return !$alreadyExists;
     }
 
-    public function checkStatus(mixed $value)
+    protected function checkStatus(mixed $value): mixed
     {
         $isValid = V::create()
             ->in([
@@ -330,7 +370,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return true;
     }
 
-    public function checkDate()
+    protected function checkDate(): mixed
     {
         // - Un brouillon n'a pas de date d'émission.
         $statusRaw = $this->getAttributeUnsafeValue('status');
@@ -339,7 +379,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : V::nullType();
     }
 
-    public function checkNumber(mixed $value)
+    protected function checkNumber(mixed $value): mixed
     {
         $formatRaw = $this->getAttributeUnsafeValue('format');
         $format = !V::enumValue(BillingFormat::class)->validate($formatRaw)
@@ -372,7 +412,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return !$alreadyExists ?: 'estimate-number-already-in-use';
     }
 
-    public function checkDueDate(mixed $value)
+    protected function checkDueDate(mixed $value): mixed
     {
         V::nullable(V::date())->check($value);
 
@@ -405,7 +445,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ?: 'due-date-must-be-after-estimate-date';
     }
 
-    public function checkDueDelay(mixed $value)
+    protected function checkDueDelay(mixed $value): mixed
     {
         V::nullable(V::intVal()->min(1))->check($value);
 
@@ -414,7 +454,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $dueDateRaw === null ?: V::nullType();
     }
 
-    public function checkSellerRegistrationId(mixed $value)
+    protected function checkSellerRegistrationId(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -444,7 +484,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::notEmpty()->registrationId($sellerCountry, preciseOnly: true);
     }
 
-    public function checkSellerVatNumber(mixed $value)
+    protected function checkSellerVatNumber(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -471,7 +511,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::vatNumber($sellerCountryCode);
     }
 
-    public function checkSellerLegalType(mixed $value)
+    protected function checkSellerLegalType(mixed $value): mixed
     {
         V::nullable(V::stringVal())->check($value);
 
@@ -495,7 +535,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         ));
     }
 
-    public function checkSellerShareCapital(mixed $value)
+    protected function checkSellerShareCapital(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -511,7 +551,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function checkSellerActivityCode(mixed $value)
+    protected function checkSellerActivityCode(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 30))->check($value);
 
@@ -528,32 +568,32 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::activityCode($sellerCountryCode);
     }
 
-    public function checkSellerStreet()
+    protected function checkSellerStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADDRESS_LINE1,
             );
     }
 
-    public function checkSellerAdditionalStreet()
+    protected function checkSellerAdditionalStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADDRESS_LINE2,
             );
     }
 
-    public function checkSellerPostalCode(mixed $value)
+    protected function checkSellerPostalCode(mixed $value): mixed
     {
         V::create()
             ->nullable(V::length(null, 10))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::POSTAL_CODE,
             )
             ->check($value);
@@ -582,27 +622,27 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::postalCode($sellerCountryCode);
     }
 
-    public function checkSellerAdministrativeArea()
+    protected function checkSellerAdministrativeArea(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::ADMINISTRATIVE_AREA,
             );
     }
 
-    public function checkSellerLocality()
+    protected function checkSellerLocality(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkSellerAddressField'],
+                $this->checkSellerAddressField(...),
                 AddressField::LOCALITY,
             );
     }
 
-    public function checkSellerAddressField(mixed $value, AddressField $field)
+    protected function checkSellerAddressField(mixed $value, AddressField $field): mixed
     {
         // - Si la valeur est non nulle, on est bon.
         if ($value !== null) {
@@ -630,7 +670,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ?: 'mandatory-field';
     }
 
-    public function checkSellerPhone(mixed $value)
+    protected function checkSellerPhone(mixed $value): mixed
     {
         V::nullable(V::phone())->check($value);
 
@@ -658,7 +698,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::phone($sellerCountryCode);
     }
 
-    public function checkBuyerId(mixed $value)
+    protected function checkBuyerId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -672,7 +712,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : true;
     }
 
-    public function checkBuyerLegalName(mixed $value)
+    protected function checkBuyerLegalName(mixed $value): mixed
     {
         V::nullable(V::length(2, 191))->check($value);
 
@@ -689,7 +729,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : V::notEmpty();
     }
 
-    public function checkBuyerIsPublicEntity(mixed $value)
+    protected function checkBuyerIsPublicEntity(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -708,7 +748,57 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $rawBuyerType === LegalEntityType::COMPANY->value;
     }
 
-    public function checkBuyerRegistrationId(mixed $value)
+    protected function checkBuyerIsAssociation(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la valeur est `false`, on est de toute façon bons.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Si le type n'est pas valide, on ne peut pas aller plus loin.
+        $rawBuyerType = $this->getAttributeFromArray('buyer_type');
+        if (!V::enumValue(LegalEntityType::class)->validate($rawBuyerType)) {
+            return true;
+        }
+
+        // - Seules les entreprises peuvent être des entités publiques.
+        return $rawBuyerType === LegalEntityType::COMPANY->value;
+    }
+
+    protected function checkBuyerIsUnregistered(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la valeur est `false`, on est de toute façon bons.
+        if ($value === false) {
+            return true;
+        }
+
+        // - Si le type n'est pas valide, on ne peut pas aller plus loin.
+        $rawBuyerType = $this->getAttributeFromArray('buyer_type');
+        if (!V::enumValue(LegalEntityType::class)->validate($rawBuyerType)) {
+            return true;
+        }
+
+        // - Seules les entreprises peuvent être sans immatriculation.
+        if ($rawBuyerType !== LegalEntityType::COMPANY->value) {
+            return false;
+        }
+
+        // - Si on ne peut pas savoir si c'est une entité
+        //   publique, on ne peut pas aller plus loin.
+        $buyerIsPublicEntity = $this->getAttributeUnsafeValue('buyer_is_public_entity');
+        if (!V::boolType()->validate($buyerIsPublicEntity)) {
+            return true;
+        }
+
+        // - Une entité publique est toujours immatriculée.
+        return !$buyerIsPublicEntity;
+    }
+
+    protected function checkBuyerRegistrationId(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -740,6 +830,15 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             return true;
         }
 
+        // - Une entité sans immatriculation ne doit pas avoir de numéro d'immatriculation.
+        $rawBuyerIsUnregistered = $this->getAttributeUnsafeValue('buyer_is_unregistered');
+        $buyerIsUnregistered = V::boolType()->validate($rawBuyerIsUnregistered)
+            ? $rawBuyerIsUnregistered
+            : false;
+        if ($buyerIsUnregistered) {
+            return V::nullType();
+        }
+
         // - On regarde si on peut bypass la validation si la valeur est `null`.
         if ($value === null) {
             // - Si le pays du vendeur n'est pas valide, on ne peut pas aller plus loin.
@@ -757,13 +856,58 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
         // - Pour une entité publique, on exige l'identifiant le
         //   plus précis (ex. SIRET en France, pas SIREN).
-        $buyerIsPublicEntity = (bool) $this->getAttributeFromArray('buyer_is_public_entity');
+        $rawBuyerIsPublicEntity = $this->getAttributeUnsafeValue('buyer_is_public_entity');
+        $buyerIsPublicEntity = V::boolType()->validate($rawBuyerIsPublicEntity)
+            ? $rawBuyerIsPublicEntity
+            : false;
         return V::notEmpty()->registrationId($buyerCountryCode, preciseOnly: $buyerIsPublicEntity);
     }
 
-    public function checkBuyerVatNumber(mixed $value)
+    protected function checkBuyerAssociationIdentifier(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - L'identifiant d'association ne concerne que les associations.
+        $rawBuyerIsAssociation = $this->getAttributeUnsafeValue('buyer_is_association');
+        $buyerIsAssociation = V::boolType()->validate($rawBuyerIsAssociation)
+            ? $rawBuyerIsAssociation
+            : false;
+        if (!$buyerIsAssociation) {
+            return V::nullType();
+        }
+
+        // - L'identifiant d'association est facultatif.
+        if ($value === null) {
+            return true;
+        }
+
+        // - Si le pays de l'acheteur n'est pas valide, on ne peut pas aller plus loin.
+        $buyerCountryCode = $this->getAttributeFromArray('buyer_country');
+        if (!V::countryCode()->validate($buyerCountryCode)) {
+            return true;
+        }
+        $buyerCountry = new Country($buyerCountryCode);
+
+        // - Certains pays ne disposent pas d'identifiant d'association.
+        if (!$buyerCountry->hasAssociationIdentifier()) {
+            return V::nullType();
+        }
+
+        return $buyerCountry->isValidAssociationIdentifier($value);
+    }
+
+    protected function checkBuyerVatNumber(mixed $value): mixed
+    {
+        V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - Une entité sans immatriculation ne doit pas avoir de numéro de T.V.A.
+        $rawBuyerIsUnregistered = $this->getAttributeUnsafeValue('buyer_is_unregistered');
+        $buyerIsUnregistered = V::boolType()->validate($rawBuyerIsUnregistered)
+            ? $rawBuyerIsUnregistered
+            : false;
+        if ($buyerIsUnregistered) {
+            return V::nullType();
+        }
 
         // - Si la valeur est vide, on ne va pas plus loin.
         if ($value === null) {
@@ -800,7 +944,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::vatNumber($buyerCountryCode);
     }
 
-    public function checkBuyerFirstName(mixed $value)
+    protected function checkBuyerFirstName(mixed $value): mixed
     {
         V::nullable(V::nameLike()->length(2, 35))->check($value);
 
@@ -820,7 +964,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return !$isIndividual ?: V::notEmpty();
     }
 
-    public function checkBuyerLastName(mixed $value)
+    protected function checkBuyerLastName(mixed $value): mixed
     {
         V::nullable(V::nameLike()->length(2, 35))->check($value);
 
@@ -840,32 +984,32 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return !$isIndividual ?: V::notEmpty();
     }
 
-    public function checkBuyerStreet()
+    protected function checkBuyerStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADDRESS_LINE1,
             );
     }
 
-    public function checkBuyerAdditionalStreet()
+    protected function checkBuyerAdditionalStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADDRESS_LINE2,
             );
     }
 
-    public function checkBuyerPostalCode(mixed $value)
+    protected function checkBuyerPostalCode(mixed $value): mixed
     {
         V::create()
             ->nullable(V::length(null, 10))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::POSTAL_CODE,
             )
             ->check($value);
@@ -894,27 +1038,27 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::postalCode($buyerCountryCode);
     }
 
-    public function checkBuyerAdministrativeArea()
+    protected function checkBuyerAdministrativeArea(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::ADMINISTRATIVE_AREA,
             );
     }
 
-    public function checkBuyerLocality()
+    protected function checkBuyerLocality(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkBuyerAddressField'],
+                $this->checkBuyerAddressField(...),
                 AddressField::LOCALITY,
             );
     }
 
-    public function checkBuyerAddressField(mixed $value, AddressField $field)
+    protected function checkBuyerAddressField(mixed $value, AddressField $field): mixed
     {
         // - Si la valeur est non nulle, on est bon.
         if ($value !== null) {
@@ -961,7 +1105,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ?: 'mandatory-field';
     }
 
-    public function checkBuyerPhone(mixed $value)
+    protected function checkBuyerPhone(mixed $value): mixed
     {
         V::nullable(V::phone())->check($value);
 
@@ -996,7 +1140,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::phone($buyerCountryCode ?? $mainCountryCode);
     }
 
-    public function checkBookingTitle(mixed $value)
+    protected function checkBookingTitle(mixed $value): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1006,7 +1150,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::nullable(V::length(2, 191));
     }
 
-    public function checkBookingReference(mixed $value)
+    protected function checkBookingReference(mixed $value): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1016,7 +1160,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::nullable(V::stringVal());
     }
 
-    public function checkBookingType(mixed $value)
+    protected function checkBookingType(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -1028,7 +1172,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->validate($value);
     }
 
-    public function checkBookingId(mixed $value)
+    protected function checkBookingId(mixed $value): mixed
     {
         // - Si pas de type de booking, l'id doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1049,7 +1193,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         };
     }
 
-    public function checkBookingStartDate(mixed $value)
+    protected function checkBookingStartDate(mixed $value): mixed
     {
         // - Si pas de type de booking, la date de début doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1070,7 +1214,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : $startDate->format('i:s') === '00:00';
     }
 
-    public function checkBookingEndDate(mixed $value)
+    protected function checkBookingEndDate(mixed $value): mixed
     {
         // - Si pas de type de booking, la date de fin doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
@@ -1100,14 +1244,14 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $endDate->isAfter($startDateRaw) ?: 'end-date-must-be-after-start-date';
     }
 
-    public function checkBookingIsFullDays()
+    protected function checkBookingIsFullDays(): mixed
     {
         // - Si pas de type de booking, le champ doit être `null`.
         $bookingType = $this->getAttributeUnsafeValue('booking_type');
         return $bookingType === null ? V::nullType() : V::boolType();
     }
 
-    public function checkCurrency(mixed $value)
+    protected function checkCurrency(mixed $value): mixed
     {
         $isValid = V::create()
             ->notEmpty()
@@ -1150,7 +1294,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return in_array($value, $sellerCountryCurrencies, true);
     }
 
-    public function checkDegressiveRate(mixed $value)
+    protected function checkDegressiveRate(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -1173,7 +1317,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function checkDailyTotal(mixed $value)
+    protected function checkDailyTotal(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -1196,7 +1340,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function checkGlobalDiscountRate(mixed $value)
+    protected function checkGlobalDiscountRate(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -1208,7 +1352,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function checkAmount(mixed $value, bool $signed = true)
+    protected function checkAmount(mixed $value, bool $signed = true): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -1220,7 +1364,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function checkGlobalTaxRegime()
+    protected function checkGlobalTaxRegime(): mixed
     {
         return V::nullable(V::in([
             TaxRegime::EXEMPTED->value,
@@ -1228,7 +1372,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         ]));
     }
 
-    public function checkGlobalTaxExemptionCode(mixed $value)
+    protected function checkGlobalTaxExemptionCode(mixed $value): mixed
     {
         // - Si le régime de taxe est invalide, on ne peut pas aller plus loin.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
@@ -1268,7 +1412,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         ));
     }
 
-    public function checkGlobalTaxExemptionReason(mixed $value)
+    protected function checkGlobalTaxExemptionReason(mixed $value): mixed
     {
         // - Si le régime de taxe est invalide, on ne peut pas aller plus loin.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
@@ -1295,7 +1439,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return V::stringType();
     }
 
-    public function checkTotalTaxes(mixed $value)
+    protected function checkGlobalTaxBreakdown(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -1304,7 +1448,79 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             $value = $value !== null ? $this->fromJson($value) : null;
         }
 
-        // - Si le régime de taxe est invalide, on part du principe que c'est remplissable.
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
+        $isFillable = V::nullable(V::enumValue(TaxRegime::class))->validate($globalTaxRegime)
+            ? $globalTaxRegime !== null
+            : true;
+
+        if (!$isFillable) {
+            return V::nullType();
+        }
+
+        $formatRaw = $this->getAttributeUnsafeValue('format');
+        $format = !V::enumValue(BillingFormat::class)->validate($formatRaw)
+            ? BillingFormat::current()->value
+            : $formatRaw;
+
+        // - Si c'est un ancien format, pas de ventilation par nature.
+        if ($format < BillingFormat::V3->value) {
+            return V::nullType();
+        }
+
+        $amountCheck = static function ($subValue) {
+            V::floatVal()->check($subValue);
+            $subValue = Decimal::of($subValue);
+
+            return (
+                $subValue->isGreaterThan(-1_000_000_000_000) &&
+                $subValue->isLessThan(1_000_000_000_000) &&
+                $subValue->getScale() <= 2
+            );
+        };
+
+        $schema = V::schemaStrict(
+            new Rule\Key('service', V::schemaStrict(
+                new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('total', V::custom($amountCheck)),
+            )),
+            new Rule\Key('goods', V::schemaStrict(
+                new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('total', V::custom($amountCheck)),
+            )),
+        );
+        if (!$schema->validate($value)) {
+            return false;
+        }
+
+        // - Si le total hors taxe n'est pas valide, on ne peut pas aller plus loin.
+        $totalWithoutTaxesRaw = $this->getAttributeUnsafeValue('total_without_taxes');
+        if (!V::floatVal()->validate($totalWithoutTaxesRaw)) {
+            return true;
+        }
+
+        // - On vérifie la cohérence de la ventilation.
+        $serviceBase = Decimal::of($value['service']['base']);
+        $goodsBase = Decimal::of($value['goods']['base']);
+        if (!$serviceBase->plus($goodsBase)->isEqualTo($totalWithoutTaxesRaw)) {
+            return false;
+        }
+
+        $serviceTotal = Decimal::of($value['service']['total']);
+        $goodsTotal = Decimal::of($value['goods']['total']);
+        return $serviceTotal->plus($goodsTotal)->isEqualTo(0);
+    }
+
+    protected function checkTotalTaxes(mixed $value): mixed
+    {
+        if (!is_array($value)) {
+            if (!V::nullable(V::json())->validate($value)) {
+                return false;
+            }
+            $value = $value !== null ? $this->fromJson($value) : null;
+        }
+
+        // - Si le régime de taxe global est invalide, on part du principe que c'est remplissable.
         $globalTaxRegime = $this->getAttributeUnsafeValue('global_tax_regime');
         $isFillable = V::nullable(V::enumValue(TaxRegime::class))->validate($globalTaxRegime)
             ? $globalTaxRegime === null
@@ -1355,7 +1571,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                             return false;
                         }
 
-                        $isRate = array_key_exists('is_rate', $taxValue) ? $taxValue['is_rate'] : null;
+                        $isRate = $taxValue['is_rate'] ?? null;
                         if (!V::boolType()->validate($isRate)) {
                             return true;
                         }
@@ -1407,25 +1623,63 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
                     return (
                         $allowedRates === null ||
-                        Arr::some($allowedRates, static fn ($allowedRate) => (
-                            Decimal::of($allowedRate)->isEqualTo($subValue)
+                        Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                            $allowedRate->isEqualTo($subValue)
                         ))
                     );
                 })),
                 new Rule\Key('base', V::custom($amountCheck)),
                 new Rule\Key('total', V::custom($amountCheck)),
+                new Rule\Key('breakdown', V::schemaStrict(
+                    new Rule\Key('service', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                    new Rule\Key('goods', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                )),
             ),
             // - Exemption / régime non-standard.
             new SchemaStrict(
-                new Rule\Key('type', V::enumValue(TaxRegime::class)),
+                new Rule\Key('type', V::custom(static fn ($value) => (
+                    V::enumValue(TaxRegime::class)->validate($value) &&
+                    !TaxRegime::from($value)->isStandard()
+                ))),
                 new Rule\Key('reason', V::arrayType()->each(V::stringType())),
                 new Rule\Key('base', V::custom($amountCheck)),
+                new Rule\Key('breakdown', V::schemaStrict(
+                    new Rule\Key('service', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                    new Rule\Key('goods', V::schemaStrict(
+                        new Rule\Key('base', V::custom($amountCheck)),
+                        new Rule\Key('total', V::custom($amountCheck)),
+                    )),
+                )),
             ),
         )));
-        return $schema->validate($value);
+        if (!$schema->validate($value)) {
+            return false;
+        }
+
+        // - On vérifie la cohérence de la ventilation par nature.
+        return Arr::every($value, static function ($tax) {
+            $serviceBase = Decimal::of($tax['breakdown']['service']['base']);
+            $goodsBase = Decimal::of($tax['breakdown']['goods']['base']);
+            if (!$serviceBase->plus($goodsBase)->isEqualTo($tax['base'])) {
+                return false;
+            }
+
+            $serviceTotal = Decimal::of($tax['breakdown']['service']['total']);
+            $goodsTotal = Decimal::of($tax['breakdown']['goods']['total']);
+            return $serviceTotal->plus($goodsTotal)->isEqualTo($tax['total'] ?? 0);
+        });
     }
 
-    public function checkGlobalDiscountBreakdown(mixed $value)
+    protected function checkGlobalDiscountBreakdown(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -1470,17 +1724,17 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         };
 
         // Note: S'il n'y a pas de taxes, le champ doit être à `null` et non un tableau vide.
-        $schema = V::arrayType()->notEmpty()->each(V::custom(static fn () => V::anyOf(
-            // - Taxe standard (avec nom et taux).
-            new SchemaStrict(
-                new Rule\Key('base', V::custom($amountCheck)),
-                new Rule\Key('value', V::custom($amountCheck)),
-                new Rule\Key('total', V::custom($amountCheck)),
-                new Rule\Key('tax', V::schemaStrict(
+        $schema = V::arrayType()->notEmpty()->each(V::custom(static fn () => new SchemaStrict(
+            new Rule\Key('base', V::custom($amountCheck)),
+            new Rule\Key('value', V::custom($amountCheck)),
+            new Rule\Key('total', V::custom($amountCheck)),
+            new Rule\Key('tax', (static function () use ($sellerCountry) {
+                // - Régime standard.
+                $standardTaxSchema = V::schemaStrict(
                     new Rule\Key('type', V::equals(TaxRegime::STANDARD->value)),
                     (
                         $sellerCountry === null || !$sellerCountry->hasSimpleVatSystem()
-                            ? new Rule\Key('name', V::notEmpty()->length(1, 30), $sellerCountry !== null)
+                            ? new Rule\Key('name', V::notEmpty()->length(1, 30), false)
                             : null
                     ),
                     new Rule\Key('value', V::custom(static function ($subValue) {
@@ -1492,24 +1746,29 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                             $subValue->isLessThanOrEqualTo(100) &&
                             $subValue->getScale() <= 3
                         );
-                    }),),
-                )),
-            ),
-            // - Exemption / régime non-standard.
-            new SchemaStrict(
-                new Rule\Key('base', V::custom($amountCheck)),
-                new Rule\Key('value', V::custom($amountCheck)),
-                new Rule\Key('total', V::custom($amountCheck)),
-                new Rule\Key('tax', V::schemaStrict(
-                    new Rule\Key('type', V::enumValue(TaxRegime::class)),
+                    })),
+                );
+
+                // - Exemption / régime non-standard.
+                $specialTaxSchema = V::schemaStrict(
+                    new Rule\Key('type', V::custom(static fn ($value) => (
+                        V::enumValue(TaxRegime::class)->validate($value) &&
+                        !TaxRegime::from($value)->isStandard()
+                    ))),
                     new Rule\Key('reason', V::arrayType()->each(V::stringType())),
-                )),
-            ),
+                );
+
+                return V::anyOf(
+                    $standardTaxSchema,
+                    V::arrayType()->notEmpty()->each($standardTaxSchema),
+                    $specialTaxSchema,
+                );
+            })()),
         )));
         return $schema->validate($value);
     }
 
-    public function checkAuthorId(mixed $value)
+    protected function checkAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -1527,7 +1786,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : true;
     }
 
-    public function checkMetadata(mixed $value)
+    protected function checkMetadata(mixed $value): mixed
     {
         return V::create()
             ->anyOf(
@@ -1546,37 +1805,43 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
     protected $with = ['relatedInvoices'];
 
+    /** @return MorphTo<Model, $this> */
     public function booking(): MorphTo
     {
         return $this->morphTo('booking')
             ->withTrashed();
     }
 
+    /** @return HasMany<EstimateMaterial, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(EstimateMaterial::class, 'estimate_id')
             ->orderBy('id');
     }
 
+    /** @return HasMany<EstimateExtra, $this> */
     public function extras(): HasMany
     {
         return $this->hasMany(EstimateExtra::class, 'estimate_id')
             ->orderBy('id');
     }
 
+    /** @return HasMany<Invoice, $this> */
     public function relatedInvoices(): HasMany
     {
         return $this->hasMany(Invoice::class, 'parent_estimate_id')
-            ->customOrderBy('date', 'desc')
+            ->orderBy('date', \SortDirection::Descending)
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Beneficiary, $this> */
     public function buyer(): BelongsTo
     {
         return $this->belongsTo(Beneficiary::class, 'buyer_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id')
@@ -1592,6 +1857,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
     protected $appends = [
         'url',
         'has_final_invoice',
+        'will_report_invoice',
     ];
 
     protected $casts = [
@@ -1622,7 +1888,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'buyer_reference' => 'string',
         'buyer_legal_name' => 'string',
         'buyer_is_public_entity' => 'boolean',
+        'buyer_is_association' => 'boolean',
+        'buyer_is_unregistered' => 'boolean',
         'buyer_registration_id' => 'string',
+        'buyer_association_identifier' => 'string',
         'buyer_vat_number' => 'string',
         'buyer_service_code' => 'string',
         'buyer_first_name' => 'string',
@@ -1652,6 +1921,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'global_tax_regime' => 'string',
         'global_tax_exemption_code' => 'string',
         'global_tax_exemption_reason' => 'string',
+        'global_tax_breakdown' => 'array',
         'total_taxes' => 'array',
         'total_with_taxes' => AsDecimal::class,
         'total_replacement' => AsDecimal::class,
@@ -1665,7 +1935,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getTypeAttribute(): BillingType
+    protected function getTypeAttribute(): BillingType
     {
         // - Les lignes extras avec un prix unitaire négatif sont considérés
         //   comme des déductions et ne doivent donc pas être prises en compte
@@ -1684,7 +1954,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         };
     }
 
-    public function getStatusAttribute(string $value): string
+    protected function getStatusAttribute(string $value): string
     {
         if ($value === EstimateStatus::DRAFT->value) {
             return $this->is_obsolete
@@ -1736,7 +2006,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $isPast ? EstimateStatus::EXPIRED->value : $value;
     }
 
-    public function getPathAttribute(): ?string
+    protected function getPathAttribute(): ?string
     {
         // - Pas de stockage physique pour les brouillons.
         if ($this->is_draft) {
@@ -1748,7 +2018,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : null;
     }
 
-    public function getUrlAttribute(): ?string
+    protected function getUrlAttribute(): ?string
     {
         if (!$this->exists) {
             return null;
@@ -1758,13 +2028,278 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->withPath(sprintf('/estimates/%s/pdf', $this->id));
     }
 
-    public function getIsDraftAttribute(): bool
+    protected function getIsDraftAttribute(): bool
     {
         $rawStatus = $this->getAttributeFromArray('status');
         return $rawStatus === EstimateStatus::DRAFT->value;
     }
 
-    public function getIsObsoleteAttribute(): bool
+    protected function getIsStandaloneAttribute(): bool
+    {
+        return $this->booking_type === null;
+    }
+
+    protected function getIsEditableAttribute(): bool
+    {
+        $isBillingActivated = Config::get('billingMode') !== BillingMode::NONE;
+        if (!$this->is_draft || !$isBillingActivated) {
+            return false;
+        }
+
+        $organization = Config::get('organization');
+        $organizationCountry = Config::getOrganizationCountry();
+
+        // - Régime de taxe global actuellement en vigueur.
+        $isVatExempted = (bool) ($organization['isVatExempted'] ?? false);
+        $hasGlobalExemptionReason = (
+            ($organization['vatExemptionCode'] ?? null) !== null ||
+            ($organization['vatExemptionReason'] ?? null) !== null
+        );
+        $globalTaxRegime = !$isVatExempted ? null : (
+            $hasGlobalExemptionReason
+                ? TaxRegime::EXEMPTED->value
+                : TaxRegime::OUT_OF_SCOPE->value
+        );
+
+        // - Le contenu d'un brouillon établi dans un autre format, un autre pays, une autre
+        //   devise ou sous un autre régime de taxe global que ceux actuellement en vigueur
+        //   ne peut plus être recalculé de façon cohérente.
+        return (
+            $this->format === BillingFormat::current()->value &&
+            $this->seller_country->isSame($organizationCountry) &&
+            $this->currency === Config::get('currency') &&
+            $this->global_tax_regime === $globalTaxRegime
+        );
+    }
+
+    protected function getIsResyncableAttribute(): bool
+    {
+        if (!$this->is_editable) {
+            return false;
+        }
+
+        // - Une resynchronisation reprend l'état actuel de l'acheteur (ou du booking lié et
+        //   de son bénéficiaire), qui doit donc toujours permettre l'établissement d'un devis.
+        if ($this->is_standalone) {
+            return (
+                !$this->buyer->trashed() &&
+                $this->buyer->is_estimable
+            );
+        }
+
+        $booking = $this->booking;
+        $isBookingTrashed = $booking instanceof Event && $booking->trashed();
+        if ($booking === null || $isBookingTrashed || !$booking->is_billable) {
+            return false;
+        }
+
+        $bookingBuyer = $booking instanceof Event
+            ? $booking->mainBeneficiary
+            : $booking->borrower;
+
+        // - L'emprunteur d'une réservation peut avoir été supprimé depuis.
+        return (
+            $bookingBuyer !== null &&
+            !$bookingBuyer->trashed() &&
+            $bookingBuyer->is_estimable
+        );
+    }
+
+    protected function getIsOutdatedAttribute(): bool
+    {
+        // - Si la resynchronisation est impossible, la question ne se pose pas.
+        if (!$this->is_resyncable) {
+            return false;
+        }
+
+        $booking = !$this->is_standalone ? $this->booking : null;
+        $buyer = match (true) {
+            $booking === null => $this->buyer,
+            $booking instanceof Event => $booking->mainBeneficiary,
+            default => $booking->borrower,
+        };
+
+        // - Le devis tel qu'il serait après une resynchronisation.
+        $organization = Config::get('organization');
+        $resynced = (clone $this)->fill([
+            // - Vendeur.
+            'seller_legal_name' => $organization['name'],
+            'seller_registration_id' => $organization['registrationId'],
+            'seller_vat_number' => (
+                !$organization['isVatExempted']
+                    ? $organization['vatNumber']
+                    : null
+            ),
+            'seller_legal_type' => $organization['legalType']?->value,
+            'seller_share_capital' => $organization['shareCapital'],
+            'seller_activity_code' => $organization['activityCode'],
+            'seller_trade_registry_city' => $organization['tradeRegistryCity'],
+            'seller_street' => $organization['street'][0] ?? null,
+            'seller_additional_street' => $organization['street'][1] ?? null,
+            'seller_postal_code' => $organization['postalCode'],
+            'seller_administrative_area' => $organization['administrativeArea'],
+            'seller_locality' => $organization['locality'],
+            'seller_country' => $organization['country'],
+            'seller_email' => $organization['email'],
+            'seller_phone' => $organization['phone'],
+
+            // - Acheteur.
+            'buyer_type' => $buyer->getBuyerType()->value,
+            'buyer_reference' => $buyer->reference,
+            'buyer_legal_name' => $buyer->getBuyerLegalName(),
+            'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+            'buyer_is_association' => $buyer->isBuyerAssociation(),
+            'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
+            'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+            'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
+            'buyer_vat_number' => $buyer->getBuyerVatNumber(),
+            'buyer_service_code' => $buyer->getBuyerServiceCode(),
+            'buyer_first_name' => $buyer->getBuyerFirstName(),
+            'buyer_last_name' => $buyer->getBuyerLastName(),
+            'buyer_street' => $buyer->getBuyerAddress()->getAddressLine1(),
+            'buyer_additional_street' => $buyer->getBuyerAddress()->getAddressLine2(),
+            'buyer_postal_code' => $buyer->getBuyerAddress()->getPostalCode(),
+            'buyer_administrative_area' => $buyer->getBuyerAddress()->getAdministrativeArea(),
+            'buyer_locality' => $buyer->getBuyerAddress()->getLocality(),
+            'buyer_country' => $buyer->getBuyerAddress()->getCountry(),
+            'buyer_email' => $buyer->getBuyerEmail(),
+            'buyer_phone' => $buyer->getBuyerPhone(),
+
+            'is_vat_due_on_invoice' => $organization['isVatDueOnInvoice'] ?? false,
+        ]);
+        $resynced->buyer()->associate($buyer);
+
+        // - Sans booking lié, le régime de taxe global est celui de l'organisation.
+        if ($booking === null) {
+            $isVatExempted = (bool) ($organization['isVatExempted'] ?? false);
+            $hasGlobalExemptionReason = (
+                ($organization['vatExemptionCode'] ?? null) !== null ||
+                ($organization['vatExemptionReason'] ?? null) !== null
+            );
+            $resynced->fill([
+                'global_tax_regime' => !$isVatExempted ? null : (
+                    $hasGlobalExemptionReason
+                        ? TaxRegime::EXEMPTED->value
+                        : TaxRegime::OUT_OF_SCOPE->value
+                ),
+                'global_tax_exemption_code' => $isVatExempted
+                    ? ($organization['vatExemptionCode']?->value ?? null)
+                    : null,
+                'global_tax_exemption_reason' => $isVatExempted
+                    ? ($organization['vatExemptionReason'] ?? null)
+                    : null,
+            ]);
+            return $resynced->isDirty();
+        }
+
+        $i18n = new I18n($this->lang);
+        $resynced->fill([
+            // - Booking.
+            'booking_title' => $booking instanceof Event ? $booking->title : null,
+            'booking_reference' => $booking->reference,
+            'booking_period' => $booking->operation_period,
+
+            // - Remise.
+            'global_discount_rate' => !empty($booking->global_discount_breakdown)
+                ? $booking->global_discount_rate
+                : Decimal::zero(),
+
+            // - Régime de taxe global.
+            'global_tax_regime' => $booking->global_tax_regime,
+            'global_tax_exemption_code' => $booking->global_tax_exemption_code,
+            'global_tax_exemption_reason' => $booking->global_tax_exemption_reason,
+
+            'total_replacement' => $booking->total_replacement,
+            'currency' => $booking->currency,
+
+            // - Métadonnées.
+            'metadata' => (static function () use ($booking, $i18n) {
+                $properties = $booking->totalisable_properties
+                    ->map(static fn (Property $property) => (
+                        $property->serialize(Property::SERIALIZE_SUMMARY)
+                    ))
+                    ->values();
+
+                if (!$booking->total_weight->isZero()) {
+                    $properties->prepend([
+                        'name' => $i18n->translate('weight'),
+                        'type' => CustomFieldType::FLOAT->value,
+                        'value' => $booking->total_weight->toFloat(),
+                        'unit' => Config::get('measurementUnits.materials.weight')->value,
+                    ]);
+                }
+
+                return compact('properties');
+            })(),
+        ]);
+        if ($resynced->isDirty()) {
+            return true;
+        }
+
+        // - Matériel et lignes additionnelles: ceux du devis doivent
+        //   correspondre, dans l'ordre, à ceux du booking.
+        $hasSameContent = static fn (Collection $lines, CoreCollection $data): bool => (
+            $lines->count() === $data->count() &&
+            $lines->values()->every(
+                static function (EstimateMaterial|EstimateExtra $line, int $index) use ($data) {
+                    $resyncedLine = (clone $line)->fill($data->get($index));
+
+                    // - Le détail des taxes est comparé tel qu'il est lu,
+                    //   son format brut pouvant varier selon la source.
+                    return (
+                        empty(Arr::except($resyncedLine->getDirty(), ['taxes'])) &&
+                        // phpcs:ignore SlevomatCodingStandard.Operators.DisallowEqualOperators
+                        $line->taxes == $resyncedLine->taxes
+                    );
+                },
+            )
+        );
+
+        $materialsData = $booking->materials->toBase()
+            ->map(static fn (EventMaterial $material) => [
+                'material_id' => $material->material_id,
+                'name' => $material->name,
+                'reference' => $material->reference,
+                'description' => $material->description,
+                'quantity' => $material->quantity,
+                'unit_price' => $material->unit_price,
+                'degressive_rate' => $material->degressive_rate,
+                'unit_price_period' => $material->unit_price_period,
+                'total_without_discount' => $material->total_without_discount,
+                'discount_rate' => $material->discount_rate,
+                'total_discount' => $material->total_discount,
+                'total_without_taxes' => $material->total_without_taxes,
+                'tax_regime' => $material->tax_regime,
+                'tax_exemption_code' => $material->tax_exemption_code,
+                'tax_id' => $material->tax_id,
+                'taxes' => $material->taxes,
+                'unit_replacement_price' => $material->unit_replacement_price,
+                'total_replacement_price' => $material->total_replacement_price,
+                'is_hidden_on_bill' => $material->is_hidden_on_bill,
+            ])
+            ->values();
+
+        $extrasData = $booking->extras->toBase()
+            ->map(static fn (EventExtra $extra) => [
+                'is_service' => $extra->is_service,
+                'description' => $extra->description,
+                'quantity' => $extra->quantity,
+                'unit_price' => $extra->unit_price,
+                'discount_rate' => $extra->discount_rate,
+                'tax_regime' => $extra->tax_regime,
+                'tax_exemption_code' => $extra->tax_exemption_code,
+                'tax_id' => $extra->tax_id,
+                'taxes' => $extra->taxes,
+            ])
+            ->values();
+
+        return (
+            !$hasSameContent($this->materials, $materialsData) ||
+            !$hasSameContent($this->extras, $extrasData)
+        );
+    }
+
+    protected function getIsObsoleteAttribute(): bool
     {
         if (!$this->is_draft) {
             return false;
@@ -1782,7 +2317,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $dueDate->isBefore($today);
     }
 
-    public function getSellerAddressAttribute(): Address
+    protected function getSellerAddressAttribute(): Address
     {
         return (new Address($this->seller_country))
             ->withAddressLine1($this->seller_street)
@@ -1792,7 +2327,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->withLocality($this->seller_locality);
     }
 
-    public function getBuyerFullNameAttribute(): string|null
+    protected function getBuyerFullNameAttribute(): string|null
     {
         if ($this->buyer_first_name === null && $this->buyer_last_name === null) {
             return null;
@@ -1800,7 +2335,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return implode(' ', array_filter([$this->buyer_first_name, $this->buyer_last_name]));
     }
 
-    public function getBuyerAddressAttribute(): Address
+    protected function getBuyerAddressAttribute(): Address
     {
         return (new Address($this->buyer_country))
             ->withAddressLine1($this->buyer_street)
@@ -1810,7 +2345,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->withLocality($this->buyer_locality);
     }
 
-    public function getBookingPeriodAttribute(): Period|null
+    protected function getBookingPeriodAttribute(): Period|null
     {
         if ($this->booking_start_date === null || $this->booking_end_date === null) {
             return null;
@@ -1824,37 +2359,59 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
     }
 
     /** @return Collection<array-key, Invoice> */
-    public function getRelatedInvoicesAttribute(): Collection
+    protected function getRelatedInvoicesAttribute(): Collection
     {
         return $this->getRelationValue('relatedInvoices');
     }
 
     /** @return Collection<array-key, EstimateMaterial> */
-    public function getMaterialsAttribute(): Collection
+    protected function getMaterialsAttribute(): Collection
     {
         return $this->getRelationValue('materials');
     }
 
     /** @return Collection<array-key, EstimateExtra> */
-    public function getExtrasAttribute(): Collection
+    protected function getExtrasAttribute(): Collection
     {
         return $this->getRelationValue('extras');
     }
 
+    protected function getGlobalDiscountBaseAttribute(): Decimal
+    {
+        return (new CoreCollection())
+            ->concat($this->materials)
+            ->concat($this->extras)
+            ->reduce(
+                static fn (Decimal $total, EstimateMaterial|EstimateExtra $line) => (
+                    // - Les lignes négatives ne sont pas remisées.
+                    $total->plus(Decimal::max($line->total_without_taxes, 0))
+                ),
+                Decimal::zero(),
+            )
+            ->toScale(2, RoundingMode::UNNECESSARY);
+    }
+
     /** @return list<DiscountData> */
-    public function getGlobalDiscountBreakdownAttribute(mixed $value): array
+    protected function getGlobalDiscountBreakdownAttribute(mixed $value): array
     {
         $breakdown = $this->castAttribute('global_discount_breakdown', $value);
         if ($breakdown === null) {
             return [];
         }
 
+        $normalizeTax = static fn (array $tax): array => (
+            $tax['type'] !== TaxRegime::STANDARD->value ? $tax : (
+                array_merge($tax, [
+                    'value' => Decimal::of($tax['value'])->toScale(3),
+                ])
+            )
+        );
+
         return array_map(
-            static function (array $item) {
-                $tax = $item['tax'];
-                if ($tax['type'] === TaxRegime::STANDARD->value) {
-                    $tax['value'] = Decimal::of($tax['value'])->toScale(3);
-                }
+            static function (array $item) use ($normalizeTax) {
+                $tax = Arr::isList($item['tax'])
+                    ? array_map($normalizeTax, $item['tax'])
+                    : $normalizeTax($item['tax']);
 
                 return [
                     'base' => Decimal::of($item['base'])->toScale(2),
@@ -1867,8 +2424,33 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
+    /** @return TaxBreakdown|null */
+    protected function getGlobalTaxBreakdownAttribute(mixed $value): array|null
+    {
+        // - Seul la présence d'un régime global autorise un breakdown de taxe global.
+        if ($this->global_tax_regime === null) {
+            return null;
+        }
+
+        $breakdown = $this->castAttribute('global_tax_breakdown', $value);
+        if ($breakdown === null) {
+            return null;
+        }
+
+        return [
+            'service' => [
+                'base' => Decimal::of($breakdown['service']['base'] ?? 0)->toScale(2),
+                'total' => Decimal::of($breakdown['service']['total'] ?? 0)->toScale(2),
+            ],
+            'goods' => [
+                'base' => Decimal::of($breakdown['goods']['base'] ?? 0)->toScale(2),
+                'total' => Decimal::of($breakdown['goods']['total'] ?? 0)->toScale(2),
+            ],
+        ];
+    }
+
     /** @return list<TaxData>|null */
-    public function getTotalTaxesAttribute(mixed $value): array|null
+    protected function getTotalTaxesAttribute(mixed $value): array|null
     {
         // - Seul l'absence de régime global autorise les taxes par ligne.
         if ($this->global_tax_regime !== null) {
@@ -1894,6 +2476,18 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 if (array_key_exists('base', $tax)) {
                     $normalizedValues['base'] = Decimal::of($tax['base'])->toScale(2);
                 }
+                if (array_key_exists('breakdown', $tax)) {
+                    $normalizedValues['breakdown'] = [
+                        'service' => [
+                            'base' => Decimal::of($tax['breakdown']['service']['base'] ?? 0)->toScale(2),
+                            'total' => Decimal::of($tax['breakdown']['service']['total'] ?? 0)->toScale(2),
+                        ],
+                        'goods' => [
+                            'base' => Decimal::of($tax['breakdown']['goods']['base'] ?? 0)->toScale(2),
+                            'total' => Decimal::of($tax['breakdown']['goods']['total'] ?? 0)->toScale(2),
+                        ],
+                    ];
+                }
                 if ($type === TaxRegime::STANDARD) {
                     $normalizedValues = array_merge($normalizedValues, [
                         'value' => Decimal::of($tax['value'])
@@ -1908,18 +2502,18 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function getMetadataAttribute(mixed $value): array
+    protected function getMetadataAttribute(mixed $value): array
     {
         return $this->castAttribute('metadata', $value) ?? [];
     }
 
     /** @return CoreCollection<array-key, Property> */
-    public function getTotalisablePropertiesAttribute(): CoreCollection
+    protected function getTotalisablePropertiesAttribute(): CoreCollection
     {
         return new CoreCollection($this->metadata['properties'] ?? []);
     }
 
-    public function getIsUsedAttribute(): bool
+    protected function getIsUsedAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -1927,7 +2521,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $this->related_invoices->isNotEmpty();
     }
 
-    public function getHasFinalInvoiceAttribute(): bool
+    protected function getHasFinalInvoiceAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -1936,9 +2530,27 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return $this->related_invoices->contains(
             static fn (Invoice $invoice) => (
                 !$invoice->is_prepayment &&
-                !$invoice->is_credit_note &&
+                !$invoice->is_cancellation &&
                 !$invoice->is_cancelled
             ),
+        );
+    }
+
+    protected function getWillReportInvoiceAttribute(): bool
+    {
+        $sellerCountry = $this->seller_country;
+        $willBeReportable = $sellerCountry->mustReportInvoice($this);
+        $hasExternalInvoiceReporting = $sellerCountry->hasExternalInvoiceReporting($this);
+
+        // - La facture qui sera générée à partir de ce devis va
+        //   t'elle être enrôlée au reporting à sa finalisation. Celle dont
+        //   le dépôt échappe à Loxya reste à la charge de l'organisation.
+        return (
+            $this->format >= BillingFormat::V3->value
+            && isFeatureEnabled(Feature::EINVOICING)
+            && $willBeReportable
+            && !$hasExternalInvoiceReporting
+            && Config::hasSubscription()
         );
     }
 
@@ -1977,11 +2589,41 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             : null;
     }
 
+    public function getBuyerAssociationIdentifier(): string|null
+    {
+        if ($this->getBuyerType() !== LegalEntityType::COMPANY) {
+            return null;
+        }
+
+        return $this->isBuyerAssociation()
+            ? $this->buyer_association_identifier
+            : null;
+    }
+
     public function isBuyerPublicEntity(): bool
     {
         return $this->getBuyerType() === LegalEntityType::COMPANY
             ? $this->buyer_is_public_entity
             : false;
+    }
+
+    public function isBuyerAssociation(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? $this->buyer_is_association
+            : false;
+    }
+
+    public function isBuyerUnregistered(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? $this->buyer_is_unregistered
+            : false;
+    }
+
+    public function isBuyerVatExempted(): bool
+    {
+        return $this->buyer_vat_number === null;
     }
 
     public function getBuyerVatNumber(): string|null
@@ -2194,10 +2836,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                             if (!$isAInGroup || !$isBInGroup) {
                                 return $isAInGroup ? 1 : -1;
                             }
-                            return strcasecmp($a['name'], $b['name']);
+                            return Str::compare($a['name'], $b['name']);
                         }
                     }
-                    return strcasecmp($a['name'], $b['name']);
+                    return Str::compare($a['name'], $b['name']);
                 })
                 ->values()
                 ->all();
@@ -2269,8 +2911,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                     : $this->buyer_full_name
             ),
             'isCompany' => $buyerIsCompany,
+            'isAssociation' => $this->buyer_is_association,
             'isSameVatArea' => $sellerCountry->isSameVatArea($buyerCountry),
             'identifier' => $this->buyer_registration_id,
+            'associationIdentifier' => $this->buyer_association_identifier,
             'vatNumber' => $this->buyer_vat_number,
             'address' => $this->buyer_address,
             'country' => $buyerCountry,
@@ -2283,7 +2927,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ),
         ];
 
-        // - Booking lié au devis (événement ou réservation).
+        // - Booking lié au devis (événement).
         $booking = null;
         if ($this->booking_type !== null) {
             $booking = [
@@ -2500,19 +3144,30 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                         continue;
                     }
 
-                    if ($method === PaymentMethod::TRANSFER) {
-                        if (is_array($methodConfig) && !empty($methodConfig['iban'])) {
-                            $bankTransferData = [
-                                'iban' => $methodConfig['iban'],
-                                'bic' => $methodConfig['bic'] ?? null,
-                                'holder' => $methodConfig['holder'] ?? $this->seller_legal_name,
-                            ];
-                        }
+                    if ($method === PaymentMethod::TRANSFER && !empty($methodConfig['iban'] ?? null)) {
+                        $bankTransferData = [
+                            'iban' => $methodConfig['iban'],
+                            'bic' => $methodConfig['bic'] ?? null,
+                            'bank' => $methodConfig['bank'] ?? null,
+                            'holder' => $methodConfig['holder'] ?? $this->seller_legal_name,
+                        ];
                     }
                     $paymentMethods[] = $method;
                 }
             }
         }
+
+        //
+        // - Remise globale / Déductions
+        //
+
+        $globalDiscountBase = $this->global_discount_base;
+        $totalDeductions = $this->total_without_global_discount
+            ->minus($globalDiscountBase)
+            ->toScale(2, RoundingMode::UNNECESSARY);
+
+        $hasDeductions = !$totalDeductions->isZero();
+        $hasGlobalDiscount = !$this->total_global_discount->isZero();
 
         //
         // - Mentions légales
@@ -2575,10 +3230,13 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             'taxFootnotes' => $taxFootnotes,
             'hasLineDiscount' => $hasLineDiscount,
             'totalReplacement' => $this->total_replacement,
-            'hasGlobalDiscount' => !$this->total_global_discount->isZero(),
+            'hasDeductions' => $hasDeductions,
+            'hasGlobalDiscount' => $hasGlobalDiscount,
             'globalDiscountRate' => $this->global_discount_rate,
+            'globalDiscountBase' => $globalDiscountBase,
             'totalWithoutGlobalDiscount' => $this->total_without_global_discount,
             'totalGlobalDiscount' => $this->total_global_discount,
+            'totalDeductions' => $totalDeductions,
             'totalWithoutTaxes' => $this->total_without_taxes,
             'totalTaxes' => $totalTaxes,
             'totalTaxesAmount' => $totalTaxesAmount,
@@ -2630,6 +3288,832 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         });
     }
 
+    /**
+     * Modifie un devis.
+     *
+     * @param array            $data   Les nouvelles données du devis.
+     * @param Beneficiary|null $buyer  Le nouvel acheteur (uniquement pris en compte pour
+     *                                 un devis sans booking lié, sinon il est conservé).
+     * @param EstimateResync   $resync Le mode de resynchronisation du devis.
+     *
+     * @return static Le devis, modifié.
+     */
+    public function edit(array $data, ?Beneficiary $buyer = null, EstimateResync $resync = EstimateResync::NONE): static
+    {
+        $organization = Config::get('organization');
+
+        if (!$this->is_draft) {
+            throw new \DomainException("Only draft estimates can be edited.");
+        }
+
+        if (!$this->is_editable) {
+            throw new \DomainException("The estimate can no longer be edited.");
+        }
+
+        $booking = null;
+        if ($this->is_standalone) {
+            $buyer ??= $this->buyer;
+            $shouldResync = (
+                $this->buyer_id !== $buyer->id ||
+                $resync !== EstimateResync::NONE
+            );
+        } else {
+            $buyer = $this->buyer;
+            $booking = $this->booking;
+            $shouldResync = $resync !== EstimateResync::NONE;
+            if ($shouldResync) {
+                $isBookingTrashed = $booking instanceof Event && $booking->trashed();
+                Assert::true($booking !== null && !$isBookingTrashed, (
+                    "The booking linked to the estimate no longer exists."
+                ));
+                Assert::true($booking->is_billable, (
+                    "The booking linked to the estimate is no longer billable."
+                ));
+
+                $buyer = $booking->mainBeneficiary;
+
+                Assert::notNull($buyer, (
+                    "The estimate cannot be resynchronized: the " .
+                    "beneficiary of its booking is missing."
+                ));
+            }
+        }
+        Assert::true(!$shouldResync || (!$buyer->trashed() && $buyer->is_estimable), (
+            "The estimate cannot be resynchronized: its buyer has been deleted or is incomplete."
+        ));
+
+        $shouldSyncBookingExtras = $booking !== null && $resync === EstimateResync::FULL;
+        Assert::true(!$shouldSyncBookingExtras || $booking->is_editable, (
+            "The booking linked to the estimate cannot be resynchronized: it's no longer editable."
+        ));
+
+        // - Validation de la structure des données.
+        $amountCheck = static function (mixed $value): bool {
+            if (!V::floatVal()->validate($value)) {
+                return false;
+            }
+            $value = Decimal::of($value);
+            return (
+                $value->isGreaterThan(-1_000_000_000_000) &&
+                $value->isLessThan(1_000_000_000_000) &&
+                $value->getScale() <= 2
+            );
+        };
+        $rateCheck = static function (mixed $value, int $precision = 4): bool {
+            if (!V::floatVal()->validate($value)) {
+                return false;
+            }
+            $value = Decimal::of($value);
+            return (
+                $value->isGreaterThanOrEqualTo(0) &&
+                $value->isLessThanOrEqualTo(100) &&
+                $value->getScale() <= $precision
+            );
+        };
+        $schema = V::schemaStrict(
+            new Rule\Key('lang', null, false),
+            new Rule\Key('due_date', null, false),
+            new Rule\Key('lines', (
+                ($this->is_standalone ? V::arrayType()->notEmpty() : V::arrayType())->each(V::schemaStrict(
+                    new Rule\Key('uuid', V::uuid()),
+                    new Rule\Key('is_service', V::boolType()),
+                    new Rule\Key('description'),
+                    new Rule\Key('quantity', V::intVal()->min(1)),
+                    new Rule\Key('unit_price', V::custom($amountCheck)),
+                    new Rule\Key('discount_rate', V::custom($rateCheck)),
+                    new Rule\Key('tax_regime', V::nullable(V::enumValue(TaxRegime::class))),
+                    new Rule\Key('tax_exemption_code', V::nullable(V::custom(static fn ($value) => (
+                        V::stringType()->validate($value) &&
+                        VatExemptionCodeFactory::tryFrom($value) !== null
+                    )))),
+                    new Rule\Key('tax_id', V::nullable(V::custom(static fn ($value) => (
+                        V::intVal()->validate($value) &&
+                        Tax::includes($value)
+                    )))),
+                    new Rule\Key('taxes', ...[
+                        V::nullable(V::arrayType()->each(V::schemaStrict(
+                            new Rule\Key('name', V::notEmpty()->length(1, 30), false),
+                            new Rule\Key('value', V::custom($rateCheck, 3)),
+                        ))),
+                        false,
+                    ]),
+                ))
+            )),
+            new Rule\Key('global_discount_rate', V::custom($rateCheck)),
+            new Rule\Key('special_mentions', null, false),
+        );
+        $schema->assert($data, true);
+
+        // - Régime de taxe global.
+        if ($this->is_standalone && $shouldResync) {
+            $isVatExempted = (bool) ($organization['isVatExempted'] ?? false);
+            $hasGlobalExemptionReason = (
+                ($organization['vatExemptionCode'] ?? null) !== null ||
+                ($organization['vatExemptionReason'] ?? null) !== null
+            );
+            $globalTaxRegime = !$isVatExempted ? null : (
+                $hasGlobalExemptionReason
+                    ? TaxRegime::EXEMPTED->value
+                    : TaxRegime::OUT_OF_SCOPE->value
+            );
+            $globalTaxExemptionCode = $isVatExempted
+                ? ($organization['vatExemptionCode']?->value ?? null)
+                : null;
+            $globalTaxExemptionReason = $isVatExempted
+                ? ($organization['vatExemptionReason'] ?? null)
+                : null;
+        } else {
+            $source = !$this->is_standalone && $shouldResync ? $booking : $this;
+
+            $globalTaxRegime = $source->global_tax_regime;
+            $globalTaxExemptionCode = $source->global_tax_exemption_code;
+            $globalTaxExemptionReason = $source->global_tax_exemption_reason;
+        }
+
+        // - Matériel du devis: celui figé dans le devis, ou
+        //   celui du booking en cas de resynchronisation.
+        $materials = $shouldResync && $booking !== null
+            ? $booking->materials
+            : $this->materials;
+
+        $materialsData = $materials->toBase()->map(
+            static fn (EstimateMaterial|EventMaterial $material) => [
+                'material_id' => $material->material_id,
+                'name' => $material->name,
+                'reference' => $material->reference,
+                'description' => $material->description,
+                'quantity' => $material->quantity,
+                'unit_price' => $material->unit_price,
+                'degressive_rate' => $material->degressive_rate,
+                'unit_price_period' => $material->unit_price_period,
+                'total_without_discount' => $material->total_without_discount,
+                'discount_rate' => $material->discount_rate,
+                'total_discount' => $material->total_discount,
+                'total_without_taxes' => $material->total_without_taxes,
+                'tax_regime' => $material->tax_regime,
+                'tax_exemption_code' => $material->tax_exemption_code,
+                'tax_id' => $material->tax_id,
+                'taxes' => $material->taxes,
+                'unit_replacement_price' => $material->unit_replacement_price,
+                'total_replacement_price' => $material->total_replacement_price,
+                'is_hidden_on_bill' => $material->is_hidden_on_bill,
+            ],
+        );
+
+        // - Lignes additionnelles du devis.
+        $savedExtras = $this->extras->keyBy('uuid');
+        $extrasData = collect($data['lines'])->map(
+            static function (array $datum) use ($globalTaxRegime, $savedExtras): array {
+                $savedExtra = $savedExtras->get($datum['uuid']);
+
+                $totalWithoutDiscount = Decimal::of($datum['unit_price'])
+                    ->multipliedBy((int) $datum['quantity'])
+                    ->toScale(2, RoundingMode::HALF_UP);
+
+                $totalDiscount = $totalWithoutDiscount
+                    ->multipliedBy(Decimal::of($datum['discount_rate'])->dividedBy(100, 6))
+                    ->toScale(2, RoundingMode::HALF_UP);
+
+                $totalWithoutTaxes = $totalWithoutDiscount
+                    ->minus($totalDiscount)
+                    ->toScale(2, RoundingMode::UNNECESSARY);
+
+                // - Détails des taxes.
+                $hasTaxChanged = (
+                    $datum['tax_regime'] !== $savedExtra?->tax_regime ||
+                    $datum['tax_id'] !== $savedExtra?->tax_id
+                );
+                if (array_key_exists('taxes', $datum)) {
+                    $taxes = $datum['taxes'] === null ? null : (
+                        array_map(
+                            static fn (array $tax) => array_replace($tax, [
+                                'value' => Decimal::of($tax['value']),
+                            ]),
+                            $datum['taxes'],
+                        )
+                    );
+
+                // - S'il y a une exemption globale, pas de taxes par ligne.
+                } elseif ($globalTaxRegime !== null) {
+                    $taxes = null;
+
+                // - Si la taxe d'une ligne existante n'a pas changé, on garde son détail figé.
+                } elseif ($savedExtra !== null && !$hasTaxChanged) {
+                    $taxes = $savedExtra->taxes;
+                } elseif ($datum['tax_regime'] === TaxRegime::STANDARD->value) {
+                    $taxes = $datum['tax_id'] !== null
+                        ? Tax::find($datum['tax_id'])?->asFlatArray()
+                        : null;
+                } else {
+                    $taxes = null;
+                }
+
+                return array_replace($datum, [
+                    'uuid' => $savedExtra !== null ? $datum['uuid'] : Str::rawUuid(),
+                    'total_without_discount' => $totalWithoutDiscount,
+                    'total_discount' => $totalDiscount,
+                    'total_without_taxes' => $totalWithoutTaxes,
+                    'taxes' => $taxes,
+                ]);
+            },
+        );
+
+        $linesData = $materialsData
+            ->reject(static fn (array $material) => (
+                $material['is_hidden_on_bill'] &&
+                $material['unit_price']->isZero() &&
+                $material['total_without_taxes']->isZero()
+            ))
+            ->map(static fn (array $material) => (
+                array_replace($material, ['is_service' => true])
+            ))
+            ->concat($extrasData);
+
+        if ($linesData->isEmpty()) {
+            throw new ValidationsException(['lines' => __('mandatory-field')]);
+        }
+
+        $totalWithoutGlobalDiscount = $linesData
+            ->reduce(
+                static fn (Decimal $currentTotal, array $line) => (
+                    // NOTE: On prend bien ici le total AVEC remise de chaque ligne car
+                    //       cet attribut retourne le total sans remise GLOBALE uniquement.
+                    $currentTotal->plus($line['total_without_taxes'])
+                ),
+                Decimal::zero(),
+            )
+            ->toScale(2, RoundingMode::UNNECESSARY);
+
+        $globalDiscountRate = Decimal::of($data['global_discount_rate']);
+        if ($globalTaxRegime !== null) {
+            // - Base de la remise globale.
+            $globalDiscountBase = $linesData
+                ->reduce(
+                    static fn (Decimal $currentTotal, array $line) => (
+                        // - Pas de remise sur une ligne négative.
+                        $currentTotal->plus(Decimal::max($line['total_without_taxes'], 0))
+                    ),
+                    Decimal::zero(),
+                )
+                ->toScale(2, RoundingMode::UNNECESSARY);
+
+            if ($globalDiscountBase->isLessThanOrEqualTo(0) || $globalDiscountRate->isZero()) {
+                $globalDiscountBreakdown = [];
+            } else {
+                $globalDiscountValue = $globalDiscountBase
+                    ->multipliedBy($globalDiscountRate->dividedBy(100, 6))
+                    ->toScale(2, RoundingMode::HALF_UP);
+
+                $globalDiscountTotal = $globalDiscountBase
+                    ->minus($globalDiscountValue)
+                    ->toScale(2, RoundingMode::UNNECESSARY);
+
+                $globalDiscountBreakdown = [[
+                    'base' => $globalDiscountBase,
+                    'value' => $globalDiscountValue,
+                    'total' => $globalDiscountTotal,
+                    'tax' => [
+                        'type' => $globalTaxRegime,
+                        'reason' => $globalTaxExemptionCode !== null
+                            ? [$globalTaxExemptionCode]
+                            : [],
+                    ],
+                ]];
+            }
+            $totalTaxes = null;
+        } else {
+            $buildBreakdown = static function (bool $raw) use ($linesData, $globalDiscountRate): array {
+                if (!$raw && $globalDiscountRate->isZero()) {
+                    return [];
+                }
+                $globalDiscountRateRatio = $globalDiscountRate->dividedBy(100, 6);
+
+                $groups = [];
+                foreach ($linesData as $line) {
+                    $isService = $line['is_service'];
+                    $isDeduction = $line['total_without_taxes']->isNegative();
+
+                    // - Pas de remise sur une ligne négative.
+                    if (!$raw && $line['total_without_taxes']->isLessThanOrEqualTo(0)) {
+                        continue;
+                    }
+
+                    //
+                    // -- Discount breakdown
+                    //
+
+                    $taxes = collect($line['taxes'] ?? [])
+                        ->sort(static fn ($a, $b) => (
+                            Decimal::of($a['value'])->compareTo($b['value'])
+                        ))
+                        ->values()
+                        ->all();
+
+                    // - Exemptions "explicites" ou la ligne n'a pas de taxe à taux définie
+                    //   avec un régime standard, si c'est le cas, la remise globale s'applique
+                    //   sur une exemption.
+                    if ($line['tax_regime'] !== TaxRegime::STANDARD->value || empty($taxes)) {
+                        [$regime, $exemptionCode] = $line['tax_regime'] !== TaxRegime::STANDARD->value
+                            ? [$line['tax_regime'], $line['tax_exemption_code']]
+                            : [TaxRegime::EXEMPTED->value, null];
+
+                        // - À partir du format V4, chaque motif d'exemption a sa propre ligne de
+                        //   taxe (ventilation) ; avant, les motifs d'un même régime sont regroupés.
+                        $identifier = BillingFormat::current()->value >= BillingFormat::V4->value
+                            ? md5(serialize([$regime, $exemptionCode]))
+                            : $regime;
+
+                        if (!array_key_exists($identifier, $groups)) {
+                            $groups[$identifier] = [
+                                'base' => Decimal::zero(),
+                                'service' => Decimal::zero(),
+                                'deduction' => Decimal::zero(),
+                                'tax' => [
+                                    'type' => $regime,
+                                    'reason' => [],
+                                ],
+                            ];
+                        }
+                        $group = &$groups[$identifier];
+
+                        if ($exemptionCode !== null && !in_array($exemptionCode, $group['tax']['reason'], true)) {
+                            $group['tax']['reason'][] = $exemptionCode;
+                        }
+
+                        $group['base'] = $group['base']
+                            ->plus($line['total_without_taxes']);
+
+                        if ($isService) {
+                            $group['service'] = $group['service']
+                                ->plus($line['total_without_taxes']);
+                        }
+
+                        if ($isDeduction) {
+                            $group['deduction'] = $group['deduction']
+                                ->plus($line['total_without_taxes']);
+                        }
+
+                        continue;
+                    }
+
+                    $identifier = md5(serialize([
+                        $line['tax_regime'],
+                        ...array_map(
+                            static fn (array $tax) => [
+                                $tax['name'] ?? null,
+                                (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
+                            ],
+                            $taxes,
+                        ),
+                    ]));
+                    if (!array_key_exists($identifier, $groups)) {
+                        $groups[$identifier] = [
+                            'base' => Decimal::zero(),
+                            'service' => Decimal::zero(),
+                            'deduction' => Decimal::zero(),
+                            'tax' => count($taxes) <= 1
+                                ? array_merge(Arr::first($taxes), ['type' => $line['tax_regime']])
+                                : array_map(
+                                    static fn (array $tax) => (
+                                        array_merge($tax, ['type' => $line['tax_regime']])
+                                    ),
+                                    $taxes,
+                                ),
+                        ];
+                    }
+                    $group = &$groups[$identifier];
+
+                    $group['base'] = $group['base']
+                        ->plus($line['total_without_taxes']);
+
+                    if ($isService) {
+                        $group['service'] = $group['service']
+                            ->plus($line['total_without_taxes']);
+                    }
+
+                    if ($isDeduction) {
+                        $group['deduction'] = $group['deduction']
+                            ->plus($line['total_without_taxes']);
+                    }
+                }
+
+                $groups = collect($groups)
+                    ->map(static function (array $group) use ($globalDiscountRateRatio, $raw) {
+                        $base = $group['base']->toScale(2, RoundingMode::UNNECESSARY);
+
+                        // - On récupère la base brute en ré-integrant les déductions.
+                        //   (donc on obtient la somme des lignes positives uniquement)
+                        $rawBase = $base->minus($group['deduction']);
+
+                        $value = $rawBase
+                            ->multipliedBy($globalDiscountRateRatio)
+                            ->toScale(2, RoundingMode::HALF_UP);
+
+                        $total = $base
+                            ->minus($value)
+                            ->toScale(2, RoundingMode::UNNECESSARY);
+
+                        $result = [
+                            'base' => $base,
+                            'value' => $value,
+                            'total' => $total,
+                            'tax' => $group['tax'],
+                        ];
+
+                        // - Ventilation par nature.
+                        if ($raw) {
+                            // - On calcul la base de service en partant de son montant réel
+                            //   sur la base brute puis en ramenant sur le total après remise.
+                            $serviceBase = $rawBase->isZero() ? $total : (
+                                $total
+                                    ->multipliedBy($group['service']->minus($group['deduction']))
+                                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+                            );
+
+                            $result['breakdown'] = [
+                                'service' => $serviceBase,
+                                'goods' => $total->minus($serviceBase),
+                            ];
+                        }
+
+                        return $result;
+                    })
+                    ->sort(static fn ($a, $b) => (
+                        Decimal::of($b['value'])->compareTo($a['value'])
+                    ));
+
+                return !$raw
+                    ? $groups->values()->all()
+                    : $groups->all();
+            };
+            $globalDiscountBreakdown = $buildBreakdown(false);
+
+            $rawDiscountBreakdown = $buildBreakdown(true);
+            $rawTaxes = collect($rawDiscountBreakdown)->reduce(
+                static function (array $currentTaxes, array $group, string $groupIdentifier) {
+                    // - Exemptions.
+                    if (!Arr::isList($group['tax']) && $group['tax']['type'] !== TaxRegime::STANDARD->value) {
+                        $currentTaxes[$groupIdentifier] = [
+                            'type' => $group['tax']['type'],
+                            'reason' => $group['tax']['reason'],
+                            'base' => $group['total'],
+                            'breakdown' => $group['breakdown'],
+                        ];
+                        return $currentTaxes;
+                    }
+
+                    // - Taxes normales.
+                    $components = Arr::isList($group['tax']) ? $group['tax'] : [$group['tax']];
+                    foreach ($components as $tax) {
+                        $identifier = md5(serialize([
+                            $tax['type'],
+                            $tax['name'] ?? null,
+                            (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
+                        ]));
+                        if (!array_key_exists($identifier, $currentTaxes)) {
+                            $currentTaxes[$identifier] = array_merge($tax, [
+                                'base' => Decimal::zero()->toScale(2),
+                                'breakdown' => [
+                                    'service' => Decimal::zero()->toScale(2),
+                                    'goods' => Decimal::zero()->toScale(2),
+                                ],
+                            ]);
+                        }
+                        $currentTax = &$currentTaxes[$identifier];
+
+                        $currentTax['base'] = $currentTax['base']
+                            ->plus($group['total']);
+
+                        $currentTax['breakdown'] = [
+                            'service' => $currentTax['breakdown']['service']
+                                ->plus($group['breakdown']['service']),
+                            'goods' => $currentTax['breakdown']['goods']
+                                ->plus($group['breakdown']['goods']),
+                        ];
+                    }
+
+                    return $currentTaxes;
+                },
+                [],
+            );
+
+            $totalTaxes = collect($rawTaxes)
+                ->map(static function (array $rawTax) {
+                    if ($rawTax['type'] === TaxRegime::STANDARD->value) {
+                        $rawTax['total'] = $rawTax['base']
+                            ->multipliedBy(Decimal::of($rawTax['value'])->dividedBy(100, 5))
+                            ->toScale(2, RoundingMode::HALF_UP);
+                    }
+                    $total = $rawTax['total'] ?? Decimal::zero()->toScale(2);
+
+                    // - Ventilation par nature.
+                    $serviceTotal = $rawTax['base']->isZero() ? $total : (
+                        $total
+                            ->multipliedBy($rawTax['breakdown']['service'])
+                            ->dividedBy($rawTax['base'], 2, RoundingMode::HALF_UP)
+                    );
+                    $rawTax['breakdown'] = [
+                        'service' => [
+                            'base' => $rawTax['breakdown']['service'],
+                            'total' => $serviceTotal,
+                        ],
+                        'goods' => [
+                            'base' => $rawTax['breakdown']['goods'],
+                            'total' => $total->minus($serviceTotal),
+                        ],
+                    ];
+
+                    return $rawTax;
+                })
+                ->sort(static function ($a, $b) {
+                    $aIsExemption = $a['type'] !== TaxRegime::STANDARD->value;
+                    $bIsExemption = $b['type'] !== TaxRegime::STANDARD->value;
+                    if ($aIsExemption || $bIsExemption) {
+                        if ($aIsExemption xor $bIsExemption) {
+                            return $aIsExemption ? 1 : -1;
+                        }
+
+                        // - Type.
+                        $typeComparison = $a['type'] <=> $b['type'];
+                        if ($typeComparison !== 0) {
+                            return $typeComparison;
+                        }
+
+                        // - Raison d'exemption.
+                        $aReason = collect($a['reason'] ?? [])->sort()->implode(',');
+                        $bReason = collect($b['reason'] ?? [])->sort()->implode(',');
+                        return $aReason <=> $bReason;
+                    }
+
+                    $result = Str::compare($a['name'] ?? '', $b['name'] ?? '', strict: true);
+                    return $result === 0
+                        ? Decimal::of($b['value'])->compareTo($a['value'])
+                        : $result;
+                })
+                ->values()
+                ->all();
+        }
+
+        // - Si la ventilation de remise globale est vide c'est qu'on n'a pas
+        //   pu ajouter cette remise (e.g. aucune ligne positive), la remise est
+        //   donc sans objet : On ramène donc le taux à 0.
+        if (empty($globalDiscountBreakdown)) {
+            $globalDiscountRate = Decimal::zero();
+        }
+
+        $totalGlobalDiscount = collect($globalDiscountBreakdown)
+            ->reduce(
+                static fn (Decimal $total, array $item) => (
+                    $total->plus($item['value'])
+                ),
+                Decimal::zero(),
+            )
+            ->toScale(2, RoundingMode::UNNECESSARY);
+
+        $totalWithoutTaxes = $totalWithoutGlobalDiscount
+            ->minus($totalGlobalDiscount)
+            ->toScale(2, RoundingMode::UNNECESSARY);
+
+        // - Ventilation par nature d'un régime global.
+        $globalTaxBreakdown = null;
+        if ($globalTaxRegime !== null) {
+            $nature = [
+                'base' => Decimal::zero(),
+                'service' => Decimal::zero(),
+                'deduction' => Decimal::zero(),
+            ];
+            foreach ($linesData as $line) {
+                $isService = $line['is_service'];
+                $isDeduction = $line['total_without_taxes']->isNegative();
+
+                $nature['base'] = $nature['base']
+                    ->plus($line['total_without_taxes']);
+
+                if ($isService) {
+                    $nature['service'] = $nature['service']
+                        ->plus($line['total_without_taxes']);
+                }
+
+                if ($isDeduction) {
+                    $nature['deduction'] = $nature['deduction']
+                        ->plus($line['total_without_taxes']);
+                }
+            }
+
+            // - On récupère la base brute en ré-integrant les déductions.
+            //   (donc on obtient la somme des lignes positives uniquement)
+            $rawBase = $nature['base']->minus($nature['deduction']);
+
+            $totalBase = $totalWithoutTaxes;
+            $serviceBase = $rawBase->isZero() ? $totalBase : (
+                $totalBase
+                    ->multipliedBy($nature['service']->minus($nature['deduction']))
+                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+            );
+            $goodsBase = $totalBase->minus($serviceBase);
+            $globalTaxBreakdown = [
+                'service' => [
+                    'base' => $serviceBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+                'goods' => [
+                    'base' => $goodsBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+            ];
+        }
+
+        $totalWithTaxes = collect($totalTaxes ?? [])
+            ->reduce(
+                static fn (Decimal $current, array $tax) => (
+                    $tax['type'] === TaxRegime::STANDARD->value
+                        ? $current->plus($tax['total'])
+                        : $current
+                ),
+                $totalWithoutTaxes,
+            )
+            ->toScale(2, RoundingMode::HALF_UP);
+
+        return dbTransaction(function () use (
+            $buyer,
+            $organization,
+            $data,
+            $booking,
+            $shouldResync,
+            $shouldSyncBookingExtras,
+            $materialsData,
+            $extrasData,
+            $globalDiscountRate,
+            $globalTaxRegime,
+            $globalTaxExemptionCode,
+            $globalTaxExemptionReason,
+            $globalTaxBreakdown,
+            $totalWithoutGlobalDiscount,
+            $globalDiscountBreakdown,
+            $totalGlobalDiscount,
+            $totalWithoutTaxes,
+            $totalTaxes,
+            $totalWithTaxes,
+        ) {
+            if ($shouldSyncBookingExtras) {
+                try {
+                    $booking->syncExtras($data['lines']);
+                } catch (ValidationsException $e) {
+                    throw new ValidationsException(['lines' => $e->getValidationErrors()]);
+                }
+            }
+
+            $this->fill([
+                'due_date' => $data['due_date'] ?? null,
+
+                // - Remise.
+                'total_without_global_discount' => $totalWithoutGlobalDiscount,
+                'global_discount_rate' => $globalDiscountRate,
+                'global_discount_breakdown' => $globalDiscountBreakdown,
+                'total_global_discount' => $totalGlobalDiscount,
+
+                // - Régime de taxe global.
+                'global_tax_regime' => $globalTaxRegime,
+                'global_tax_exemption_code' => $globalTaxExemptionCode,
+                'global_tax_exemption_reason' => $globalTaxExemptionReason,
+                'global_tax_breakdown' => $globalTaxBreakdown,
+
+                // - Totaux.
+                'total_without_taxes' => $totalWithoutTaxes,
+                'total_taxes' => $totalTaxes,
+                'total_with_taxes' => $totalWithTaxes,
+
+                'special_mentions' => $data['special_mentions'] ?? null,
+                'lang' => $data['lang'] ?? $this->lang,
+            ]);
+
+            if ($shouldResync) {
+                $this->fill([
+                    // - Vendeur.
+                    'seller_legal_name' => $organization['name'],
+                    'seller_registration_id' => $organization['registrationId'],
+                    'seller_vat_number' => (
+                        !$organization['isVatExempted']
+                            ? $organization['vatNumber']
+                            : null
+                    ),
+                    'seller_legal_type' => $organization['legalType']?->value,
+                    'seller_share_capital' => $organization['shareCapital'],
+                    'seller_activity_code' => $organization['activityCode'],
+                    'seller_trade_registry_city' => $organization['tradeRegistryCity'],
+                    'seller_street' => $organization['street'][0] ?? null,
+                    'seller_additional_street' => $organization['street'][1] ?? null,
+                    'seller_postal_code' => $organization['postalCode'],
+                    'seller_administrative_area' => $organization['administrativeArea'],
+                    'seller_locality' => $organization['locality'],
+                    'seller_country' => $organization['country'],
+                    'seller_email' => $organization['email'],
+                    'seller_phone' => $organization['phone'],
+
+                    // - Acheteur.
+                    'buyer_type' => $buyer->getBuyerType()->value,
+                    'buyer_reference' => $buyer->reference,
+                    'buyer_legal_name' => $buyer->getBuyerLegalName(),
+                    'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                    'buyer_is_association' => $buyer->isBuyerAssociation(),
+                    'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
+                    'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                    'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
+                    'buyer_vat_number' => $buyer->getBuyerVatNumber(),
+                    'buyer_service_code' => $buyer->getBuyerServiceCode(),
+                    'buyer_first_name' => $buyer->getBuyerFirstName(),
+                    'buyer_last_name' => $buyer->getBuyerLastName(),
+                    'buyer_street' => $buyer->getBuyerAddress()->getAddressLine1(),
+                    'buyer_additional_street' => $buyer->getBuyerAddress()->getAddressLine2(),
+                    'buyer_postal_code' => $buyer->getBuyerAddress()->getPostalCode(),
+                    'buyer_administrative_area' => $buyer->getBuyerAddress()->getAdministrativeArea(),
+                    'buyer_locality' => $buyer->getBuyerAddress()->getLocality(),
+                    'buyer_country' => $buyer->getBuyerAddress()->getCountry(),
+                    'buyer_email' => $buyer->getBuyerEmail(),
+                    'buyer_phone' => $buyer->getBuyerPhone(),
+
+                    'is_vat_due_on_invoice' => $organization['isVatDueOnInvoice'] ?? false,
+                ]);
+                $this->buyer()->associate($buyer);
+            }
+
+            if ($shouldResync && $booking !== null) {
+                $i18n = new I18n($this->lang);
+                $this->fill([
+                    // - Booking.
+                    'booking_title' => $booking instanceof Event ? $booking->title : null,
+                    'booking_reference' => $booking->reference,
+                    'booking_period' => $booking->operation_period,
+
+                    // - Régime de taxe global.
+                    'global_tax_regime' => $booking->global_tax_regime,
+                    'global_tax_exemption_code' => $booking->global_tax_exemption_code,
+                    'global_tax_exemption_reason' => $booking->global_tax_exemption_reason,
+
+                    'total_replacement' => $booking->total_replacement,
+                    'currency' => $booking->currency,
+
+                    // - Métadonnées.
+                    'metadata' => (static function () use ($booking, $i18n) {
+                        $properties = $booking->totalisable_properties
+                            ->map(static fn (Property $property) => (
+                                $property->serialize(Property::SERIALIZE_SUMMARY)
+                            ))
+                            ->values();
+
+                        if (!$booking->total_weight->isZero()) {
+                            $properties->prepend([
+                                'name' => $i18n->translate('weight'),
+                                'type' => CustomFieldType::FLOAT->value,
+                                'value' => $booking->total_weight->toFloat(),
+                                'unit' => Config::get('measurementUnits.materials.weight')->value,
+                            ]);
+                        }
+
+                        return compact('properties');
+                    })(),
+                ]);
+            }
+
+            // - Si aucune date d'échéance n'est définie, on fige les conditions de
+            //   validité globales dans le devis (celles déjà figées sont conservées).
+            $this->due_delay = $this->due_date !== null ? null : (
+                $this->due_delay ?? Config::get('estimates.validityDays') ?? 90
+            );
+
+            if (!$this->save(['generateFile' => false])) {
+                throw new \RuntimeException("Unable to edit the estimate.");
+            }
+
+            if ($shouldResync && $booking !== null) {
+                $this->materials()->delete();
+                $this->materials()->saveMany(
+                    $this->materials()->makeMany($materialsData),
+                );
+            }
+
+            $this->extras()->delete();
+            $lines = $this->extras()->makeMany($extrasData);
+
+            $lineErrors = $lines
+                ->reject(static fn ($line) => $line->isValid())
+                ->map(static fn ($line) => $line->validationErrors())
+                ->all();
+
+            if (!empty($lineErrors)) {
+                throw new ValidationsException(['lines' => $lineErrors]);
+            }
+
+            // - Attache les lignes au devis.
+            $this->extras()->saveMany($lines);
+
+            // - On génère le PDF lié.
+            $this->generatePdfFile();
+
+            return $this->refresh();
+        });
+    }
+
     // ------------------------------------------------------
     // -
     // -    Setters
@@ -2663,7 +4147,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'buyer_reference',
         'buyer_legal_name',
         'buyer_is_public_entity',
+        'buyer_is_association',
+        'buyer_is_unregistered',
         'buyer_registration_id',
+        'buyer_association_identifier',
         'buyer_vat_number',
         'buyer_service_code',
         'buyer_first_name',
@@ -2691,6 +4178,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'global_tax_regime',
         'global_tax_exemption_code',
         'global_tax_exemption_reason',
+        'global_tax_breakdown',
         'total_taxes',
         'total_with_taxes',
         'total_replacement',
@@ -2700,13 +4188,13 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         'metadata',
     ];
 
-    public function setStatusAttribute(mixed $value): void
+    protected function setStatusAttribute(mixed $value): void
     {
         $value = $value instanceof EstimateStatus ? $value->value : $value;
         $this->attributes['status'] = $value;
     }
 
-    public function setSellerRegistrationIdAttribute(mixed $rawValue): void
+    protected function setSellerRegistrationIdAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -2739,7 +4227,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function setSellerVatNumberAttribute(mixed $rawValue): void
+    protected function setSellerVatNumberAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -2772,7 +4260,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function setSellerCountryAttribute(mixed $rawValue): void
+    protected function setSellerCountryAttribute(mixed $rawValue): void
     {
         $this->attributes['seller_country'] = $rawValue instanceof Country
             ? $rawValue->getCode()
@@ -2811,7 +4299,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         }
     }
 
-    public function setBuyerTypeAttribute(mixed $type): void
+    protected function setBuyerTypeAttribute(mixed $type): void
     {
         $this->attributes['buyer_type'] = $type;
 
@@ -2819,8 +4307,20 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             if (!$this->isDirty('buyer_legal_name')) {
                 $this->buyer_legal_name = null;
             }
+            if (!$this->isDirty('buyer_is_public_entity')) {
+                $this->buyer_is_public_entity = false;
+            }
+            if (!$this->isDirty('buyer_is_association')) {
+                $this->buyer_is_association = false;
+            }
+            if (!$this->isDirty('buyer_is_unregistered')) {
+                $this->buyer_is_unregistered = false;
+            }
             if (!$this->isDirty('buyer_registration_id')) {
                 $this->buyer_registration_id = null;
+            }
+            if (!$this->isDirty('buyer_association_identifier')) {
+                $this->buyer_association_identifier = null;
             }
             if (!$this->isDirty('buyer_vat_number')) {
                 $this->buyer_vat_number = null;
@@ -2828,7 +4328,46 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         }
     }
 
-    public function setBuyerRegistrationIdAttribute(mixed $rawValue): void
+    protected function setBuyerIsPublicEntityAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_public_entity'] = $value;
+
+        // - Le code de service ne concerne que les entités publiques.
+        if (!$value && !$this->isDirty('buyer_service_code')) {
+            $this->attributes['buyer_service_code'] = null;
+        }
+    }
+
+    protected function setBuyerIsAssociationAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_association'] = $value;
+
+        // - L'identifiant d'association ne concerne que les associations.
+        if (!$value && !$this->isDirty('buyer_association_identifier')) {
+            $this->attributes['buyer_association_identifier'] = null;
+        }
+    }
+
+    protected function setBuyerIsUnregisteredAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['buyer_is_unregistered'] = $value;
+
+        // - Une entité sans immatriculation n'a ni numéro
+        //   d'immatriculation, ni numéro de T.V.A..
+        if ($value) {
+            if (!$this->isDirty('buyer_registration_id')) {
+                $this->attributes['buyer_registration_id'] = null;
+            }
+            if (!$this->isDirty('buyer_vat_number')) {
+                $this->attributes['buyer_vat_number'] = null;
+            }
+        }
+    }
+
+    protected function setBuyerRegistrationIdAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -2861,7 +4400,40 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function setBuyerVatNumberAttribute(mixed $rawValue): void
+    protected function setBuyerAssociationIdentifierAttribute(mixed $rawValue): void
+    {
+        // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
+        if (!is_string($rawValue)) {
+            $this->attributes['buyer_association_identifier'] = $rawValue;
+            return;
+        }
+        $rawValue = trim($rawValue);
+
+        // - Si la valeur est vide, on ne va pas plus loin.
+        if ($rawValue === '') {
+            $this->attributes['buyer_association_identifier'] = null;
+            return;
+        }
+
+        $rawBuyerCountryCode = $this->getAttributeFromArray('buyer_country');
+        $country = V::countryCode()->validate($rawBuyerCountryCode)
+            ? new Country($rawBuyerCountryCode)
+            : null;
+
+        // - Si le pays n'est pas défini, on ne peut pas normaliser.
+        if ($country === null) {
+            $this->attributes['buyer_association_identifier'] = $rawValue;
+            return;
+        }
+
+        $this->attributes['buyer_association_identifier'] = (
+            $country->isValidAssociationIdentifier($rawValue)
+                ? $country->normalizeAssociationIdentifier($rawValue)
+                : $rawValue
+        );
+    }
+
+    protected function setBuyerVatNumberAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -2894,7 +4466,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function setBuyerCountryAttribute(mixed $rawValue): void
+    protected function setBuyerCountryAttribute(mixed $rawValue): void
     {
         $this->attributes['buyer_country'] = $rawValue instanceof Country
             ? $rawValue->getCode()
@@ -2922,6 +4494,20 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             );
         }
 
+        // - Identifiant d'association (le cas échéant)
+        if (!$country->hasAssociationIdentifier() && !$this->isDirty('buyer_association_identifier')) {
+            $this->attributes['buyer_association_identifier'] = null;
+        } else {
+            $rawBuyerAssociationIdentifier = $this->getAttributeFromArray('buyer_association_identifier');
+            if ($rawBuyerAssociationIdentifier !== null) {
+                $this->attributes['buyer_association_identifier'] = (
+                    $country->isValidAssociationIdentifier($rawBuyerAssociationIdentifier)
+                        ? $country->normalizeAssociationIdentifier($rawBuyerAssociationIdentifier)
+                        : $rawBuyerAssociationIdentifier
+                );
+            }
+        }
+
         // - Numéro de T.V.A. de l'entreprise (le cas échéant)
         $rawBuyerVatNumber = $this->getAttributeFromArray('buyer_vat_number');
         if ($rawBuyerVatNumber !== null) {
@@ -2933,7 +4519,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         }
     }
 
-    public function setBookingPeriodAttribute(mixed $rawPeriod): void
+    protected function setBookingPeriodAttribute(mixed $rawPeriod): void
     {
         if ($rawPeriod === null) {
             $this->booking_start_date = null;
@@ -2948,21 +4534,28 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         $this->booking_is_full_days = $period?->isFullDays() ?? false;
     }
 
-    public function setGlobalDiscountBreakdownAttribute(mixed $value): void
+    protected function setGlobalDiscountBreakdownAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('global_discount_breakdown', $value) : null;
         $this->attributes['global_discount_breakdown'] = $value;
     }
 
-    public function setTotalTaxesAttribute(mixed $value): void
+    protected function setGlobalTaxBreakdownAttribute(mixed $value): void
+    {
+        $value = is_array($value) && empty($value) ? null : $value;
+        $value = $value !== null ? $this->castAttributeAsJson('global_tax_breakdown', $value) : null;
+        $this->attributes['global_tax_breakdown'] = $value;
+    }
+
+    protected function setTotalTaxesAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('total_taxes', $value) : null;
         $this->attributes['total_taxes'] = $value;
     }
 
-    public function setMetadataAttribute(mixed $value): void
+    protected function setMetadataAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('metadata', $value) : null;
@@ -2976,15 +4569,21 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
     // ------------------------------------------------------
 
     protected array $orderable = [
-        'date' => 'desc',
-        'number' => 'desc',
-        'status' => 'asc',
-        'due_date' => 'desc',
+        'date' => \SortDirection::Descending,
+        'number' => \SortDirection::Descending,
+        'status' => \SortDirection::Ascending,
+        'due_date' => \SortDirection::Descending,
         'total_without_taxes',
         'total_with_taxes',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -3001,7 +4600,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
-                ->orWhere('number', 'LIKE', $safeTerm)
+                ->orWhereLike('number', $safeTerm)
                 ->orWhereHas('buyer', static fn (Builder $buyerQuery) => (
                     // - Ici on passe `$term` car `Beneficiary::search()` se charge de l'échappement.
                     $buyerQuery->search($term)
@@ -3009,7 +4608,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         ));
     }
 
-    public function scopeWithStatus(Builder $query, EstimateStatus|array $status): Builder
+    protected function scopeWithStatus(Builder $query, EstimateStatus|array $status): Builder
     {
         $statuses = !is_array($status) ? [$status] : $status;
         Assert::allIsInstanceOf($statuses, EstimateStatus::class);
@@ -3142,23 +4741,35 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
-    {
-        Assert::inArray($column, $this->getOrderableColumns(), "Invalid order field.");
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
-
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
         if (!in_array($column, ['status', 'date', 'due_date'], true)) {
-            return $query->orderBy($column, $direction);
+            return parent::scopeOrderBy($query, $column, $direction);
         }
+        $direction = match (true) {
+            $direction instanceof \SortDirection => match ($direction) {
+                \SortDirection::Ascending => 'asc',
+                \SortDirection::Descending => 'desc',
+            },
+            strtolower($direction) === 'asc' => 'asc',
+            strtolower($direction) === 'desc' => 'desc',
+            default => throw new \InvalidArgumentException("Invalid order direction."),
+        };
 
         if ($column === 'date') {
-            return $query
+            $query->getQuery()
                 ->orderByRaw(sprintf(
                     '`date` IS NULL %s',
                     $direction === 'asc' ? 'asc' : 'desc',
                 ))
                 ->orderBy($column, $direction)
                 ->orderBy('id', $direction);
+
+            return $query;
         }
 
         if ($column === 'due_date') {
@@ -3260,7 +4871,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         );
 
         $placeholders = implode(',', array_fill(0, count($orderedStatuses), '?'));
-        return $query
+        $query->getQuery()
             ->orderByRaw(
                 vsprintf(
                     <<<'SQL'
@@ -3297,6 +4908,8 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ))
             ->orderBy('date', $direction)
             ->orderBy('id', $direction);
+
+        return $query;
     }
 
     // ------------------------------------------------------
@@ -3305,6 +4918,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         // - Si le fichier existe déjà ou que la création est by-passée, on ne fait rien.
@@ -3349,6 +4963,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         return true;
     }
 
+    #[\Override]
     public function delete()
     {
         if (!$this->exists) {
@@ -3410,14 +5025,14 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         Assert::false($buyer->trashed(), (
             "Cannot generate an estimate for a deleted beneficiary."
         ));
-        Assert::true($buyer->is_invoiceable, (
+        Assert::true($buyer->is_estimable, (
             "Some required information is missing for the beneficiary, the estimate cannot be generated."
         ));
 
         // - S'il n'y a pas au moins une ligne "normale", la facture ne peut pas être générée.
         $hasBillableMaterial = $booking->materials->some(
             static function (EventMaterial $bookingMaterial) {
-                if ($bookingMaterial->material->is_hidden_on_bill) {
+                if ($bookingMaterial->is_hidden_on_bill) {
                     $isFree = (
                         $bookingMaterial->unit_price->isZero() &&
                         $bookingMaterial->total_without_taxes->isZero()
@@ -3435,8 +5050,20 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         ));
 
         return dbTransaction(static function () use ($organization, $booking, $buyer, $creator, $additionalData) {
-            $lang = $buyer->user?->language ?? Config::get('defaultLang');
+            $requestedLang = $additionalData['lang'] ?? null;
+            $lang = (
+                !is_string($requestedLang) || !array_key_exists($requestedLang, I18n::AVAILABLE_LANGUAGES)
+                    ? ($buyer->user?->language ?? Config::get('defaultLang'))
+                    : $requestedLang
+            );
             $i18n = new I18n($lang);
+
+            // - Si la ventilation de remise globale est vide c'est qu'on n'a pas
+            //   pu ajouter cette remise (e.g. aucune ligne positive), la remise est
+            //   donc sans objet : On ramène donc le taux à 0.
+            $globalDiscountRate = !empty($booking->global_discount_breakdown)
+                ? $booking->global_discount_rate
+                : Decimal::zero();
 
             $estimate = new static([
                 'status' => EstimateStatus::DRAFT->value,
@@ -3467,7 +5094,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -3488,7 +5118,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
                 // - Remise.
                 'total_without_global_discount' => $booking->total_without_global_discount,
-                'global_discount_rate' => $booking->global_discount_rate,
+                'global_discount_rate' => $globalDiscountRate,
                 'global_discount_breakdown' => $booking->global_discount_breakdown,
                 'total_global_discount' => $booking->total_global_discount,
 
@@ -3496,6 +5126,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 'global_tax_regime' => $booking->global_tax_regime,
                 'global_tax_exemption_code' => $booking->global_tax_exemption_code,
                 'global_tax_exemption_reason' => $booking->global_tax_exemption_reason,
+                'global_tax_breakdown' => $booking->global_tax_breakdown,
 
                 // - Totaux.
                 'total_without_taxes' => $booking->total_without_taxes,
@@ -3551,12 +5182,11 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
             // - Attache le matériel au devis.
             foreach ($booking->materials as $bookingMaterial) {
-                $material = $bookingMaterial->material;
                 $estimateMaterial = new EstimateMaterial([
                     'material_id' => $bookingMaterial->material_id,
                     'name' => $bookingMaterial->name,
                     'reference' => $bookingMaterial->reference,
-                    'description' => $material->description,
+                    'description' => $bookingMaterial->description,
                     'quantity' => $bookingMaterial->quantity,
                     'unit_price' => $bookingMaterial->unit_price,
                     'degressive_rate' => $bookingMaterial->degressive_rate,
@@ -3567,10 +5197,11 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                     'total_without_taxes' => $bookingMaterial->total_without_taxes,
                     'tax_regime' => $bookingMaterial->tax_regime,
                     'tax_exemption_code' => $bookingMaterial->tax_exemption_code,
+                    'tax_id' => $bookingMaterial->tax_id,
                     'taxes' => $bookingMaterial->taxes,
                     'unit_replacement_price' => $bookingMaterial->unit_replacement_price,
                     'total_replacement_price' => $bookingMaterial->total_replacement_price,
-                    'is_hidden_on_bill' => $material->is_hidden_on_bill,
+                    'is_hidden_on_bill' => $bookingMaterial->is_hidden_on_bill,
                 ]);
                 $estimate->materials()->save($estimateMaterial);
             }
@@ -3588,6 +5219,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                     'total_without_taxes' => $bookingExtraLine->total_without_taxes,
                     'tax_regime' => $bookingExtraLine->tax_regime,
                     'tax_exemption_code' => $bookingExtraLine->tax_exemption_code,
+                    'tax_id' => $bookingExtraLine->tax_id,
                     'taxes' => $bookingExtraLine->taxes,
                 ]);
                 $estimate->extras()->save($estimateExtraLine);
@@ -3616,7 +5248,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
         Assert::false($buyer->trashed(), (
             "Cannot generate an estimate for a deleted beneficiary."
         ));
-        Assert::true($buyer->is_invoiceable, (
+        Assert::true($buyer->is_estimable, (
             "Some required information is missing for the beneficiary, the estimate cannot be generated."
         ));
 
@@ -3729,6 +5361,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 }
 
                 return array_replace($datum, [
+                    'uuid' => Str::rawUuid(),
                     'total_without_discount' => $totalWithoutDiscount,
                     'total_discount' => $totalDiscount,
                     'total_without_taxes' => $totalWithoutTaxes,
@@ -3750,19 +5383,30 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
         $globalDiscountRate = Decimal::of($data['global_discount_rate']);
         if ($globalTaxRegime !== null) {
-            if ($totalWithoutGlobalDiscount->isLessThanOrEqualTo(0) || $globalDiscountRate->isZero()) {
+            // - Base de la remise globale.
+            $globalDiscountBase = $linesData
+                ->reduce(
+                    static fn (Decimal $currentTotal, array $line) => (
+                        // - Pas de remise sur une ligne négative.
+                        $currentTotal->plus(Decimal::max($line['total_without_taxes'], 0))
+                    ),
+                    Decimal::zero(),
+                )
+                ->toScale(2, RoundingMode::UNNECESSARY);
+
+            if ($globalDiscountBase->isLessThanOrEqualTo(0) || $globalDiscountRate->isZero()) {
                 $globalDiscountBreakdown = [];
             } else {
-                $globalDiscountValue = $totalWithoutGlobalDiscount
+                $globalDiscountValue = $globalDiscountBase
                     ->multipliedBy($globalDiscountRate->dividedBy(100, 6))
                     ->toScale(2, RoundingMode::HALF_UP);
 
-                $globalDiscountTotal = $totalWithoutGlobalDiscount
+                $globalDiscountTotal = $globalDiscountBase
                     ->minus($globalDiscountValue)
                     ->toScale(2, RoundingMode::UNNECESSARY);
 
                 $globalDiscountBreakdown = [[
-                    'base' => $totalWithoutGlobalDiscount,
+                    'base' => $globalDiscountBase,
                     'value' => $globalDiscountValue,
                     'total' => $globalDiscountTotal,
                     'tax' => [
@@ -3783,6 +5427,9 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
 
                 $groups = [];
                 foreach ($linesData as $line) {
+                    $isService = $line['is_service'];
+                    $isDeduction = $line['total_without_taxes']->isNegative();
+
                     // - Pas de remise sur une ligne négative.
                     if (!$raw && $line['total_without_taxes']->isLessThanOrEqualTo(0)) {
                         continue;
@@ -3804,72 +5451,98 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                     //   sur une exemption.
                     if ($line['tax_regime'] !== TaxRegime::STANDARD->value || empty($taxes)) {
                         [$regime, $exemptionCode] = $line['tax_regime'] !== TaxRegime::STANDARD->value
-                            ? [$line['tax_regime'] ?? TaxRegime::EXEMPTED->value, $line['tax_exemption_code']]
+                            ? [$line['tax_regime'], $line['tax_exemption_code']]
                             : [TaxRegime::EXEMPTED->value, null];
 
-                        if (!array_key_exists($regime, $groups)) {
-                            $groups[$regime] = [
+                        // - À partir du format V4, chaque motif d'exemption a sa propre ligne de
+                        //   taxe (ventilation) ; avant, les motifs d'un même régime sont regroupés.
+                        $identifier = BillingFormat::current()->value >= BillingFormat::V4->value
+                            ? md5(serialize([$regime, $exemptionCode]))
+                            : $regime;
+
+                        if (!array_key_exists($identifier, $groups)) {
+                            $groups[$identifier] = [
                                 'base' => Decimal::zero(),
+                                'service' => Decimal::zero(),
+                                'deduction' => Decimal::zero(),
                                 'tax' => [
                                     'type' => $regime,
                                     'reason' => [],
                                 ],
                             ];
                         }
-                        if (
-                            $exemptionCode !== null
-                            && !in_array($exemptionCode, $groups[$regime]['tax']['reason'], true)
-                        ) {
-                            $groups[$regime]['tax']['reason'][] = $exemptionCode;
+                        $group = &$groups[$identifier];
+
+                        if ($exemptionCode !== null && !in_array($exemptionCode, $group['tax']['reason'], true)) {
+                            $group['tax']['reason'][] = $exemptionCode;
                         }
 
-                        /** @var Decimal $currentBase */
-                        $currentBase = &$groups[$regime]['base'];
-                        $currentBase = $currentBase->plus($line['total_without_taxes']);
+                        $group['base'] = $group['base']
+                            ->plus($line['total_without_taxes']);
+
+                        if ($isService) {
+                            $group['service'] = $group['service']
+                                ->plus($line['total_without_taxes']);
+                        }
+
+                        if ($isDeduction) {
+                            $group['deduction'] = $group['deduction']
+                                ->plus($line['total_without_taxes']);
+                        }
 
                         continue;
                     }
 
-                    $taxesCount = count($taxes);
-                    $distributedBase = $line['total_without_taxes']
-                        ->dividedBy($taxesCount, 8, RoundingMode::DOWN);
+                    $identifier = md5(serialize([
+                        $line['tax_regime'],
+                        ...array_map(
+                            static fn (array $tax) => [
+                                $tax['name'] ?? null,
+                                (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
+                            ],
+                            $taxes,
+                        ),
+                    ]));
+                    if (!array_key_exists($identifier, $groups)) {
+                        $groups[$identifier] = [
+                            'base' => Decimal::zero(),
+                            'service' => Decimal::zero(),
+                            'deduction' => Decimal::zero(),
+                            'tax' => count($taxes) <= 1
+                                ? array_merge(Arr::first($taxes), ['type' => $line['tax_regime']])
+                                : array_map(
+                                    static fn (array $tax) => (
+                                        array_merge($tax, ['type' => $line['tax_regime']])
+                                    ),
+                                    $taxes,
+                                ),
+                        ];
+                    }
+                    $group = &$groups[$identifier];
 
-                    $allocatedBase = Decimal::zero();
-                    foreach ($taxes as $index => $tax) {
-                        $isLast = $index === $taxesCount - 1;
+                    $group['base'] = $group['base']
+                        ->plus($line['total_without_taxes']);
 
-                        $identifier = md5(serialize([
-                            $line['tax_regime'],
-                            $tax['name'] ?? null,
-                            (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
-                        ]));
-                        if (!array_key_exists($identifier, $groups)) {
-                            $groups[$identifier] = [
-                                'base' => Decimal::zero(),
-                                'tax' => array_merge($tax, [
-                                    'type' => $line['tax_regime'],
-                                ]),
-                            ];
-                        }
+                    if ($isService) {
+                        $group['service'] = $group['service']
+                            ->plus($line['total_without_taxes']);
+                    }
 
-                        /** @var Decimal $currentBase */
-                        $currentBase = &$groups[$identifier]['base'];
-                        $currentBase = $currentBase->plus($distributedBase);
-                        $allocatedBase = $allocatedBase->plus($distributedBase);
-
-                        // - Reliquat ajouté au groupe du plus gros taux (qui est le dernier vu le tri plus haut).
-                        if ($isLast) {
-                            $baseRemainder = $line['total_without_taxes']->minus($allocatedBase);
-                            $currentBase = $currentBase->plus($baseRemainder);
-                        }
+                    if ($isDeduction) {
+                        $group['deduction'] = $group['deduction']
+                            ->plus($line['total_without_taxes']);
                     }
                 }
 
                 $groups = collect($groups)
-                    ->map(static function (array $group) use ($globalDiscountRateRatio) {
+                    ->map(static function (array $group) use ($globalDiscountRateRatio, $raw) {
                         $base = $group['base']->toScale(2, RoundingMode::UNNECESSARY);
 
-                        $value = Decimal::max($group['base'], 0)
+                        // - On récupère la base brute en ré-integrant les déductions.
+                        //   (donc on obtient la somme des lignes positives uniquement)
+                        $rawBase = $base->minus($group['deduction']);
+
+                        $value = $rawBase
                             ->multipliedBy($globalDiscountRateRatio)
                             ->toScale(2, RoundingMode::HALF_UP);
 
@@ -3877,12 +5550,30 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                             ->minus($value)
                             ->toScale(2, RoundingMode::UNNECESSARY);
 
-                        return [
+                        $result = [
                             'base' => $base,
                             'value' => $value,
                             'total' => $total,
                             'tax' => $group['tax'],
                         ];
+
+                        // - Ventilation par nature.
+                        if ($raw) {
+                            // - On calcul la base de service en partant de son montant réel
+                            //   sur la base brute puis en ramenant sur le total après remise.
+                            $serviceBase = $rawBase->isZero() ? $total : (
+                                $total
+                                    ->multipliedBy($group['service']->minus($group['deduction']))
+                                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+                            );
+
+                            $result['breakdown'] = [
+                                'service' => $serviceBase,
+                                'goods' => $total->minus($serviceBase),
+                            ];
+                        }
+
+                        return $result;
                     })
                     ->sort(static fn ($a, $b) => (
                         Decimal::of($b['value'])->compareTo($a['value'])
@@ -3895,53 +5586,47 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             $globalDiscountBreakdown = $buildBreakdown(false);
 
             $rawDiscountBreakdown = $buildBreakdown(true);
-            $rawTaxes = $linesData->reduce(
-                static function (array $currentTaxes, array $line) use ($rawDiscountBreakdown) {
-                    // - Exemptions "explicites" ou la ligne n'a pas de taxe définie
-                    //   avec un régime standard, si c'est le cas, elle est exemptée sans motif.
-                    if ($line['tax_regime'] !== TaxRegime::STANDARD->value || empty($line['taxes'])) {
-                        $regime = $line['tax_regime'] !== TaxRegime::STANDARD->value
-                            ? ($line['tax_regime'] ?? TaxRegime::EXEMPTED->value)
-                            : TaxRegime::EXEMPTED->value;
-
-                        if (array_key_exists($regime, $currentTaxes)) {
-                            return $currentTaxes;
-                        }
-
-                        if (!array_key_exists($regime, $rawDiscountBreakdown)) {
-                            throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                        }
-                        $discountData = $rawDiscountBreakdown[$regime];
-
-                        $currentTaxes[$regime] = [
-                            'type' => $discountData['tax']['type'],
-                            'reason' => $discountData['tax']['reason'],
-                            'base' => $discountData['total'],
+            $rawTaxes = collect($rawDiscountBreakdown)->reduce(
+                static function (array $currentTaxes, array $group, string $groupIdentifier) {
+                    // - Exemptions.
+                    if (!Arr::isList($group['tax']) && $group['tax']['type'] !== TaxRegime::STANDARD->value) {
+                        $currentTaxes[$groupIdentifier] = [
+                            'type' => $group['tax']['type'],
+                            'reason' => $group['tax']['reason'],
+                            'base' => $group['total'],
+                            'breakdown' => $group['breakdown'],
                         ];
-
                         return $currentTaxes;
                     }
 
                     // - Taxes normales.
-                    foreach ($line['taxes'] as $tax) {
+                    $components = Arr::isList($group['tax']) ? $group['tax'] : [$group['tax']];
+                    foreach ($components as $tax) {
                         $identifier = md5(serialize([
-                            $line['tax_regime'],
+                            $tax['type'],
                             $tax['name'] ?? null,
                             (string) $tax['value']->toScale(3, RoundingMode::UNNECESSARY),
                         ]));
-                        if (array_key_exists($identifier, $currentTaxes)) {
-                            continue;
+                        if (!array_key_exists($identifier, $currentTaxes)) {
+                            $currentTaxes[$identifier] = array_merge($tax, [
+                                'base' => Decimal::zero()->toScale(2),
+                                'breakdown' => [
+                                    'service' => Decimal::zero()->toScale(2),
+                                    'goods' => Decimal::zero()->toScale(2),
+                                ],
+                            ]);
                         }
+                        $currentTax = &$currentTaxes[$identifier];
 
-                        if (!array_key_exists($identifier, $rawDiscountBreakdown)) {
-                            throw new \LogicException("Unexpected missing discount entry for a billing line.");
-                        }
-                        $discountData = $rawDiscountBreakdown[$identifier];
+                        $currentTax['base'] = $currentTax['base']
+                            ->plus($group['total']);
 
-                        $currentTaxes[$identifier] = array_merge($tax, [
-                            'type' => $line['tax_regime'],
-                            'base' => $discountData['total'],
-                        ]);
+                        $currentTax['breakdown'] = [
+                            'service' => $currentTax['breakdown']['service']
+                                ->plus($group['breakdown']['service']),
+                            'goods' => $currentTax['breakdown']['goods']
+                                ->plus($group['breakdown']['goods']),
+                        ];
                     }
 
                     return $currentTaxes;
@@ -3949,7 +5634,6 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 [],
             );
 
-            $collator = new \Collator(container('i18n')->getLocale());
             $totalTaxes = collect($rawTaxes)
                 ->map(static function (array $rawTax) {
                     if ($rawTax['type'] === TaxRegime::STANDARD->value) {
@@ -3957,25 +5641,61 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                             ->multipliedBy(Decimal::of($rawTax['value'])->dividedBy(100, 5))
                             ->toScale(2, RoundingMode::HALF_UP);
                     }
+                    $total = $rawTax['total'] ?? Decimal::zero()->toScale(2);
+
+                    // - Ventilation par nature.
+                    $serviceTotal = $rawTax['base']->isZero() ? $total : (
+                        $total
+                            ->multipliedBy($rawTax['breakdown']['service'])
+                            ->dividedBy($rawTax['base'], 2, RoundingMode::HALF_UP)
+                    );
+                    $rawTax['breakdown'] = [
+                        'service' => [
+                            'base' => $rawTax['breakdown']['service'],
+                            'total' => $serviceTotal,
+                        ],
+                        'goods' => [
+                            'base' => $rawTax['breakdown']['goods'],
+                            'total' => $total->minus($serviceTotal),
+                        ],
+                    ];
+
                     return $rawTax;
                 })
-                ->sort(static function ($a, $b) use ($collator) {
+                ->sort(static function ($a, $b) {
                     $aIsExemption = $a['type'] !== TaxRegime::STANDARD->value;
                     $bIsExemption = $b['type'] !== TaxRegime::STANDARD->value;
                     if ($aIsExemption || $bIsExemption) {
                         if ($aIsExemption xor $bIsExemption) {
                             return $aIsExemption ? 1 : -1;
                         }
-                        return $a['type'] <=> $b['type'];
+
+                        // - Type.
+                        $typeComparison = $a['type'] <=> $b['type'];
+                        if ($typeComparison !== 0) {
+                            return $typeComparison;
+                        }
+
+                        // - Raison d'exemption.
+                        $aReason = collect($a['reason'] ?? [])->sort()->implode(',');
+                        $bReason = collect($b['reason'] ?? [])->sort()->implode(',');
+                        return $aReason <=> $bReason;
                     }
 
-                    $result = $collator->compare($a['name'] ?? '', $b['name'] ?? '');
+                    $result = Str::compare($a['name'] ?? '', $b['name'] ?? '', strict: true);
                     return $result === 0
                         ? Decimal::of($b['value'])->compareTo($a['value'])
                         : $result;
                 })
                 ->values()
                 ->all();
+        }
+
+        // - Si la ventilation de remise globale est vide c'est qu'on n'a pas
+        //   pu ajouter cette remise (e.g. aucune ligne positive), la remise est
+        //   donc sans objet : On ramène donc le taux à 0.
+        if (empty($globalDiscountBreakdown)) {
+            $globalDiscountRate = Decimal::zero();
         }
 
         $totalGlobalDiscount = collect($globalDiscountBreakdown)
@@ -3991,6 +5711,55 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->minus($totalGlobalDiscount)
             ->toScale(2, RoundingMode::UNNECESSARY);
 
+        // - Ventilation par nature d'un régime global.
+        $globalTaxBreakdown = null;
+        if ($globalTaxRegime !== null) {
+            $nature = [
+                'base' => Decimal::zero(),
+                'service' => Decimal::zero(),
+                'deduction' => Decimal::zero(),
+            ];
+            foreach ($linesData as $line) {
+                $isService = $line['is_service'];
+                $isDeduction = $line['total_without_taxes']->isNegative();
+
+                $nature['base'] = $nature['base']
+                    ->plus($line['total_without_taxes']);
+
+                if ($isService) {
+                    $nature['service'] = $nature['service']
+                        ->plus($line['total_without_taxes']);
+                }
+
+                if ($isDeduction) {
+                    $nature['deduction'] = $nature['deduction']
+                        ->plus($line['total_without_taxes']);
+                }
+            }
+
+            // - On récupère la base brute en ré-integrant les déductions.
+            //   (donc on obtient la somme des lignes positives uniquement)
+            $rawBase = $nature['base']->minus($nature['deduction']);
+
+            $totalBase = $totalWithoutTaxes;
+            $serviceBase = $rawBase->isZero() ? $totalBase : (
+                $totalBase
+                    ->multipliedBy($nature['service']->minus($nature['deduction']))
+                    ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
+            );
+            $goodsBase = $totalBase->minus($serviceBase);
+            $globalTaxBreakdown = [
+                'service' => [
+                    'base' => $serviceBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+                'goods' => [
+                    'base' => $goodsBase,
+                    'total' => Decimal::zero()->toScale(2),
+                ],
+            ];
+        }
+
         $totalWithTaxes = collect($totalTaxes ?? [])
             ->reduce(
                 static fn (Decimal $current, array $tax) => (
@@ -4000,7 +5769,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 ),
                 $totalWithoutTaxes,
             )
-            ->toScale(2, RoundingMode::UNNECESSARY);
+            ->toScale(2, RoundingMode::HALF_UP);
 
         return dbTransaction(static function () use (
             $buyer,
@@ -4012,6 +5781,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             $globalTaxRegime,
             $globalTaxExemptionCode,
             $globalTaxExemptionReason,
+            $globalTaxBreakdown,
             $totalWithoutGlobalDiscount,
             $globalDiscountBreakdown,
             $totalGlobalDiscount,
@@ -4049,7 +5819,10 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 'buyer_reference' => $buyer->reference,
                 'buyer_legal_name' => $buyer->getBuyerLegalName(),
                 'buyer_is_public_entity' => $buyer->isBuyerPublicEntity(),
+                'buyer_is_association' => $buyer->isBuyerAssociation(),
+                'buyer_is_unregistered' => $buyer->isBuyerUnregistered(),
                 'buyer_registration_id' => $buyer->getBuyerRegistrationId(),
+                'buyer_association_identifier' => $buyer->getBuyerAssociationIdentifier(),
                 'buyer_vat_number' => $buyer->getBuyerVatNumber(),
                 'buyer_service_code' => $buyer->getBuyerServiceCode(),
                 'buyer_first_name' => $buyer->getBuyerFirstName(),
@@ -4073,6 +5846,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 'global_tax_regime' => $globalTaxRegime,
                 'global_tax_exemption_code' => $globalTaxExemptionCode,
                 'global_tax_exemption_reason' => $globalTaxExemptionReason,
+                'global_tax_breakdown' => $globalTaxBreakdown,
 
                 // - Totaux.
                 'total_without_taxes' => $totalWithoutTaxes,
@@ -4103,7 +5877,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             $lines = $estimate->extras()->makeMany($linesData);
 
             $lineErrors = $lines
-                ->filter(static fn ($line) => !$line->isValid())
+                ->reject(static fn ($line) => $line->isValid())
                 ->map(static fn ($line) => $line->validationErrors())
                 ->all();
 
@@ -4188,6 +5962,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
                 'global_tax_regime',
                 'global_tax_exemption_code',
                 'global_tax_exemption_reason',
+                'global_tax_breakdown',
                 'total_taxes',
                 'total_with_taxes',
                 'currency',
@@ -4210,7 +5985,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             ->values()
             ->all();
 
-        return Arr::only($data->all(), [
+        $data = Arr::only($data->all(), [
             'id',
             'format',
             'status',
@@ -4225,6 +6000,7 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             'global_tax_regime',
             'global_tax_exemption_code',
             'global_tax_exemption_reason',
+            'global_tax_breakdown',
             'total_taxes',
             'total_with_taxes',
             'related_invoices',
@@ -4232,5 +6008,59 @@ final class Estimate extends BaseModel implements Serializable, Pdfable, BuyerIn
             'lang',
             'created_at',
         ]);
+
+        if ($format === self::SERIALIZE_DETAILS) {
+            $data['will_report_invoice'] = $this->will_report_invoice;
+            $data['is_standalone'] = $this->is_standalone;
+            $data['is_editable'] = $this->is_editable;
+            $data['is_resyncable'] = $this->is_resyncable;
+            $data['is_outdated'] = $this->is_outdated;
+            $data['global_discount_rate'] = $this->global_discount_rate;
+            $data['special_mentions'] = $this->special_mentions;
+
+            // - Acheteur, tel qu'il a été figé dans le devis.
+            $data['buyer']['@frozen'] = [
+                'id' => $this->buyer_id,
+                'first_name' => $this->buyer_first_name,
+                'last_name' => $this->buyer_last_name,
+                'full_name' => $this->buyer_full_name,
+                'reference' => $this->buyer_reference,
+                'company' => $this->buyer_type !== LegalEntityType::COMPANY->value ? null : [
+                    'legal_name' => $this->buyer_legal_name,
+                    'registration_id' => $this->buyer_registration_id,
+                    'vat_number' => $this->buyer_vat_number,
+                    'address' => $this->buyer_address->format(),
+                    'country' => $this->buyer_country,
+                ],
+                'email' => $this->buyer_email,
+                'address' => (
+                    $this->buyer_type !== LegalEntityType::COMPANY->value
+                        ? $this->buyer_address->format()
+                        : null
+                ),
+                'country' => $this->buyer_country,
+            ];
+
+            // - Booking lié (s'il existe toujours).
+            $isTeamMember = Auth::is([Group::ADMINISTRATION, Group::SUPERVISION, Group::OPERATION]);
+            $isBookingTrashed = $this->booking instanceof Event && $this->booking->trashed();
+            $data['booking'] = $isTeamMember && !$isBookingTrashed
+                ? $this->booking?->serialize($this->booking::SERIALIZE_BOOKING_DEFAULT)
+                : null;
+
+            // - Matériel (du booking lié).
+            $data['materials'] = $this->materials
+                ->map(static fn (EstimateMaterial $material) => $material->serialize())
+                ->values()
+                ->all();
+
+            // - Lignes additionnelles.
+            $data['lines'] = $this->extras
+                ->map(static fn (EstimateExtra $extra) => $extra->serialize())
+                ->values()
+                ->all();
+        }
+
+        return $data;
     }
 }

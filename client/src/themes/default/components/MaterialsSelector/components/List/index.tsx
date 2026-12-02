@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import { RoundingMode } from '@/utils/decimal';
 import isTruthy from '@/utils/isTruthy';
 import stringIncludes from '@/utils/stringIncludes';
 import { defineComponent } from 'vue';
@@ -192,7 +192,7 @@ const MaterialsSelectorList = defineComponent({
 
                 // - S'il n'est pas sélectionné et qu'il est supprimé, on ne l'affiche pas.
                 const isSelected = this.getQuantity(material) > 0;
-                if (!isSelected && material.is_deleted) {
+                if (!isSelected && material.is_trashed) {
                     return false;
                 }
 
@@ -207,7 +207,7 @@ const MaterialsSelectorList = defineComponent({
 
             return !this.materials.some((material: SourceMaterial) => {
                 const isSelected: boolean = store.getters.getQuantity(material.id) !== 0;
-                return !material.is_deleted || isSelected;
+                return !material.is_trashed || isSelected;
             });
         },
 
@@ -240,7 +240,7 @@ const MaterialsSelectorList = defineComponent({
                         'MaterialsSelectorList__col--quantity',
                     ],
                     render: (h: CreateElement, material: SourceMaterial) => (
-                        getQuantity(material) > 0 ? `${getQuantity(material)}\u00A0×` : null
+                        getQuantity(material) > 0 ? `${getQuantity(material)}\u{A0}×` : null
                     ),
                 },
                 {
@@ -268,7 +268,7 @@ const MaterialsSelectorList = defineComponent({
                                         'MaterialsSelectorList__item__name__name',
                                         {
                                             'MaterialsSelectorList__item__name__name--unsynced': (
-                                                isNameUnsynced && !material.is_deleted
+                                                isNameUnsynced && !material.is_trashed
                                             ),
                                         },
                                     ]}
@@ -280,7 +280,7 @@ const MaterialsSelectorList = defineComponent({
                                         'MaterialsSelectorList__item__name__reference',
                                         {
                                             'MaterialsSelectorList__item__name__reference--unsynced': (
-                                                isReferenceUnsynced && !material.is_deleted
+                                                isReferenceUnsynced && !material.is_trashed
                                             ),
                                         },
                                     ]}
@@ -294,7 +294,7 @@ const MaterialsSelectorList = defineComponent({
                             </span>
                         );
 
-                        const nameContent = material.is_deleted ? label : (
+                        const nameContent = material.is_trashed ? label : (
                             <MaterialPopover material={material}>
                                 {label}
                             </MaterialPopover>
@@ -325,11 +325,7 @@ const MaterialsSelectorList = defineComponent({
                     ],
                     render: (h: CreateElement, material: SourceMaterial) => (
                         isMaterialEditable(material)
-                            ? (
-                                <Availability
-                                    material={material}
-                                />
-                            )
+                            ? <Availability material={material} />
                             : null
                     ),
                 },
@@ -347,7 +343,7 @@ const MaterialsSelectorList = defineComponent({
                         const rentalPriceData = getRentalPriceData(material);
                         const isUnsynced = !withResync || rentalPriceData.override === null ? false : (
                             !rentalPriceData.override.currency.isSame(rentalPriceData.sync.currency) ||
-                            !rentalPriceData.override.rentalPrice.equals(rentalPriceData.sync.rentalPrice)
+                            !rentalPriceData.override.rentalPrice.isEqualTo(rentalPriceData.sync.rentalPrice)
                         );
                         const rentalPrice = isUnsynced ? rentalPriceData.override! : rentalPriceData.sync;
 
@@ -358,7 +354,7 @@ const MaterialsSelectorList = defineComponent({
                                         'MaterialsSelectorList__item__price',
                                         {
                                             'MaterialsSelectorList__item__price--unsynced': (
-                                                !material.is_deleted && isUnsynced
+                                                !material.is_trashed && isUnsynced
                                             ),
                                         },
                                     ]}
@@ -416,22 +412,21 @@ const MaterialsSelectorList = defineComponent({
                         const rentalPriceData = getRentalPriceData(material);
 
                         const totalPriceSync = rentalPriceData.sync.rentalPrice
-                            .times(quantity)
-                            .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                            .multipliedBy(quantity)
+                            .toScale(2, RoundingMode.HALF_UP);
 
                         let totalPriceOverride = null;
                         if (rentalPriceData.override !== null) {
                             totalPriceOverride = rentalPriceData.override.rentalPrice
-                                .times(quantity)
-                                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                                .multipliedBy(quantity)
+                                .toScale(2, RoundingMode.HALF_UP);
                         }
 
                         const isUnsynced = !withResync || totalPriceOverride === null ? false : (
                             !rentalPriceData.override!.currency.isSame(rentalPriceData.sync.currency) ||
-                            !totalPriceOverride.equals(totalPriceSync)
+                            !totalPriceOverride.isEqualTo(totalPriceSync)
                         );
 
-                        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
                         const totalPrice = isUnsynced ? totalPriceOverride! : totalPriceSync;
                         const currency = isUnsynced
                             ? rentalPriceData.override!.currency
@@ -443,7 +438,7 @@ const MaterialsSelectorList = defineComponent({
                                     'MaterialsSelectorList__item__total-price',
                                     {
                                         'MaterialsSelectorList__item__total-price--unsynced': (
-                                            !material.is_deleted && isUnsynced
+                                            !material.is_trashed && isUnsynced
                                         ),
                                     },
                                 ]}
@@ -567,7 +562,7 @@ const MaterialsSelectorList = defineComponent({
             // - Si le matériel n'est pas déjà sélectionné et qu'on est en
             //   edit only ou qu'il est supprimé, on ne fait rien.
             const isAlreadySelected: boolean = store.getters.getQuantity(material.id) !== 0;
-            if (!isAlreadySelected && (this.isEditOnly || material.is_deleted)) {
+            if (!isAlreadySelected && (this.isEditOnly || material.is_trashed)) {
                 return false;
             }
 
@@ -598,7 +593,7 @@ const MaterialsSelectorList = defineComponent({
             // - Si le matériel n'est pas déjà sélectionné et qu'on est en
             //   edit only ou qu'il est supprimé, on empêche son edition.
             const isAlreadySelected: boolean = store.getters.getQuantity(material.id) !== 0;
-            if (!isAlreadySelected && (this.isEditOnly || material.is_deleted)) {
+            if (!isAlreadySelected && (this.isEditOnly || material.is_trashed)) {
                 return false;
             }
             return true;

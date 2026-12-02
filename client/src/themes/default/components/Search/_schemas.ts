@@ -1,5 +1,5 @@
 import { z } from '@/utils/validation';
-import { TERM_TOKEN_TYPE, TokenKind } from './_constants';
+import { TokenKind } from './_constants';
 
 import type { ZodRawShape } from 'zod';
 
@@ -42,7 +42,6 @@ export const OptionSchema = z.strictObject({
     value: z.union([
         z.string(),
         z.number(),
-        z.literal(TERM_TOKEN_TYPE),
         z.boolean(),
     ]),
     default: z.boolean().optional(),
@@ -62,7 +61,7 @@ const TokenDefinitionBaseSchema = z.strictObject({
     operators: z.array(TokenOperatorSchema).optional(),
     unique: z.boolean().optional(),
     disabled: z.boolean().optional(),
-    render: z.function().args(z.any()).optional(),
+    render: z.function().optional(),
 });
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type

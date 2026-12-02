@@ -13,7 +13,6 @@ event-materials: Materials
 event-confirmation: Confirmation
 saved: Event saved.
 not-saved: Event has unsaved modifications
-beneficiary-billing-help: Only the first beneficiary in the list will be displayed on the invoice.
 
 clear-search: Clear search term
 
@@ -28,6 +27,8 @@ steps:
 
         color-on-calendar:
             label: Color on calendar
+            help:
+                default: "Note: The color above is the default color, no custom color has been set."
 
         project-manager:
             label: Project manager
@@ -104,14 +105,19 @@ steps:
 
     beneficiaries:
         title: Beneficiaries
-
-        main-beneficiary: Main beneficiary
-        numbered-label: "Beneficiary {number}"
-        add-beneficiary: Add a beneficiary
+        billing-help: Only the first beneficiary in the list will be displayed on estimates and invoices.
+        selected-beneficiaries: Selected beneficiaries
+        reorder-hint: "You can drag and drop the beneficiaries to reorder: the first one is the main beneficiary."
+        no-beneficiary-selected: No beneficiary selected yet.
+        directory: Directory
+        add-other-beneficiaries: Add other beneficiaries
         remove-beneficiary: Remove this beneficiary
-        cancel-add-beneficiary: Cancel adding beneficiary
-        beneficiary-not-found: Beneficiary not found. Perhaps he has been deleted?
-        create-a-beneficiary: Create a new beneficiary
+        create-beneficiary: Create a beneficiary
+        select-beneficiary: Select
+        search-placeholder: "Search for a beneficiary (name, company, reference, …)"
+        empty:
+            at-all: No beneficiary yet.
+            no-more: There is no other beneficiary to add at the moment.
 
     technicians:
         title: Technicians

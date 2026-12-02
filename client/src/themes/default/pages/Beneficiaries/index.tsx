@@ -7,6 +7,7 @@ import { HttpCode, RequestError } from '@/globals/requester';
 import { defineComponent } from 'vue';
 import { DEBOUNCE_WAIT_DURATION } from '@/globals/constants';
 import isTruthy from '@/utils/isTruthy';
+import formatCompanyIdentifier from '@/utils/formatCompanyIdentifier';
 import Fragment from '@/components/Fragment';
 import { confirm } from '@/utils/alert';
 import apiBeneficiaries from '@/stores/api/beneficiaries';
@@ -145,11 +146,12 @@ const Beneficiaries = defineComponent({
                                     <Icon
                                         name="exclamation-triangle"
                                         class="Beneficiaries__name__warning"
-                                        tooltip={(
-                                            company !== null
+                                        tooltip={{
+                                            placement: 'right',
+                                            content: company !== null
                                                 ? __('page.beneficiaries.not-invoiceable.with-company')
-                                                : __('page.beneficiaries.not-invoiceable.without-company')
-                                        )}
+                                                : __('page.beneficiaries.not-invoiceable.without-company'),
+                                        }}
                                     />
                                 )}
                                 <span class="Beneficiaries__name__value">{fullName}</span>
@@ -185,6 +187,7 @@ const Beneficiaries = defineComponent({
                             );
                         }
 
+                        const companyIdentifier = formatCompanyIdentifier(__, company);
                         return (
                             <Link
                                 to={{
@@ -196,9 +199,9 @@ const Beneficiaries = defineComponent({
                                     <span class="Beneficiaries__company__legal-name">
                                         {company.legal_name}
                                     </span>
-                                    {(company.registration_id ?? '').length > 0 && (
+                                    {companyIdentifier !== null && (
                                         <span class="Beneficiaries__company__registration-id">
-                                            {company.registration_id}
+                                            {companyIdentifier}
                                         </span>
                                     )}
                                 </span>
@@ -283,7 +286,7 @@ const Beneficiaries = defineComponent({
                 {
                     key: 'actions',
                     class: 'Beneficiaries__cell Beneficiaries__cell--actions',
-                    render: (h: CreateElement, { id }: Beneficiary) => {
+                    render: (h: CreateElement, { id, is_deletable: isDeletable }: Beneficiary) => {
                         if (isTrashDisplayed) {
                             return (
                                 <Fragment>
@@ -295,6 +298,7 @@ const Beneficiaries = defineComponent({
                                     />
                                     <Button
                                         type="delete"
+                                        disabled={isDeletable === false}
                                         onClick={(e: MouseEvent) => {
                                             handleDeleteItemClick(e, id);
                                         }}
@@ -394,7 +398,7 @@ const Beneficiaries = defineComponent({
                 text: isSoft
                     ? __('page.beneficiaries.confirm-delete')
                     : __('page.beneficiaries.confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('yes-trash')
                     : __('yes-permanently-delete'),
             });
@@ -421,7 +425,7 @@ const Beneficiaries = defineComponent({
 
             const isConfirmed = await confirm({
                 text: __('page.beneficiaries.confirm-restore'),
-                confirmButtonText: __('yes-restore'),
+                action: __('yes-restore'),
             });
             if (!isConfirmed) {
                 return;

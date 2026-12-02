@@ -10,7 +10,10 @@ import Inventory, {
 } from '@/themes/default/components/Inventory';
 
 import type { PropType, Raw } from 'vue';
-import type { EventDetails, EventMaterial } from '@/stores/api/events';
+import type {
+    EventDetails,
+    EventMaterial,
+} from '@/stores/api/events';
 import type {
     AwaitedMaterial,
     InventoryData as CoreInventoryData,
@@ -113,8 +116,14 @@ const EventReturnInventory = defineComponent({
             const { isDepartureInventoryDone } = this;
 
             return this.event.materials.map(
-                (eventMaterial: EventMaterial) => {
-                    const { id, name, reference, quantity, material } = eventMaterial;
+                (eventMaterial: EventMaterial): AwaitedMaterial => {
+                    const {
+                        id,
+                        name,
+                        reference,
+                        quantity,
+                        material,
+                    } = eventMaterial;
 
                     return {
                         id,
@@ -123,6 +132,7 @@ const EventReturnInventory = defineComponent({
                         category_id: material.category_id,
                         sub_category_id: material.sub_category_id,
                         tags: material.tags,
+                        properties: material.properties,
                         park_id: material.park_id,
                         awaitedQuantity: quantity,
                         comment: isDepartureInventoryDone
@@ -341,10 +351,9 @@ const EventReturnInventory = defineComponent({
                     withComments
                     strict
                 />
-                {(!isDone && hasStarted && isAllReturned) && (
+                {(!isDone && hasStarted && isAllReturned && canTerminate) && (
                     <div class="EventReturnInventory__complete">
-                        {!canTerminate && __('alerts.all-material-returned-draft')}
-                        {canTerminate && __('alerts.all-material-returned')}
+                        {__('alerts.all-material-returned')}
                     </div>
                 )}
             </div>

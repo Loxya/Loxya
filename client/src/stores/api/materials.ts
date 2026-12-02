@@ -24,6 +24,7 @@ import type { Simplify } from 'type-fest';
 import type { DegressiveRate } from './degressive-rates';
 import type { Tax } from './taxes';
 import type {
+    FilterValue,
     PaginatedData,
     SortableParams,
     PaginationParams,
@@ -41,6 +42,12 @@ export const UNCATEGORIZED = 'uncategorized';
 //
 // - Schemas secondaires
 //
+
+export const MaterialSummarySchema = z.strictObject({
+    id: z.number(),
+    name: z.string(),
+    reference: z.string(),
+});
 
 const MaterialBaseSchema = z.strictObject({
     id: z.number(),
@@ -82,9 +89,22 @@ const createMaterialSchemaFactory = <T extends ZodRawShape>(augmentation: T) => 
 
 export const createMaterialSchema = createMaterialSchemaFactory({});
 
+const ParksQuantitySchema = z.strictObject({
+    id: z.number(),
+    available: z.number(),
+    uncertain: z.number(),
+});
+
+const AvailableQuantitySchema = z.strictObject({
+    global: z.number(),
+    scoped: z.number(),
+});
+
 export const createMaterialDetailsSchema = createMaterialSchemaFactory(
     {
-        available_quantity: z.number(),
+        available_quantity: z.union([z.number(), AvailableQuantitySchema]),
+        uncertain_quantity: z.number(),
+        parks_quantity: ParksQuantitySchema.array(),
         departure_inventory_todo: z.lazy(() => BookingSummarySchema).nullable(),
         return_inventory_todo: z.lazy(() => BookingSummarySchema).nullable(),
     },
@@ -92,8 +112,10 @@ export const createMaterialDetailsSchema = createMaterialSchemaFactory(
 
 export const createMaterialWithAvailabilitySchema = createMaterialSchemaFactory(
     {
-        available_quantity: z.number(),
-        is_deleted: z.boolean(),
+        available_quantity: z.union([z.number(), AvailableQuantitySchema]),
+        uncertain_quantity: z.number(),
+        parks_quantity: ParksQuantitySchema.array(),
+        is_trashed: z.boolean(),
     },
 );
 
@@ -101,7 +123,7 @@ export const createMaterialWithContextExcerptSchema = createMaterialSchemaFactor
     {
         degressive_rate: z.decimal().nullable().optional(),
         rental_price_period: z.decimal().nullable().optional(),
-        is_deleted: z.boolean(),
+        is_trashed: z.boolean(),
     },
 );
 
@@ -109,8 +131,10 @@ export const createMaterialWithContextSchema = createMaterialSchemaFactory(
     {
         degressive_rate: z.decimal().nullable().optional(),
         rental_price_period: z.decimal().nullable().optional(),
-        available_quantity: z.number(),
-        is_deleted: z.boolean(),
+        available_quantity: z.union([z.number(), AvailableQuantitySchema]),
+        uncertain_quantity: z.number(),
+        parks_quantity: ParksQuantitySchema.array(),
+        is_trashed: z.boolean(),
     },
 );
 
@@ -138,7 +162,7 @@ export const MaterialPublicSchema = (() => {
     const baseSchema = MaterialBaseSchema.extend({
         degressive_rate: z.decimal(),
         rental_price_period: z.decimal().nullable(),
-        available_quantity: z.number(),
+        available_quantity: z.number().optional(),
     });
 
     return baseSchema.pick({
@@ -167,6 +191,8 @@ export type MaterialWithAvailability = SchemaInfer<typeof MaterialWithAvailabili
 
 export type MaterialWithContext = SchemaInfer<typeof MaterialWithContextSchema>;
 
+export type MaterialWithContextExcerpt = SchemaInfer<typeof MaterialWithContextExcerptSchema>;
+
 export type MaterialPublic = SchemaInfer<typeof MaterialPublicSchema>;
 
 //
@@ -174,6 +200,7 @@ export type MaterialPublic = SchemaInfer<typeof MaterialPublicSchema>;
 //
 
 export type MaterialBookingSummary = SchemaInfer<typeof MaterialBookingSummarySchema>;
+export type MaterialSummary = SchemaInfer<typeof MaterialSummarySchema>;
 
 //
 // - Edition
@@ -215,6 +242,8 @@ export type BaseFilters = Nullable<{
     search?: string | string[],
     category?: Category['id'],
     subCategory?: SubCategory['id'],
+    park?: Park['id'],
+    tags?: Array<Tag['id']>,
 }>;
 
 export type Filters = Simplify<(
@@ -222,8 +251,7 @@ export type Filters = Simplify<(
     & Nullable<{
         quantitiesPeriod?: Raw<Period>,
         category?: Category['id'] | typeof UNCATEGORIZED,
-        park?: Park['id'],
-        tags?: Array<Tag['id']>,
+        properties?: Record<`${Property['id']}`, FilterValue | null>,
     }>
 )>;
 
@@ -275,14 +303,14 @@ const one = async (id: Material['id']): Promise<MaterialDetails> => {
 
 const create = async (data: MaterialEdit, onProgress?: ProgressCallback): Promise<MaterialDetails> => {
     const response = await requester.post('/materials', data, {
-        ...(onProgress ? { onProgress } : {}),
+        ...(onProgress && { onProgress }),
     });
     return MaterialDetailsSchema.parse(response);
 };
 
 const update = async (id: Material['id'], data: Partial<MaterialEdit>, onProgress?: ProgressCallback): Promise<MaterialDetails> => {
     const response = await requester.put(`/materials/${id}`, data, {
-        ...(onProgress ? { onProgress } : {}),
+        ...(onProgress && { onProgress }),
     });
     return MaterialDetailsSchema.parse(response);
 };
@@ -307,7 +335,7 @@ const bookings = async (
     };
     const config: RequestConfig = {
         params: normalizedParams,
-        ...(signal !== undefined ? { signal } : {}),
+        ...(signal !== undefined && { signal }),
     };
     const response = await requester.get(`/materials/${id}/bookings`, config);
     return withPaginationEnvelope(MaterialBookingSummarySchema).parse(response);

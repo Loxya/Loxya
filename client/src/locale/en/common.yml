@@ -17,7 +17,9 @@ address: Address
 'yes': 'Yes'
 'no': 'No'
 and: and
+unknown: Unknown
 color: Color
+today: Today
 center-on-today: Center on today
 configure-columns: Configure Columns
 warning: Warning!
@@ -67,6 +69,7 @@ name-and-n-others:
     - '{name} and {count} others'
 initially-planned-period: Initially {period}
 overdue-since: Overdue since {duration}
+late-for: Late for {duration}
 late-return-on: Returned on {date} ({duration} late)
 add-comment: Add a comment
 modify-comment: Modify comment
@@ -109,14 +112,16 @@ company: Company
 person: Person
 legal-name: Legal name
 contact-details: Contact details
+contact-person-details: Contact's details
 email: E-mail
 phone: Phone
-access: Access
+access: Access level
 group: Group
 groups:
     administration: Administration
     supervision: Supervision
     operation: Operation
+    scheduling: Scheduling
     readonly-planning-general: General schedule consultation
 owner: Owner
 opening-hours: Opening hours
@@ -147,7 +152,7 @@ stock-qty: Stock qty
 stock-quantity: Stock quantity
 out-of-order-qty: Out of order qty
 out-of-order-quantity: Out of order quantity
-remaining-qty-today: Remaining qty today
+remaining-quantity: Remaining quantity
 awaited-qty-dots: 'Awaited qty:'
 actual-qty: Actual qty
 quantities: Quantities
@@ -233,7 +238,7 @@ with-amount-of: 'for an amount of {amount}'
 with-amount-of-excl-tax: 'for an amount of {amount} excl. tax'
 discount: Discount
 without-discount: Without discount
-discount-rate: "{rate}\_% off"
+discount-rate: "{rate}\_% off:"
 create-invoice: Create invoice
 create-estimate: Create estimate
 download: Download
@@ -257,9 +262,6 @@ events-count-total:
     - 'Total {count} events'
 stock-items-count: '{count} in stock'
 out-of-order-items-count: '{count} out of order'
-available-items-count:
-    - '{count} currently available'
-    - '{count} currently available'
 total-value: Total value
 total-quantity: 'Total quantity: {total}'
 daily-amount: 'Daily amount: {amount}'
@@ -277,7 +279,9 @@ price-for-x-days:
 current: current
 time: time
 delete-selected: Delete-selected
-subtotal: Subtotal
+subtotal: "Subtotal:"
+subtotal-without-deductions: "Subtotal excl. allowances:"
+other-deductions: "Other allowances:"
 total-amount: Total amount
 total-amount-without-taxes: "Total amount excl. tax:\_{amount}"
 total-amount-after-discount: "Total excl. tax after discount:\_{amount}"
@@ -313,7 +317,7 @@ events-count:
     - '{count} event'
     - '{count} events'
 use: Use
-create-company: Add a new company
+create-this-company: Create this company
 inventories: Inventories
 terminate-inventory: Terminate inventory
 inventory-validation-error: Some quantities are not valid. Please double-check the list.
@@ -388,6 +392,14 @@ quick-creation:
 registration-id:
     generic: Business registration number
     FR: SIRET / SIREN number
+    GF: SIRET / SIREN number
+    YT: SIRET / SIREN number
+    BL: SIRET / SIREN number
+    MF: SIRET / SIREN number
+    PM: SIRET / SIREN number
+    TF: SIRET / SIREN number
+    PF: TAHITI number
+    NC: RIDET number
     BE: BCE number
     CH: IDE number
     CD: RCCM number
@@ -395,9 +407,25 @@ registration-id:
 precise-registration-id:
     generic: Business registration number
     FR: SIRET number
+    GF: SIRET number
+    YT: SIRET number
+    BL: SIRET number
+    MF: SIRET number
+    PM: SIRET number
+    TF: SIRET number
+    PF: TAHITI number
+    NC: RIDET number
     BE: BCE number
     CH: IDE number
     CD: RCCM number
+
+association-identifier:
+    generic: Association number
+    FR: RNA number
+
+association-identifier-value:
+    generic: "Assoc. No. {identifier}"
+    FR: "RNA: {identifier}"
 
 vat-number:
     generic: VAT number
@@ -472,21 +500,131 @@ invoice-status:
     obsolete: Obsolete
     pending: Pending
     sent: Sent
+    made-available: Made available
+    accepted: Accepted
+    payment-reported: Payment reported by the client
     overdue: Overdue
     partially-paid: Partially paid
     paid: Paid
+    disputed: Disputed
+    refused: Refused
+    reporting-error: Transmission error
+    reporting-stalled: Stalled
+    reporting-undelivered: Undelivered
     refunded: Refunded
     cancelled: Cancelled
+    internal: Internal
+
+invoice-reporting-status:
+    SENT: Sent
+    SUBMITTED: Submitted
+    SUBMITTED_MANUALLY: Transmitted manually
+    ISSUED: Issued
+    RECEIVED: Received
+    MADE_AVAILABLE: Made available
+    IN_HAND: Acknowledged by recipient
+    APPROVED: Approved
+    PARTIALLY_APPROVED: Partially approved
+    DISPUTED: Disputed
+    SUSPENDED: Suspended
+    COMPLETED: Supporting documents provided
+    REFUSED: Refused
+    PAYMENT_SENT: Payment sent
+    PAYMENT_RECEIVED: Payment received
+    REJECTED: Rejected
+    UNACCEPTABLE: Non-compliant
+    CANCELLED: Cancelled
+
+credit-note-reporting-status:
+    SENT: Sent
+    SUBMITTED: Submitted
+    SUBMITTED_MANUALLY: Transmitted manually
+    ISSUED: Issued
+    RECEIVED: Received
+    MADE_AVAILABLE: Made available
+    IN_HAND: Acknowledged by recipient
+    APPROVED: Approved
+    PARTIALLY_APPROVED: Partially approved
+    DISPUTED: Disputed
+    SUSPENDED: Suspended
+    COMPLETED: Supporting documents provided
+    REFUSED: Refused
+    PAYMENT_SENT: Refund made
+    PAYMENT_RECEIVED: Refund disbursed
+    REJECTED: Rejected
+    UNACCEPTABLE: Non-compliant
+    CANCELLED: Cancelled
+
+reporting-reasons:
+    VAT_RATE_INCORRECT: A VAT rate is incorrect.
+    TOTAL_AMOUNT_INCORRECT: The total amount is incorrect.
+    CALCULATION_ERROR: The document contains a calculation error.
+    LEGAL_INFORMATION_MISSING: A mandatory legal notice is missing.
+    INCORRECT_RECIPIENT: The document is not addressed to the right recipient.
+    EINVOICING_ADDRESS_INCORRECT: The electronic invoicing address is incorrect.
+    UNKNOWN_TRANSACTION: The client does not recognize the invoiced transaction.
+    PO_REFERENCE_INCORRECT_OR_MISSING: The purchase order number is incorrect or missing.
+    CONTRACT_REFERENCE_MISSING: Missing contract reference, although it is required for processing.
+    DUPLICATE_INVOICE: The document has already been issued or received.
+    DOUBLE_INVOICING: The transaction has already been invoiced.
+    CONTRACT_TERMINATED: The contract has ended.
+    UNKNOWN_ISSUER: The client stated that they do not know you.
+    FINANCE_TERMS_INCORRECT: The financial terms are incorrect.
+    PRICES_INCORRECT: The prices are incorrect.
+    SIRET_INCORRECT_OR_MISSING: The client's SIRET number is incorrect or missing.
+    ROUTING_CODE_INCORRECT: The client's routing code is incorrect or missing.
+    REFERENCE_INCORRECT: A reference is incorrect.
+    UNIT_PRICE_INCORRECT: A unit price is incorrect.
+    DISCOUNT_INCORRECT: A discount is incorrect.
+    QUANTITY_INCORRECT: An invoiced quantity is incorrect.
+    ITEM_INCORRECT: An invoiced item is incorrect.
+    ITEM_QUALITY_INSUFFICIENT: A delivered item is defective.
+    DELIVERY_ISSUE: The delivery is incomplete or not as expected.
+    PAYMENT_TERMS_INCORRECT: The payment terms are incorrect.
+    BANK_DETAILS_INCORRECT: The bank details are incorrect.
+    OTHER: Other reason, not specified.
+    MISSING_DOCUMENTS: A supporting document is missing or insufficient.
+    VALIDATION_FAILURE: Some information in the document is invalid.
+    INVALID_SIGNATURE: The electronic signature of the document is not valid.
+    ROUTING_FAILURE: The document could not be delivered to the client.
+    DUPLICATED_INVOICE: A document with the same number has already been transmitted this year.
+    SENDING_FAILURE: Sending the document failed.
+    B2G_CHECKS_FAILURE: Public sector invoicing rules are not met.
+    ATTACHMENT_REFERENCE_ERROR: An attachment is incorrectly referenced.
+    ATTACHMENT_ASSOCIATION_ERROR: An attachment could not be linked to the document.
+    EMPTY_FILE: The transmitted file is empty.
+    INVALID_FILE_TYPE: The format of the transmitted file is not accepted.
+    SYNTAX_ERROR: The transmitted file could not be read.
+    ATTACHMENT_SIZE_EXCEEDED: An attachment is too large.
+    INVALID_ATTACHMENT_NAME: An attachment's name contains forbidden characters.
+    EMPTY_ATTACHMENT: An attachment is empty.
+    INVALID_ATTACHMENT_EXTENSION: An attachment's format is not accepted.
+    FILE_SIZE_EXCEEDED: The transmitted file is too large.
+    ANTIVIRUS_FAILURE: The transmitted file was blocked by the antivirus check.
+    CORRECTION_REJECTED: The correction of the declaration could not be applied.
+    "@UNHANDLED_REASON": "Unrecognized reason ({code})."
+    NON_TRANSMISE: >-
+        The client has no active electronic invoicing address,
+        the document was not delivered to them.
 
 credit-note-status:
     draft: Draft
     obsolete: Obsolete
     pending: Pending
     sent: Sent
+    made-available: Made available
+    accepted: Accepted
+    payment-reported: Refund reported
     overdue: Overdue
     partially-paid: Partially refunded
     paid: Refunded
+    refused: Refused
+    disputed: Disputed
+    reporting-error: Transmission error
+    reporting-stalled: Stalled
+    reporting-undelivered: Undelivered
     cancelled: Cancelled
+    internal: Internal
 
 payment-methods:
     cash: Cash

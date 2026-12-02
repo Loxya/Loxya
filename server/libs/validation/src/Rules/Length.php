@@ -31,14 +31,11 @@ use function sprintf;
  */
 final class Length extends AbstractRule
 {
-    /** @var int|null */
-    private $minValue;
+    private ?int $minValue;
 
-    /** @var int|null */
-    private $maxValue;
+    private ?int $maxValue;
 
-    /** @var bool */
-    private $inclusive;
+    private bool $inclusive;
 
     /**
      * Creates the rule with a minimum and maximum value.
@@ -75,7 +72,7 @@ final class Length extends AbstractRule
     private function extractLength($input): ?int
     {
         if (is_string($input)) {
-            return (int) mb_strlen($input);
+            return mb_strlen($input);
         }
 
         if (is_array($input) || $input instanceof CountableInterface) {

@@ -189,7 +189,7 @@ const ParkEditForm = defineComponent({
                                                     label={__('street')}
                                                     class={[
                                                         'ParkEditForm__address__part',
-                                                        `ParkEditForm__address__part--street`,
+                                                        'ParkEditForm__address__part--street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.street}
@@ -206,7 +206,7 @@ const ParkEditForm = defineComponent({
                                                     label={__('additional-street')}
                                                     class={[
                                                         'ParkEditForm__address__part',
-                                                        `ParkEditForm__address__part--additional-street`,
+                                                        'ParkEditForm__address__part--additional-street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.additional_street}
@@ -223,7 +223,7 @@ const ParkEditForm = defineComponent({
                                                     label={__(`postal-code.${field.type}`)}
                                                     class={[
                                                         'ParkEditForm__address__part',
-                                                        `ParkEditForm__address__part--postal-code`,
+                                                        'ParkEditForm__address__part--postal-code',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.postal_code}
@@ -240,7 +240,7 @@ const ParkEditForm = defineComponent({
                                                     label={__(`administrative-area.${field.type}`)}
                                                     class={[
                                                         'ParkEditForm__address__part',
-                                                        `ParkEditForm__address__part--administrative-area`,
+                                                        'ParkEditForm__address__part--administrative-area',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.administrative_area}
@@ -257,7 +257,7 @@ const ParkEditForm = defineComponent({
                                                     label={__(`locality.${field.type}`)}
                                                     class={[
                                                         'ParkEditForm__address__part',
-                                                        `ParkEditForm__address__part--locality`,
+                                                        'ParkEditForm__address__part--locality',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.locality}

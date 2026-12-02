@@ -79,7 +79,7 @@ const Search = defineComponent({
             default: undefined,
             validator: (value: unknown) => (
                 z.union([z.array(RawTokenSchema), z.string(), z.null()])
-                    .safeParse(value).success
+                    .validate(value)
             ),
         },
         defaultValue: {
@@ -89,7 +89,7 @@ const Search = defineComponent({
             default: null,
             validator: (value: unknown) => (
                 z.union([z.array(RawTokenSchema), z.string(), z.null()])
-                    .safeParse(value).success
+                    .validate(value)
             ),
         },
         placeholder: {

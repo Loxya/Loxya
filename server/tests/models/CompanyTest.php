@@ -19,6 +19,11 @@ final class CompanyTest extends TestCase
         $results = Company::search('CHE-123456789')->get();
         $this->assertCount(1, $results);
         $this->assertEquals(['Obscure'], $results->pluck('legal_name')->all());
+
+        // - Recherche avec son numéro de téléphone.
+        $results = Company::search('02 112 345 67')->get();
+        $this->assertCount(1, $results);
+        $this->assertEquals(['Obscure'], $results->pluck('legal_name')->all());
     }
 
     public function testCreateCompanyNormalizeRegistrationId(): void
@@ -41,6 +46,20 @@ final class CompanyTest extends TestCase
             'country' => 'CH',
         ]);
         $this->assertEquals('CHE-123.456.789', $resultCompany->registration_id);
+    }
+
+    public function testCreateCompanyNormalizeAssociationIdentifier(): void
+    {
+        // - Désactive la facturation.
+        static::setCustomConfig(['billingMode' => BillingMode::NONE]);
+
+        $resultCompany = Company::new([
+            'legal_name' => 'Association Test',
+            'is_association' => true,
+            'association_identifier' => 'w 75 1234567',
+            'country' => 'FR',
+        ]);
+        $this->assertSame('W751234567', $resultCompany->association_identifier);
     }
 
     public function testCreateCompanyNormalizePhone(): void

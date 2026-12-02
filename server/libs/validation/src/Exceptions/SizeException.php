@@ -14,9 +14,9 @@ namespace Respect\Validation\Exceptions;
  */
 final class SizeException extends NestedValidationException
 {
-    public const BOTH = 'both';
-    public const LOWER = 'lower';
-    public const GREATER = 'greater';
+    public const string BOTH = 'both';
+    public const string LOWER = 'lower';
+    public const string GREATER = 'greater';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -31,6 +31,7 @@ final class SizeException extends NestedValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if (!$this->getParam('minValue')) {

@@ -51,7 +51,7 @@
     }
 
     &--confirmed {
-        #{$block}__status-icon {
+        #{$block}__status {
             color: globals.$text-success-color;
         }
     }

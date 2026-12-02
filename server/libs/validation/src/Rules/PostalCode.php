@@ -19,9 +19,9 @@ use function sprintf;
  */
 final class PostalCode extends AbstractEnvelope
 {
-    private const DEFAULT_PATTERN = '/^$/';
+    private const string DEFAULT_PATTERN = '/^$/';
 
-    private const POSTAL_CODES_EXTRA = [
+    private const array POSTAL_CODES_EXTRA = [
         // phpcs:disable Generic.Files.LineLength.TooLong
         'AM' => ['/^\d\d\d\d$/', '/^(\d{4})$/'],
         'BR' => ['/^\d\d\d\d\d-\d\d\d$/', '/^\d{5}-?\d{3}$/'],
@@ -35,7 +35,7 @@ final class PostalCode extends AbstractEnvelope
         // phpcs:enable Generic.Files.LineLength.TooLong
     ];
 
-    private const POSTAL_CODES = [
+    private const array POSTAL_CODES = [
     // phpcs:disable Generic.Files.LineLength.TooLong
         'AD' => ['/^AD\d\d\d$/', '/^(?:AD)*(\d{3})$/'],
         'AE' => ['/^\d\d\d\d\d \d\d\d\d\d$/', '/^\d{5}-\d{5}$/'],

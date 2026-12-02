@@ -1,4 +1,5 @@
 export default {
+    'Ad': require('@/themes/default/components/Ad/translations/en.yml'),
     'ColorPicker': require('@/themes/default/components/ColorPicker/translations/en.yml'),
     'DropZone': require('@/themes/default/components/DropZone/translations/en.yml'),
     'FileManager': require('@/themes/default/components/FileManager/translations/en.yml'),

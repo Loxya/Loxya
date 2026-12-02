@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Loxya\Config\Config;
 use Loxya\Contracts\Serializable;
+use Loxya\Models\Enums\InvoiceStatus;
 use Loxya\Models\Enums\LegalEntityType;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Support\Address;
@@ -25,6 +27,10 @@ use Loxya\Support\Validation\Validator as V;
 
 /**
  * Bénéficiaire / emprunteur.
+ *
+ * @phpstan-type StatsData array{
+ *     borrowings: int,
+ * }
  *
  * @property-read ?int $id
  * @property int $person_id
@@ -46,11 +52,14 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read string|null $locality
  * @property-read Address $address
  * @property-read Country $country
+ * @property-read bool $is_estimable
  * @property-read bool $is_invoiceable
+ * @property-read bool $is_deletable
+ * @property string|null $color
  * @property-read string|null $language
  * @property string|null $note
- * @property-read array $stats
- * @property-read bool $is_deleted
+ * @property-read StatsData $stats
+ * @property-read bool $is_trashed
  * @property-read CarbonImmutable $created_at
  * @property-read CarbonImmutable|null $updated_at
  * @property-read CarbonImmutable|null $deleted_at
@@ -59,28 +68,27 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Collection<array-key, Estimate> $estimates
  * @property-read Collection<array-key, Invoice> $invoices
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('beneficiaries')]
 final class Beneficiary extends BaseModel implements Serializable, BuyerInterface
 {
     use Serializer;
     use SoftDeletes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DETAILS = 'details';
-
-    protected $table = 'beneficiaries';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DETAILS = 'details';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'person_id' => V::custom([$this, 'checkPersonId']),
-            'reference' => V::custom([$this, 'checkReference']),
-            'company_id' => V::custom([$this, 'checkCompanyId']),
+            'person_id' => V::custom($this->checkPersonId(...)),
+            'reference' => V::custom($this->checkReference(...)),
+            'company_id' => V::custom($this->checkCompanyId(...)),
         ];
     }
 
@@ -90,7 +98,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
     // -
     // ------------------------------------------------------
 
-    public function checkPersonId(mixed $value)
+    protected function checkPersonId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -114,7 +122,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return !$alreadyExists ?: 'person-already-a-beneficiary';
     }
 
-    public function checkReference(mixed $value)
+    protected function checkReference(mixed $value): mixed
     {
         V::nullable(V::length(null, 191))->check($value);
 
@@ -133,7 +141,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return !$alreadyExists ?: 'reference-already-in-use';
     }
 
-    public function checkCompanyId(mixed $value)
+    protected function checkCompanyId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -157,33 +165,38 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Person, $this> */
     public function person(): BelongsTo
     {
         return $this->belongsTo(Person::class);
     }
 
+    /** @return BelongsTo<Company, $this> */
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
     }
 
+    /** @return BelongsToMany<Event, $this> */
     public function events(): BelongsToMany
     {
         return $this->belongsToMany(Event::class, 'event_beneficiaries')
             ->using(EventBeneficiary::class)
-            ->orderBy('mobilization_start_date', 'desc');
+            ->orderBy('mobilization_start_date', \SortDirection::Descending);
     }
 
+    /** @return HasMany<Estimate, $this> */
     public function estimates(): HasMany
     {
         return $this->hasMany(Estimate::class, 'buyer_id')
-            ->customOrderBy('date', 'desc');
+            ->orderBy('date', \SortDirection::Descending);
     }
 
+    /** @return HasMany<Invoice, $this> */
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class, 'buyer_id')
-            ->customOrderBy('date', 'desc');
+            ->orderBy('date', \SortDirection::Descending);
     }
 
     // ------------------------------------------------------
@@ -207,8 +220,9 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         'country',
         'language',
         'user_id',
+        'is_estimable',
         'is_invoiceable',
-        'is_deleted',
+        'is_trashed',
     ];
 
     protected $casts = [
@@ -221,7 +235,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getFirstNameAttribute(): string
+    protected function getFirstNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -232,7 +246,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->first_name;
     }
 
-    public function getLastNameAttribute(): string
+    protected function getLastNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -243,7 +257,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->last_name;
     }
 
-    public function getFullNameAttribute(): string
+    protected function getFullNameAttribute(): string
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -254,12 +268,12 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->full_name;
     }
 
-    public function getCompanyAttribute(): Company|null
+    protected function getCompanyAttribute(): Company|null
     {
         return $this->getRelationValue('company');
     }
 
-    public function getEmailAttribute(): string|null
+    protected function getEmailAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -270,7 +284,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->user?->email ?? $this->person->email;
     }
 
-    public function getPhoneAttribute(): string|null
+    protected function getPhoneAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -281,7 +295,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->phone;
     }
 
-    public function getStreetAttribute(): string|null
+    protected function getStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -292,7 +306,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->street;
     }
 
-    public function getAdditionalStreetAttribute(): string|null
+    protected function getAdditionalStreetAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -303,7 +317,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->additional_street;
     }
 
-    public function getPostalCodeAttribute(): string|null
+    protected function getPostalCodeAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -314,7 +328,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->postal_code;
     }
 
-    public function getAdministrativeAreaAttribute(): string|null
+    protected function getAdministrativeAreaAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -325,7 +339,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->administrative_area;
     }
 
-    public function getLocalityAttribute(): string|null
+    protected function getLocalityAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -336,7 +350,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->locality;
     }
 
-    public function getCountryAttribute(): Country
+    protected function getCountryAttribute(): Country
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -347,7 +361,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->country;
     }
 
-    public function getAddressAttribute(): Address
+    protected function getAddressAttribute(): Address
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -358,7 +372,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->address;
     }
 
-    public function getUserIdAttribute(): int|null
+    protected function getUserIdAttribute(): int|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -369,7 +383,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->user?->id;
     }
 
-    public function getLanguageAttribute(): string|null
+    protected function getLanguageAttribute(): string|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -380,7 +394,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->language;
     }
 
-    public function getUserAttribute(): User|null
+    protected function getUserAttribute(): User|null
     {
         if (!$this->person) {
             throw new \LogicException(
@@ -391,7 +405,8 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         return $this->person->user;
     }
 
-    public function getStatsAttribute(): array
+    /** @return StatsData */
+    protected function getStatsAttribute(): array
     {
         $events = $this->events;
 
@@ -401,23 +416,28 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
     }
 
     /** @return Collection<array-key, Estimate> */
-    public function getEstimatesAttribute(): Collection
+    protected function getEstimatesAttribute(): Collection
     {
         return $this->getRelationValue('estimates');
     }
 
     /** @return Collection<array-key, Invoice> */
-    public function getInvoicesAttribute(): Collection
+    protected function getInvoicesAttribute(): Collection
     {
         return $this->getRelationValue('invoices');
     }
 
-    public function getIsDeletedAttribute(): bool
+    protected function getIsEstimableAttribute(): bool
     {
-        return $this->trashed();
+        if (!$this->exists) {
+            return false;
+        }
+
+        $sellerCountry = Config::getOrganizationCountry();
+        return $sellerCountry->isEstimable($this);
     }
 
-    public function getIsInvoiceableAttribute(): bool
+    protected function getIsInvoiceableAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -425,6 +445,29 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
 
         $sellerCountry = Config::getOrganizationCountry();
         return $sellerCountry->isInvoiceable($this);
+    }
+
+    protected function getIsTrashedAttribute(): bool
+    {
+        return $this->trashed();
+    }
+
+    protected function getIsDeletableAttribute(): bool
+    {
+        if (!$this->exists) {
+            return false;
+        }
+
+        // - Les factures liés au bénéficiaire
+        //   empêchent sa suppression définitive.
+        $hasInvoices = (
+            $this->invoices()
+                ->withTrashed()
+                ->where('status', '!=', InvoiceStatus::DRAFT->value)
+                ->exists()
+        );
+
+        return !$hasInvoices;
     }
 
     // ------------------------------------------------------
@@ -457,6 +500,32 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             : null;
     }
 
+    public function isBuyerPublicEntity(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? ($this->company?->is_public_entity ?? false)
+            : false;
+    }
+
+    public function isBuyerAssociation(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? ($this->company?->is_association ?? false)
+            : false;
+    }
+
+    public function isBuyerUnregistered(): bool
+    {
+        return $this->getBuyerType() === LegalEntityType::COMPANY
+            ? ($this->company?->is_unregistered ?? false)
+            : false;
+    }
+
+    public function isBuyerVatExempted(): bool
+    {
+        return $this->company?->is_vat_exempted ?? true;
+    }
+
     public function getBuyerRegistrationId(): string|null
     {
         return $this->getBuyerType() === LegalEntityType::COMPANY
@@ -464,11 +533,15 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             : null;
     }
 
-    public function isBuyerPublicEntity(): bool
+    public function getBuyerAssociationIdentifier(): string|null
     {
-        return $this->getBuyerType() === LegalEntityType::COMPANY
-            ? ($this->company?->is_public_entity ?? false)
-            : false;
+        if ($this->getBuyerType() !== LegalEntityType::COMPANY) {
+            return null;
+        }
+
+        return $this->isBuyerAssociation()
+            ? $this->company?->association_identifier
+            : null;
     }
 
     public function getBuyerVatNumber(): string|null
@@ -524,7 +597,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         'note',
     ];
 
-    public function setReferenceAttribute(mixed $value): void
+    protected function setReferenceAttribute(mixed $value): void
     {
         $this->attributes['reference'] = $value === '' ? null : $value;
     }
@@ -542,7 +615,13 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         'email',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -556,31 +635,36 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
         }
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
-        $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where(static function (Builder $query) use ($term) {
+        $safeTerm = sprintf('%%%s%%', addcslashes($term, '%_'));
+        return $query->where(static fn (Builder $query) => (
             $query
-                ->orWhere(static function (Builder $subQuery) use ($term) {
-                    $subQuery->where('reference', 'LIKE', $term);
-                })
-                ->orWhereHas('person', static function (Builder $subQuery) use ($term) {
-                    $subQuery
-                        ->where('first_name', 'LIKE', $term)
-                        ->orWhere('last_name', 'LIKE', $term)
-                        ->orWhereRaw('CONCAT(last_name, \' \', first_name) LIKE ?', [$term])
-                        ->orWhereRaw('CONCAT(first_name, \' \', last_name) LIKE ?', [$term])
-                        ->orWhere('email', 'LIKE', $term);
-                })
-                ->orWhereRelation('company', 'legal_name', 'LIKE', $term);
-        });
+                ->orWhere(static fn (Builder $subQuery) => (
+                    $subQuery->whereLike('reference', $safeTerm)
+                ))
+                ->orWhereHas('person', static fn (Builder $subQuery) => (
+                    $subQuery->search($term)
+                ))
+                ->orWhereHas('company', static fn (Builder $subQuery) => (
+                    $subQuery->search($term)
+                ))
+        ));
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
-    {
-        Assert::inArray($column, ['full_name', 'reference', 'company', 'email'], "Invalid order field.");
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
-
+    /**
+     * @param Builder<static> $query
+     * @param string          $column
+     * @param string          $direction
+     *
+     * @return Builder<static>
+     */
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
         if (!in_array($column, ['full_name', 'company', 'email'], true)) {
-            return $query->orderBy($column, $direction);
+            return parent::scopeOrderBy($query, $column, $direction);
         }
 
         $subQuery = match ($column) {
@@ -598,7 +682,37 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             ),
         };
 
-        return $query->orderBy($subQuery, $direction);
+        return $query->naturalOrderBy($subQuery, $direction);
+    }
+
+    // ------------------------------------------------------
+    // -
+    // -    Overwritten methods
+    // -
+    // ------------------------------------------------------
+
+    #[\Override]
+    public function delete()
+    {
+        if ($this->forceDeleting) {
+            if (!$this->is_deletable) {
+                throw new \LogicException(
+                    sprintf("The beneficiary #%d cannot be permanently deleted.", $this->id),
+                );
+            }
+
+            // - Les brouillons de facture ne sont pas des pièces comptables :
+            //   ils peuvent disparaître avec le bénéficiaire.
+            $drafts = $this->invoices()
+                ->withTrashed()
+                ->where('status', InvoiceStatus::DRAFT->value)
+                ->get();
+            foreach ($drafts as $draft) {
+                $draft->forceDelete();
+            }
+        }
+
+        return parent::delete();
     }
 
     // ------------------------------------------------------
@@ -611,32 +725,47 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
      * Permet de savoir si le bénéficiaire est assigné à un événement donné.
      *
      * @param Event $event L'événement à vérifier.
-     * @return bool True si le bénéficiaire est assigné à l'événement.
+     *
+     * @return bool `true` si le bénéficiaire est assigné à l'événement, `false` sinon.
      */
     public function isAssignedToEvent(Event $event): bool
     {
         return $this->events->contains($event->id);
     }
 
+    #[\Override]
     public function edit(array $data): static
     {
-        $this->fill(Arr::except($data, ['person', 'user', 'user_id']));
-        $isIndividual = $this->company_id === null;
+        $this->fill(Arr::except($data, ['person', 'user', 'user_id', 'company']));
+
+        // - Entreprise.
+        $companyData = $data['company'] ?? null;
+        $company = is_array($companyData) ? new Company($companyData) : null;
+        $isIndividual = $this->company_id === null && $company === null;
 
         $person = $this->person ?? new Person();
         $person->fill($data['person'] ?? []);
 
         if (
             !$this->isValid() ||
-            !$person->isValid(enforceBuyerValidation: $isIndividual)
+            !$person->isValid(enforceBuyerValidation: $isIndividual) ||
+            ($company && !$company->isValid())
         ) {
             throw new ValidationsException(array_merge(
                 $this->validationErrors(),
                 ['person' => $person->validationErrors(enforceBuyerValidation: $isIndividual)],
+                ['company' => $company?->validationErrors() ?? null],
             ));
         }
 
-        return dbTransaction(function () use ($person, $isIndividual) {
+        return dbTransaction(function () use ($person, $company, $isIndividual) {
+            if ($company && !$company->exists) {
+                if (!$company->save()) {
+                    throw new \RuntimeException("Unable to create the beneficiary's related company.");
+                }
+                $this->company()->associate($company);
+            }
+
             if (!$person->save(['enforceBuyerValidation' => $isIndividual])) {
                 throw new \RuntimeException("Unable to save the beneficiary's related person.");
             }
@@ -659,17 +788,24 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
     public function serialize(string $format = self::SERIALIZE_DEFAULT): array
     {
         /** @var Beneficiary $beneficiary */
-        $beneficiary = tap(clone $this, static function (Beneficiary $beneficiary) use ($format) {
+        $beneficiary = tap(clone $this, function (Beneficiary $beneficiary) use ($format) {
             $beneficiary->append(['company']);
 
             if ($format === self::SERIALIZE_DETAILS) {
                 $beneficiary->append(['user', 'stats']);
+            }
+
+            // - La suppression définitive n'étant proposée que sur un bénéficiaire déjà
+            //   mis à la corbeille, on ne le calcule que pour ce cas là (ou le format détaillé).
+            if ($format === self::SERIALIZE_DETAILS || $this->trashed()) {
+                $beneficiary->append(['is_deletable']);
             }
         });
 
         $data = new DotArray($beneficiary->attributesForSerialization());
 
         if ($format === self::SERIALIZE_SUMMARY) {
+            $data->set('company', $beneficiary->company?->serialize(Company::SERIALIZE_SUMMARY));
             $data->delete([
                 'user_id',
                 'phone',
@@ -678,15 +814,13 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
                 'postal_code',
                 'administrative_area',
                 'locality',
-                'country',
-                'address',
                 'company_id',
-                'color',
                 'language',
                 'note',
-                'can_make_reservation',
+                'is_estimable',
                 'is_invoiceable',
-                'is_deleted',
+                'is_deletable',
+                'is_trashed',
             ]);
         }
 
@@ -694,6 +828,7 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             ->delete([
                 'color',
                 'can_make_reservation',
+                'maintenances_notifications_enabled',
                 'person_id',
                 'created_at',
                 'updated_at',
@@ -726,10 +861,6 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             $data->delete($originalPath);
         }
 
-        if ($data->isEmpty('person')) {
-            $data->delete('person');
-        }
-
         $userFields = ['pseudo', 'email', 'password', 'group'];
         foreach ($userFields as $field) {
             $originalPath = sprintf('user.%s', $field);
@@ -739,8 +870,11 @@ final class Beneficiary extends BaseModel implements Serializable, BuyerInterfac
             $data->delete($originalPath);
         }
 
-        if ($data->isEmpty('user')) {
-            $data->delete('user');
+        // - Supprime les sous-modèles "vides" (e.g. `'user' => null`).
+        foreach (['person', 'user', 'company'] as $subModel) {
+            if ($data->isEmpty($subModel)) {
+                $data->delete($subModel);
+            }
         }
 
         return $data->all();

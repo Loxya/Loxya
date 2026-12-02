@@ -68,25 +68,25 @@
     {
         "id": 12,
         "material_id": 6,
-        "property_id": 6,
+        "property_id": 8,
         "value": "250"
     },
     {
         "id": 13,
         "material_id": 6,
-        "property_id": 7,
+        "property_id": 9,
         "value": "\"Polyvalent\""
     },
     {
         "id": 14,
         "material_id": 7,
-        "property_id": 7,
+        "property_id": 9,
         "value": "\"Extérieur\""
     },
     {
         "id": 15,
         "material_id": 8,
-        "property_id": 7,
+        "property_id": 9,
         "value": "\"Intérieur\""
     }
 ]

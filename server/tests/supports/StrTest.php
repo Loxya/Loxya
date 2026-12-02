@@ -7,6 +7,24 @@ use Loxya\Support\Str;
 
 final class StrTest extends TestCase
 {
+    public function testCompare(): void
+    {
+        // - Les nombres sont comparés comme des nombres.
+        $this->assertLessThan(0, Str::compare('Câble 2', 'Câble 11'));
+        $this->assertGreaterThan(0, Str::compare('Câble 11', 'Câble 2'));
+
+        // - La ponctuation, la casse et les accents sont ignorés.
+        $this->assertSame(0, Str::compare('T.V.A. (réduite)', 'tva reduite'));
+        $this->assertSame(0, Str::compare('éclairage', 'Eclairage'));
+        $this->assertLessThan(0, Str::compare('Écran', 'Zinc'));
+
+        // - En mode strict, ils sont pris en compte (les nombres le restent).
+        $this->assertNotSame(0, Str::compare('T.V.A.', 'TVA', true));
+        $this->assertLessThan(0, Str::compare('Eclairage', 'éclairage', true));
+        $this->assertLessThan(0, Str::compare('tva', 'TVA', true));
+        $this->assertLessThan(0, Str::compare('TVA 5', 'TVA 20', true));
+    }
+
     public function testHasProfanity(): void
     {
         $this->assertFalse(Str::hasProfanity('Test'));

@@ -32,7 +32,7 @@ final class PropertyController extends BaseController
                 $query->forEntity($entity)
             ))
             ->with(['categories'])
-            ->orderBy('name', 'asc')
+            ->orderBy('name', \SortDirection::Ascending)
             ->get();
 
         $data = $properties->map(static fn ($property) => static::_formatOne($property));

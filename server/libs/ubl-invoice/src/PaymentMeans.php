@@ -13,41 +13,33 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class PaymentMeans implements XmlSerializable, XmlDeserializable
 {
-    public $xmlTagName = 'PaymentMeans';
+    public string $xmlTagName = 'PaymentMeans';
 
-    private $paymentMeansCode = UNCL4461::INSTRUMENT_NOT_DEFINED;
+    private ?string $paymentMeansCode = UNCL4461::INSTRUMENT_NOT_DEFINED;
 
-    private $paymentMeansCodeAttributes = [];
+    private array $paymentMeansCodeAttributes = [];
 
-    private $paymentDueDate;
+    private ?\DateTime $paymentDueDate = null;
 
-    private $instructionId;
+    private ?string $instructionId = null;
 
-    private $instructionNote;
+    private ?string $instructionNote = null;
 
-    private $paymentId;
+    private ?string $paymentId = null;
 
-    private $payeeFinancialAccount;
+    private ?PayeeFinancialAccount $payeeFinancialAccount = null;
 
-    private $paymentMandate;
+    private ?PaymentMandate $paymentMandate = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getPaymentMeansCode(): ?string
     {
         return $this->paymentMeansCode;
     }
 
-    /**
-     * @param string $paymentMeansCode
-     *
-     * @return static
-     */
-    public function setPaymentMeansCode(?string $paymentMeansCode, $attributes = null)
+    public function setPaymentMeansCode(?string $paymentMeansCode, ?array $attributes = null): static
     {
         $this->paymentMeansCode = $paymentMeansCode;
         if (isset($attributes)) {
@@ -56,120 +48,75 @@ class PaymentMeans implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getPaymentDueDate(): ?DateTime
     {
         return $this->paymentDueDate;
     }
 
-    /**
-     * @param DateTime $paymentDueDate
-     *
-     * @return static
-     */
-    public function setPaymentDueDate(?DateTime $paymentDueDate)
+    public function setPaymentDueDate(?DateTime $paymentDueDate): static
     {
         $this->paymentDueDate = $paymentDueDate;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getInstructionId(): ?string
     {
         return $this->instructionId;
     }
 
-    /**
-     * @param string $instructionId
-     *
-     * @return static
-     */
-    public function setInstructionId(?string $instructionId)
+    public function setInstructionId(?string $instructionId): static
     {
         $this->instructionId = $instructionId;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getInstructionNote(): ?string
     {
         return $this->instructionNote;
     }
 
-    /**
-     * @param string $instructionNote
-     *
-     * @return static
-     */
-    public function setInstructionNote(?string $instructionNote)
+    public function setInstructionNote(?string $instructionNote): static
     {
         $this->instructionNote = $instructionNote;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getPaymentId(): ?string
     {
         return $this->paymentId;
     }
 
-    /**
-     * @param string $paymentId
-     *
-     * @return static
-     */
-    public function setPaymentId(?string $paymentId)
+    public function setPaymentId(?string $paymentId): static
     {
         $this->paymentId = $paymentId;
         return $this;
     }
 
-    /**
-     * @return PayeeFinancialAccount|null
-     */
     public function getPayeeFinancialAccount(): ?PayeeFinancialAccount
     {
         return $this->payeeFinancialAccount;
     }
 
-    /**
-     * @param PayeeFinancialAccount|null $payeeFinancialAccount
-     *
-     * @return static
-     */
-    public function setPayeeFinancialAccount(?PayeeFinancialAccount $payeeFinancialAccount)
+    public function setPayeeFinancialAccount(?PayeeFinancialAccount $payeeFinancialAccount): static
     {
         $this->payeeFinancialAccount = $payeeFinancialAccount;
         return $this;
     }
 
-    /**
-     * @return PaymentMandate
-     */
     public function getPaymentMandate(): ?PaymentMandate
     {
         return $this->paymentMandate;
     }
 
-    /**
-     * @param PaymentMandate $paymentMandate
-     *
-     * @return static
-     */
-    public function setPaymentMandate(?PaymentMandate $paymentMandate)
+    public function setPaymentMandate(?PaymentMandate $paymentMandate): static
     {
         $this->paymentMandate = $paymentMandate;
         return $this;
     }
 
+    /**
+     * The xmlSerialize method is called during xml writing.
+     */
     public function xmlSerialize(Writer $writer): void
     {
         $writer->write([
@@ -217,12 +164,8 @@ class PaymentMeans implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

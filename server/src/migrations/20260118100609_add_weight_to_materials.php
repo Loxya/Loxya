@@ -61,7 +61,7 @@ final class AddWeightToMaterials extends AbstractMigration
 
         $propertiesData = $this->getSelectBuilder()
             ->select('*')
-            ->from(sprintf('%sproperties', $prefix))
+            ->from($prefix . 'properties')
             ->execute()->fetchAll('assoc');
 
         $weightPropertyId = null;
@@ -100,32 +100,51 @@ final class AddWeightToMaterials extends AbstractMigration
             }
         }
 
-        // - Enregistrement des valeurs de poids dans le matériel.
+        // - Enregistrement des valeurs de poids dans le matériel et les unités.
 
         if ($weightPropertyId !== null) {
             $materialProperties = $this->getSelectBuilder()
                 ->select(['id', 'material_id', 'value'])
-                ->from(sprintf('%smaterial_properties', $prefix))
+                ->from($prefix . 'material_properties')
                 ->where(['property_id' => $weightPropertyId])
                 ->execute()->fetchAll('assoc');
 
             foreach ($materialProperties as $materialProperty) {
                 $this->getUpdateBuilder()
-                    ->update(sprintf('%smaterials', $prefix))
+                    ->update($prefix . 'materials')
                     ->set('weight', (float) $materialProperty['value'])
                     ->where(['id' => $materialProperty['material_id']])
+                    ->execute();
+            }
+
+            $materialUnitProperties = $this->getSelectBuilder()
+                ->select(['id', 'material_unit_id', 'value'])
+                ->from($prefix . 'material_unit_properties')
+                ->where(['property_id' => $weightPropertyId])
+                ->execute()->fetchAll('assoc');
+
+            foreach ($materialUnitProperties as $materialUnitProperty) {
+                $this->getUpdateBuilder()
+                    ->update($prefix . 'material_units')
+                    ->set('weight', (float) $materialUnitProperty['value'])
+                    ->where(['id' => $materialUnitProperty['material_unit_id']])
                     ->execute();
             }
 
             // - Suppression de la propriété "poids".
 
             $this->getDeleteBuilder()
-                ->delete(sprintf('%smaterial_properties', $prefix))
+                ->delete($prefix . 'material_properties')
                 ->where(['property_id' => $weightPropertyId])
                 ->execute();
 
             $this->getDeleteBuilder()
-                ->delete(sprintf('%sproperties', $prefix))
+                ->delete($prefix . 'material_unit_properties')
+                ->where(['property_id' => $weightPropertyId])
+                ->execute();
+
+            $this->getDeleteBuilder()
+                ->delete($prefix . 'properties')
                 ->where(['id' => $weightPropertyId])
                 ->execute();
         }
@@ -135,7 +154,7 @@ final class AddWeightToMaterials extends AbstractMigration
         if ($originCountryPropertyId !== null) {
             $materialProperties = $this->getSelectBuilder()
                 ->select(['id', 'material_id', 'value'])
-                ->from(sprintf('%smaterial_properties', $prefix))
+                ->from($prefix . 'material_properties')
                 ->where(['property_id' => $originCountryPropertyId])
                 ->execute()->fetchAll('assoc');
 
@@ -146,7 +165,7 @@ final class AddWeightToMaterials extends AbstractMigration
                 }
 
                 $this->getUpdateBuilder()
-                    ->update(sprintf('%smaterials', $prefix))
+                    ->update($prefix . 'materials')
                     ->set('origin_country', $countryCode)
                     ->where(['id' => $materialProperty['material_id']])
                     ->execute();
@@ -155,12 +174,12 @@ final class AddWeightToMaterials extends AbstractMigration
             // - Suppression de la propriété "pays d'origine".
 
             $this->getDeleteBuilder()
-                ->delete(sprintf('%smaterial_properties', $prefix))
+                ->delete($prefix . 'material_properties')
                 ->where(['property_id' => $originCountryPropertyId])
                 ->execute();
 
             $this->getDeleteBuilder()
-                ->delete(sprintf('%sproperties', $prefix))
+                ->delete($prefix . 'properties')
                 ->where(['id' => $originCountryPropertyId])
                 ->execute();
         }
@@ -177,7 +196,7 @@ final class AddWeightToMaterials extends AbstractMigration
         $weightProperty = [
             'name' => $i18n->translate('weight'),
             'type' => CustomFieldType::FLOAT->value,
-            'entities' => join(',', [PropertyEntity::MATERIAL->value]),
+            'entities' => implode(',', [PropertyEntity::MATERIAL->value]),
             'config' => json_encode(['unit' => Config::get('measurementUnits.materials.weight')->value]),
             'is_totalisable' => true,
         ];
@@ -198,7 +217,7 @@ final class AddWeightToMaterials extends AbstractMigration
 
         $materialsData = $this->getSelectBuilder()
             ->select(['id', 'weight', 'origin_country'])
-            ->from(sprintf('%smaterials', $prefix))
+            ->from($prefix . 'materials')
             ->where(['OR' => [
                 'weight IS NOT' => null,
                 'origin_country IS NOT' => null,
@@ -224,7 +243,30 @@ final class AddWeightToMaterials extends AbstractMigration
             }
         }
 
+        // - Insertion des valeurs de ces caractéristiques spéciales
+        //   dans les unités de matériel.
+
+        $materialUnitsData = $this->getSelectBuilder()
+            ->select(['id', 'weight'])
+            ->from($prefix . 'material_units')
+            ->where(['weight IS NOT' => null])
+            ->execute()->fetchAll('assoc');
+
+        $materialUnitProperties = $this->table('material_unit_properties');
+        foreach ($materialUnitsData as $materialUnit) {
+            $materialUnitProperties->insert([
+                'material_unit_id' => $materialUnit['id'],
+                'property_id' => $weightPropertyId,
+                'value' => (string) $materialUnit['weight'],
+            ])->save();
+        }
+
         // - Suppression des colonnes "weight" et "origin_country".
+
+        $materialUnits = $this->table('material_units');
+        $materialUnits
+            ->removeColumn('weight')
+            ->update();
 
         $materials = $this->table('materials');
         $materials

@@ -3,16 +3,15 @@ declare(strict_types=1);
 
 namespace Loxya\Services;
 
-use Brick\Math\BigDecimal as Decimal;
 use League\MimeTypeDetection\FinfoMimeTypeDetector;
 use libphonenumber\NumberParseException;
 use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberUtil;
 use Loxya\Config\Config;
-use Loxya\Config\Enums\Feature;
 use Loxya\Services\View\Loader;
 use Loxya\Support\Assert;
 use Loxya\Support\Country;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Period;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ResponseInterface;
@@ -22,6 +21,7 @@ use ScssPhp\ScssPhp\ValueConverter as ScssValueConverter;
 use Slim\Views\Twig;
 use Symfony\Component\Filesystem\Path;
 use Twig\Environment;
+use Twig\Error\LoaderError;
 use Twig\Extension\DebugExtension;
 use Twig\Extra\Html\HtmlExtension;
 use Twig\Extra\Intl\IntlExtension;
@@ -113,16 +113,16 @@ final class View
         //
 
         $this->view->getEnvironment()->addFunction(
-            new TwigFunction('__', [$i18n, 'translate']),
+            new TwigFunction('__', $i18n->translate(...)),
         );
         $this->view->getEnvironment()->addFunction(
-            new TwigFunction('__n', [$i18n, 'plural']),
+            new TwigFunction('__n', $i18n->plural(...)),
         );
         $this->view->getEnvironment()->addFunction(
-            new TwigFunction('version', $this->getVersion()),
+            new TwigFunction('version', Config::getVersion(...)),
         );
         $this->view->getEnvironment()->addFunction(
-            new TwigFunction('isFeatureEnabled', $this->isFeatureEnabled()),
+            new TwigFunction('isFeatureEnabled', isFeatureEnabled(...)),
         );
         $this->view->getEnvironment()->addFunction(
             new TwigFunction('asset', $this->getAsset()),
@@ -242,18 +242,6 @@ final class View
         return $this->folder . DS . $template;
     }
 
-    private function getVersion(): callable
-    {
-        return static fn (): string => Config::getVersion();
-    }
-
-    private function isFeatureEnabled(): callable
-    {
-        return static fn (Feature $feature): bool => (
-            isFeatureEnabled($feature)
-        );
-    }
-
     private function createBase64Image(): callable
     {
         return static function (string $path) {
@@ -291,7 +279,7 @@ final class View
 
         return static fn (string $path, bool $full = false) => (
             vsprintf('%s/%s%s', [
-                rtrim($full === true ? (string) $baseUri : $baseUri->getPath(), '/'),
+                rtrim($full ? (string) $baseUri : $baseUri->getPath(), '/'),
                 ltrim($path, '/'),
                 Config::getEnv() !== 'test'
                     ? sprintf('?v=%s', Config::getVersion())
@@ -308,7 +296,7 @@ final class View
             $loader = $env->getLoader();
             try {
                 $source = $loader->getSourceContext($name);
-            } catch (\Twig\Error\LoaderError $e) {
+            } catch (LoaderError $e) {
                 if ($ignoreMissing) {
                     return '';
                 }
@@ -355,7 +343,7 @@ final class View
         $compiler = new ScssCompiler();
         $compiler->setOutputStyle(ScssOutputStyle::EXPANDED);
         $compiler->replaceVariables(array_map(
-            static fn ($value) => ScssValueConverter::fromPhp($value),
+            ScssValueConverter::fromPhp(...),
             $this->globalVars,
         ));
 
@@ -380,8 +368,7 @@ final class View
                 return $compile();
             }
 
-            /** @var Cache $cache */
-            $cache = container('cache');
+            $cache = container(Cache::class);
             $cacheKey = sprintf('scss.inline.%s', md5($content));
             return $cache->get($cacheKey, $compile);
         };

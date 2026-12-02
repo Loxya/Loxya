@@ -1,4 +1,4 @@
 title-create: New tag
-title-edit: Modify tag
+title-edit: 'Modify tag "{name}"'
 
 tag-name: Tag name

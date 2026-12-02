@@ -9,6 +9,7 @@ use Carbon\Exceptions\InvalidFormatException;
 use DI\Container;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Illuminate\Database\Eloquent\Builder;
+use Loxya\Config\Config;
 use Loxya\Config\Enums\Feature;
 use Loxya\Errors\Exception\HttpConflictException;
 use Loxya\Errors\Exception\HttpUnprocessableEntityException;
@@ -68,7 +69,7 @@ final class EventController extends BaseController
             ->when($exclude !== null, static fn (Builder $subQuery) => (
                 $subQuery->where('id', '<>', $exclude)
             ))
-            ->orderBy('mobilization_start_date', 'desc')
+            ->orderBy('mobilization_start_date', \SortDirection::Descending)
             ->whereHas('materials', static fn (Builder $eventMaterialQuery) => (
                 $eventMaterialQuery->whereHas('material', static fn (Builder $materialQuery) => (
                     $materialQuery->withoutTrashed()
@@ -318,7 +319,7 @@ final class EventController extends BaseController
         $id = $request->getIntegerAttribute('id');
         $event = Event::findOrFail($id);
 
-        if (!Auth::is([Group::ADMINISTRATION, Group::SUPERVISION, Group::OPERATION])) {
+        if (!Auth::is([Group::ADMINISTRATION, Group::SUPERVISION, Group::OPERATION, Group::SCHEDULING])) {
             throw new HttpForbiddenException($request);
         }
 
@@ -338,6 +339,12 @@ final class EventController extends BaseController
         $keepBillingData = is_bool($postData['keepBillingData'] ?? null)
             ? $postData['keepBillingData']
             : false;
+
+        // - Le groupe "scheduling" n'a pas accès à la facturation : les données de
+        //   facturation sont conservées telles quelles quand c'est possible (même devise).
+        if (Auth::is(Group::SCHEDULING)) {
+            $keepBillingData = $originalEvent->currency === Config::get('currency');
+        }
 
         if (empty($eventData)) {
             throw new HttpBadRequestException($request, "No data was provided.");
@@ -678,7 +685,7 @@ final class EventController extends BaseController
         $event = Event::findOrFail($id);
 
         $mainBeneficiary = $event->mainBeneficiary;
-        if ($mainBeneficiary === null || !$mainBeneficiary->is_invoiceable) {
+        if ($mainBeneficiary === null || !$mainBeneficiary->is_estimable) {
             throw new HttpUnprocessableEntityException($request, 'The beneficiary is missing / incomplete.');
         }
         if ($event->materials->isEmpty()) {
@@ -796,6 +803,11 @@ final class EventController extends BaseController
             ))
             ->findOrFail($id);
 
+        // - Le groupe "scheduling" ne peut supprimer que les événements dont il est l'auteur.
+        if (Auth::is(Group::SCHEDULING) && $event->author_id !== Auth::user()->id) {
+            throw new HttpForbiddenException($request);
+        }
+
         $isDeleted = $event->trashed()
             ? $event->forceDelete()
             : $event->delete();
@@ -814,6 +826,11 @@ final class EventController extends BaseController
         $event = Event::query()
             ->onlyTrashed()
             ->findOrFail($id);
+
+        // - Le groupe "scheduling" ne peut restaurer que les événements dont il est l'auteur.
+        if (Auth::is(Group::SCHEDULING) && $event->author_id !== Auth::user()->id) {
+            throw new HttpForbiddenException($request);
+        }
 
         if (!$event->restore()) {
             throw new \RuntimeException(sprintf("Unable to restore the event %d.", $id));

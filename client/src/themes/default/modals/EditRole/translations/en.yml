@@ -1,4 +1,4 @@
 title-create: New technician role
-title-edit: Modify technician role
+title-edit: 'Modify role "{name}"'
 
 role-name: Technician role name

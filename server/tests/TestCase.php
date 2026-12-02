@@ -4,21 +4,25 @@ declare(strict_types=1);
 namespace Loxya\Tests;
 
 use Adbar\Dot as DotArray;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Support\Arrayable;
-use Illuminate\Support\Carbon;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\BillingMode;
 use Loxya\Config\Enums\ReturnPolicy;
 use Loxya\Config\Enums\WeightUnit;
 use Loxya\Contracts\Serializable;
 use Loxya\Kernel;
+use Loxya\Models\Setting;
 use Loxya\Models\User;
 use Loxya\Services\Auth;
 use Loxya\Services\Cache;
+use Loxya\Support\Country;
 use Loxya\Support\Data\LegalType\LegalTypeFr;
 use Loxya\Support\Invoicing\PaymentMethod;
 use Loxya\Support\Invoicing\UblSpecification;
 use Loxya\Support\JWT\JWT;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Pdf\HybridPdf;
 use Loxya\Support\Pdf\Pdf;
 use Loxya\Support\Pdf\PdfInterface;
@@ -28,7 +32,9 @@ use Loxya\Support\Xml\XmlInterface;
 use Loxya\Tests\Fixtures\Fixtures;
 use Loxya\Tests\Fixtures\Snapshots\Drivers\FileDriver;
 use Loxya\Tests\Fixtures\Snapshots\Drivers\HtmlDriver;
+use Loxya\Tests\Fixtures\Snapshots\Drivers\XmlDriver;
 use PHPUnit\Framework\TestCase as CoreTestCase;
+use Saloon\Http\Faking\MockClient as SaloonMockClient;
 use Spatie\Snapshots\MatchesSnapshots;
 
 abstract class TestCase extends CoreTestCase
@@ -59,6 +65,7 @@ abstract class TestCase extends CoreTestCase
 
         // - Reset du cache.
         $container->get('cache')->clear();
+        Setting::flushCache();
 
         // - Reset de l'authentification.
         Auth::reset();
@@ -68,6 +75,9 @@ abstract class TestCase extends CoreTestCase
 
         // - Reset de la configuration.
         Config::deleteCustomConfig();
+
+        // - Reset le client mock global de Saloon.
+        SaloonMockClient::destroyGlobal();
 
         // - Reset des helpers.
         Str::reset();
@@ -95,6 +105,9 @@ abstract class TestCase extends CoreTestCase
             if (Carbon::hasTestNow()) {
                 Carbon::setTestNow(null);
             }
+            if (CarbonImmutable::hasTestNow()) {
+                CarbonImmutable::setTestNow(null);
+            }
             if (Cache::hasTestNow()) {
                 Cache::setTestNow(null);
             }
@@ -105,6 +118,7 @@ abstract class TestCase extends CoreTestCase
         }
 
         Carbon::setTestNow($now);
+        CarbonImmutable::setTestNow($now);
         Cache::setTestNow($now);
         JWT::setTestNow($now);
     }
@@ -117,10 +131,10 @@ abstract class TestCase extends CoreTestCase
             'defaultLang' => 'fr',
             'currency' => 'EUR',
             'enableCORS' => true,
-            'useRouterCache' => false,
             'sessionExpireHours' => 12,
             'healthcheck' => true,
-            'JWTSecret' => 'jwt_secret_for_tests',
+            'JWTSecret' => '0c7b0d891980ab91e6d55b5921132215e97180a5b766c7614e81eb32a99b8abf',
+            'integritySecret' => '0ea15e93f0e6e2c0a0d9e8c1b7a46f35d2c81b90a7e64f3d5c28b1a09e7f6d34',
             'httpAuthHeader' => 'Authorization',
             'returnPolicy' => ReturnPolicy::AUTO,
             'billingMode' => BillingMode::PARTIAL,
@@ -150,6 +164,7 @@ abstract class TestCase extends CoreTestCase
                     PaymentMethod::CHEQUE->value => true,
                     PaymentMethod::TRANSFER->value => [
                         'iban' => 'FR7630006000011234567890189',
+                        'bank' => 'Banque de Test',
                         'bic' => 'BNPAFRPPXXX',
                     ],
                 ],
@@ -160,6 +175,7 @@ abstract class TestCase extends CoreTestCase
             ],
             'features' => [
                 'technicians' => true,
+                'e-invoicing' => true,
             ],
             'email' => [
                 'from' => 'testing@loxya.com',
@@ -277,6 +293,9 @@ abstract class TestCase extends CoreTestCase
     {
         $canonicalize = static function (&$value) use (&$canonicalize): void {
             if (is_object($value)) {
+                if ($value instanceof Decimal || $value instanceof Country) {
+                    $value = (string) $value;
+                }
                 if ($value instanceof Serializable) {
                     $value = $value->serialize();
                 }
@@ -301,6 +320,9 @@ abstract class TestCase extends CoreTestCase
     {
         $canonicalize = static function (&$value) use (&$canonicalize): void {
             if (is_object($value)) {
+                if ($value instanceof Decimal || $value instanceof Country) {
+                    $value = (string) $value;
+                }
                 if ($value instanceof Serializable) {
                     $value = $value->serialize();
                 }
@@ -331,6 +353,11 @@ abstract class TestCase extends CoreTestCase
         $this->assertMatchesSnapshot($actual, new HtmlDriver());
     }
 
+    public function assertMatchesXmlSnapshot(string $actual): void
+    {
+        $this->assertMatchesSnapshot($actual, new XmlDriver());
+    }
+
     public function assertMatchesPdfSnapshot(PdfInterface $actual): void
     {
         // $this->assertMatchesFileContentSnapshot($actual->asBinaryString(), 'pdf');
@@ -349,7 +376,22 @@ abstract class TestCase extends CoreTestCase
         /** @var HybridPdf $actual */
 
         $this->assertMatchesPdfSnapshot($actual);
-        $this->assertSchema('factur-x-extended', $actual->getXml());
+        $this->assertSchema('facturx-extended-ctc-fr', $actual->getXml());
+
+        $xml = tap(new \DOMDocument(), static fn (\DOMDocument $document) => (
+            $document->loadXML($actual->getXml())
+        ));
+        $xpath = tap(new \DOMXPath($xml), static fn (\DOMXPath $xpath) => (
+            $xpath->registerNamespace('ram', (
+                'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'
+            ))
+        ));
+
+        // - Si on a un identifiant d'acheteur, on vérifie la validité flux 2.
+        $buyerAddress = $xpath->query('//ram:BuyerTradeParty/ram:URIUniversalCommunication/ram:URIID');
+        if ($buyerAddress->length > 0) {
+            $this->assertSchema('facturx-flux2-fr', $actual->getXml());
+        }
     }
 
     public function assertValidUbl(UblSpecification $specification, XmlInterface $actual): void
@@ -442,6 +484,43 @@ abstract class TestCase extends CoreTestCase
                 : sprintf("'%s'", $str)
         );
 
+        // - Convertit un `context` Schématron en expression XPath équivalente.
+        //   (e.g. `ubl:Invoice | cn:CreditNote` devient `//ubl:Invoice | //cn:CreditNote`)
+        $toXPath = static function (string $context): string {
+            $branches = [];
+            $branch = '';
+            $depth = 0;
+            $quoteChar = null;
+            foreach (str_split($context) as $char) {
+                if ($quoteChar !== null) {
+                    $quoteChar = $char === $quoteChar ? null : $quoteChar;
+                } elseif ($char === '"' || $char === "'") {
+                    $quoteChar = $char;
+                } elseif ($char === '(' || $char === '[') {
+                    $depth++;
+                } elseif ($char === ')' || $char === ']') {
+                    $depth--;
+                } elseif ($char === '|' && $depth === 0) {
+                    $branches[] = $branch;
+                    $branch = '';
+                    continue;
+                }
+                $branch .= $char;
+            }
+            $branches[] = $branch;
+
+            return implode(' | ', array_map(
+                static function (string $branch): string {
+                    $branch = trim($branch);
+
+                    return $branch !== '' && $branch[0] !== '/' && $branch[0] !== '('
+                        ? '//' . $branch
+                        : $branch;
+                },
+                $branches,
+            ));
+        };
+
         $domainErrors = [];
         $enumsCache = [];
 
@@ -470,7 +549,7 @@ abstract class TestCase extends CoreTestCase
                     continue;
                 }
 
-                $contextNodes = @$documentXpath->query($context);
+                $contextNodes = @$documentXpath->query($toXPath($context));
                 if ($contextNodes === false || $contextNodes->length === 0) {
                     continue;
                 }

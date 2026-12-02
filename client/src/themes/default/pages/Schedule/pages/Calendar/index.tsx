@@ -41,7 +41,7 @@ import {
     convertFiltersToRouteQuery,
 } from './_utils';
 
-// - Modals
+// - Modales
 import EventDetails from '@/themes/default/modals/EventDetails';
 
 import type Period from '@/utils/period';
@@ -159,6 +159,7 @@ const ScheduleCalendar = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 
@@ -274,6 +275,7 @@ const ScheduleCalendar = defineComponent({
             const formatter = bookingFormatterFactory(__, now, {
                 showEventLocation: calendarSettings.event?.showLocation ?? true,
                 showEventBorrower: calendarSettings.event?.showBorrower ?? false,
+                keepColorWhenPast: calendarSettings.keepColorWhenPast ?? false,
             });
 
             return filteredBookings.map((lazy: LazyBooking): TimelineItem => (

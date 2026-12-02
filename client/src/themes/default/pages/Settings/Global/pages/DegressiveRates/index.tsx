@@ -236,7 +236,7 @@ const DegressiveRatesGlobalSettings = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-delete'),
-                confirmButtonText: __('global.yes-delete'),
+                action: __('global.yes-delete'),
             });
             if (!isConfirmed) {
                 return;
@@ -247,10 +247,10 @@ const DegressiveRatesGlobalSettings = defineComponent({
             this.degressiveRates.splice(degressiveRateIndex, 1);
 
             try {
-                this.degressiveRates.splice(degressiveRateIndex, 0, degressiveRate);
+                await apiDegressiveRates.remove(degressiveRate.id);
                 this.$store.dispatch('degressiveRates/refresh');
             } catch {
-                this.degressiveRates.push(degressiveRate);
+                this.degressiveRates.splice(degressiveRateIndex, 0, degressiveRate);
                 this.$toasted.error(__('global.errors.unexpected-while-deleting'));
             }
         },

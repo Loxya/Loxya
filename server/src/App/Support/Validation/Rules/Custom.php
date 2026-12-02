@@ -28,6 +28,7 @@ final class Custom extends AbstractRule
         return $this->_getResult($input) === true;
     }
 
+    #[\Override]
     public function assert($input): void
     {
         $result = $this->_getResult($input);
@@ -60,7 +61,7 @@ final class Custom extends AbstractRule
     // -
     // ------------------------------------------------------
 
-    protected function _getResult($input)
+    protected function _getResult(mixed $input): CoreValidationException|bool|string|array
     {
         $arguments = $this->arguments;
         array_unshift($arguments, $input);

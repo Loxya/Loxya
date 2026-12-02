@@ -30,36 +30,131 @@
             globals.$spacing-large;
     }
 
+    &__notice {
+        margin-bottom: globals.$spacing-medium;
+    }
+
     &__amount {
         margin-bottom: globals.$spacing-medium;
 
-        &__taxes-breakdown {
+        &__breakdown {
             margin-top: globals.$spacing-small;
             padding: globals.$spacing-medium;
             border-radius: globals.$border-radius-normal;
             background-color: globals.$bg-color-emphasis;
 
-            &__title {
-                margin: 0;
-                margin-bottom: globals.$spacing-small;
-                font-size: 1rem;
-                font-weight: 600;
+            &__table {
+                width: 100%;
+                border-collapse: collapse;
             }
 
-            &__list {
-                @extend %reset-list;
+            &__header,
+            &__row {
+                &__col {
+                    padding: 0.15rem globals.$spacing-small;
+                    text-align: left;
+                    white-space: nowrap;
 
-                display: flex;
-                flex-direction: column;
-                gap: globals.$spacing-thin;
+                    &:first-child {
+                        padding-left: 0;
+                    }
 
-                &__item {
-                    display: flex;
-                    justify-content: space-between;
-                    gap: globals.$spacing-medium;
+                    &:last-child {
+                        padding-right: 0;
+                    }
+                }
+            }
 
-                    &__amount {
+            &__header {
+                &__col {
+                    font-size: 1rem;
+                    font-weight: 500;
+                    vertical-align: baseline;
+
+                    &--designation {
+                        width: 100%;
+                        color: globals.$text-base-color;
+                        font-weight: 600;
+                    }
+
+                    &--base,
+                    &--tax {
+                        color: globals.$text-base-color;
+                        font-size: 0.85em;
+                        text-align: right;
+                    }
+                }
+            }
+
+            &__row {
+                $sub-block: &;
+
+                &__col {
+                    &--designation {
+                        overflow: hidden;
+                        width: 100%;
+                        max-width: 0;
+                        padding-left: 0;
+                        font-size: 0.95rem;
                         font-weight: 500;
+                        text-align: left;
+                        text-overflow: ellipsis;
+                    }
+
+                    &--base,
+                    &--tax {
+                        text-align: right;
+                    }
+                }
+
+                &__designation {
+                    display: flex;
+                    align-items: baseline;
+                    gap: globals.$spacing-thin;
+
+                    &__label {
+                        flex: 0 0 auto;
+                    }
+
+                    &__details {
+                        display: flex;
+                        min-width: 0;
+                        color: globals.$text-soft-color;
+                        font-size: 0.85em;
+
+                        &::before {
+                            content: '(';
+                        }
+
+                        &::after {
+                            content: ')';
+                        }
+
+                        &__text {
+                            overflow: hidden;
+                            text-overflow: ellipsis;
+                        }
+                    }
+                }
+
+                &--detail {
+                    color: globals.$text-light-color;
+                    font-size: 0.85rem;
+
+                    #{$sub-block}__col {
+                        padding-top: 0 !important;
+
+                        &--designation {
+                            padding-left: globals.$spacing-medium;
+                            font-size: inherit;
+                            font-weight: 400;
+                        }
+                    }
+                }
+
+                & + & {
+                    #{$sub-block}__col {
+                        padding-top: globals.$spacing-thin;
                     }
                 }
             }

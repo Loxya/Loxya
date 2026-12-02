@@ -28,8 +28,10 @@ const data = [
         company: companies.default(1),
         language: 'en',
         note: null,
+        is_estimable: true,
         is_invoiceable: true,
-        is_deleted: false,
+        is_deletable: true,
+        is_trashed: false,
         stats: {
             borrowings: 2,
         },
@@ -55,8 +57,10 @@ const data = [
         company: null,
         language: 'en',
         note: null,
+        is_estimable: true,
         is_invoiceable: true,
-        is_deleted: false,
+        is_deletable: true,
+        is_trashed: false,
         stats: {
             borrowings: 2,
         },
@@ -86,8 +90,10 @@ const data = [
         company: null,
         language: null,
         note: null,
+        is_estimable: true,
         is_invoiceable: true,
-        is_deleted: false,
+        is_deletable: true,
+        is_trashed: false,
         stats: {
             borrowings: 1,
         },
@@ -116,8 +122,10 @@ const data = [
         company: null,
         language: null,
         note: null,
+        is_estimable: true,
         is_invoiceable: true,
-        is_deleted: false,
+        is_deletable: true,
+        is_trashed: false,
         stats: {
             borrowings: 0,
         },
@@ -129,8 +137,8 @@ const data = [
 //
 
 /** @type {import('./@utils').FactoryReturnType} */
-const asSummary = dataFactory(data, (beneficiary) => (
-    omit(beneficiary, [
+const asSummary = dataFactory(data, (beneficiary) => ({
+    ...omit(beneficiary, [
         'user',
         'user_id',
         'phone',
@@ -139,20 +147,23 @@ const asSummary = dataFactory(data, (beneficiary) => (
         'postal_code',
         'administrative_area',
         'locality',
-        'country',
-        'address',
         'company_id',
         'language',
         'note',
         'stats',
+        'is_estimable',
         'is_invoiceable',
-        'is_deleted',
-    ])
-));
+        'is_deletable',
+        'is_trashed',
+    ]),
+    company: beneficiary.company !== null
+        ? companies.summary(beneficiary.company.id)
+        : null,
+}));
 
 /** @type {import('./@utils').FactoryReturnType} */
 const asDefault = dataFactory(data, (beneficiary) => (
-    omit(beneficiary, ['user', 'stats'])
+    omit(beneficiary, ['user', 'stats', 'is_deletable'])
 ));
 
 /** @type {import('./@utils').FactoryReturnType} */

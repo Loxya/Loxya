@@ -13,8 +13,6 @@ type Payload = {
  * Permet d'ajouter 1 quantité à un matériel du store.
  *
  * - S'il n'existe pas encore, il sera ajouté avec une quantité de 1.
- * - Si c'est un matériel unitaire, la prochaine unité "interne" disponible
- *   sera automatiquement sélectionnée.
  *
  * NOTE: Cette fonction mute le state passé en paramètre !
  *

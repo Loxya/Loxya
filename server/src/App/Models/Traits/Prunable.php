@@ -5,6 +5,7 @@ namespace Loxya\Models\Traits;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Loxya\Support\Arr;
 
 /**
  * @method static static|Builder prunable()
@@ -22,10 +23,9 @@ trait Prunable
     {
         $total = 0;
 
-        $isSoftDeletable = in_array(
+        $isSoftDeletable = Arr::in(
             SoftDeletes::class,
             class_uses_recursive(static::class),
-            true,
         );
 
         static::prunable()
@@ -52,5 +52,5 @@ trait Prunable
     // -
     // ------------------------------------------------------
 
-    abstract public function scopePrunable(Builder $builder): Builder;
+    abstract protected function scopePrunable(Builder $builder): Builder;
 }

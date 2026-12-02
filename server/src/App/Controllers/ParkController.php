@@ -31,7 +31,7 @@ final class ParkController extends BaseController
                 $subQuery->onlyTrashed()
             ))
             ->when($orderBy !== null, static fn (Builder $subQuery) => (
-                $subQuery->customOrderBy($orderBy['column'], $orderBy['direction'])
+                $subQuery->orderBy($orderBy['column'], $orderBy['direction'])
             ));
 
         $results = $this->paginate($request, $query, $limit);

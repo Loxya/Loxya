@@ -14,6 +14,13 @@ import type { Props as ItemProps } from './Item';
 const DefaultLayoutSidebarMainMenu = defineComponent({
     name: 'DefaultLayoutSidebarMainMenu',
     computed: {
+        hasInvoicesWithIssues(): boolean {
+            if (!config.features.eInvoicing) {
+                return false;
+            }
+            return this.$store.getters['invoicesStats/issuesCount'] > 0;
+        },
+
         isAdmin(): boolean {
             return this.$store.getters['auth/is'](Group.ADMINISTRATION);
         },
@@ -24,6 +31,10 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
                 Group.SUPERVISION,
                 Group.OPERATION,
             ]);
+        },
+
+        isScheduling(): boolean {
+            return this.$store.getters['auth/is'](Group.SCHEDULING);
         },
 
         isBillingEnabled(): boolean {
@@ -39,8 +50,10 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
                 __,
                 isAdmin,
                 isTeamMember,
+                isScheduling,
                 isBillingEnabled,
                 isTechniciansEnabled,
+                hasInvoicesWithIssues,
             } = this;
 
             const items: Array<ItemProps | SubMenuProps> = [];
@@ -60,29 +73,32 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
                 });
             }
 
+            if (isTeamMember || isScheduling) {
+                items.push({
+                    icon: 'box',
+                    label: __('materials'),
+                    to: { name: 'materials' },
+                });
+            }
+
             if (isTeamMember) {
-                items.push(
-                    {
-                        icon: 'box',
-                        label: __('materials'),
-                        to: { name: 'materials' },
-                    },
-                    {
-                        icon: 'address-book',
-                        label: __('beneficiaries'),
-                        to: { name: 'beneficiaries' },
-                    },
-                );
+                items.push({
+                    icon: 'address-book',
+                    label: __('beneficiaries'),
+                    to: { name: 'beneficiaries' },
+                });
 
                 if (isBillingEnabled) {
                     items.push({
                         icon: 'file-invoice',
                         label: __('billing'),
+                        warning: hasInvoicesWithIssues,
                         items: [
                             {
                                 icon: 'file-invoice-dollar',
                                 label: __('global.invoices'),
                                 to: { name: 'invoices' },
+                                warning: hasInvoicesWithIssues,
                             },
                             {
                                 icon: 'file-contract',
@@ -120,6 +136,11 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
             return items;
         },
     },
+    created() {
+        if (this.isTeamMember && this.isBillingEnabled) {
+            this.$store.dispatch('invoicesStats/boot');
+        }
+    },
     methods: {
         // ------------------------------------------------------
         // -
@@ -148,6 +169,7 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
                                 label={item.label}
                                 icon={item.icon}
                                 counter={item.counter}
+                                warning={item.warning}
                                 items={item.items}
                             />
                         );
@@ -160,6 +182,7 @@ const DefaultLayoutSidebarMainMenu = defineComponent({
                             to={item.to}
                             icon={item.icon}
                             counter={item.counter}
+                            warning={item.warning}
                             exact={item.exact}
                         />
                     );

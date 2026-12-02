@@ -10,7 +10,7 @@ $message ??= null;
 require_once __DIR__ . '/../../vendors/autoload.php';
 require_once __DIR__ . '/../App/Config/constants.php';
 
-$isCli = php_sapi_name() === 'cli';
+$isCli = strtolower(PHP_SAPI) === 'cli';
 
 //
 // - Gestion de l'erreur.

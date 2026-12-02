@@ -120,7 +120,7 @@ const EventDetailsInvoice = defineComponent({
                     updatedInvoice = updated;
                 },
                 onDeleted: () => { isDeleted = true; },
-                onCreditNoteCreated: () => { shouldRefetch = true; },
+                onCancellationCreated: () => { shouldRefetch = true; },
                 onRequestOpen: isTeamMember
                     ? (kind, _id): void => { nextOpen = { kind, id: _id }; }
                     : undefined,
@@ -227,7 +227,7 @@ const EventDetailsInvoice = defineComponent({
                     <span class="EventDetailsInvoice__heading__total">
                         {(
                             isCreditNote
-                                ? formatAmount(totalWithoutTaxes.neg(), currency)
+                                ? formatAmount(totalWithoutTaxes.negated(), currency)
                                 : formatAmount(totalWithoutTaxes, currency)
                         )}
                         {hasTaxes && ` ${__('global.excl-tax')}`}
@@ -236,7 +236,7 @@ const EventDetailsInvoice = defineComponent({
                 <div class="EventDetailsInvoice__date">
                     {date !== undefined ? date.format('L') : (
                         <span class="EventDetailsInvoice__date__empty">
-                            {'\u2014'}
+                            {'\u{2014}'}
                         </span>
                     )}
                 </div>

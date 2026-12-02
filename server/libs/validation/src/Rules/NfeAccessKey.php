@@ -35,7 +35,7 @@ final class NfeAccessKey extends AbstractRule
             return false;
         }
 
-        $digits = array_map('intval', str_split($input));
+        $digits = array_map(intval(...), str_split($input));
         $w = [];
         for ($i = 0, $z = 5, $m = 43; $i <= $m; ++$i) {
             $z = $i < $m ? $z - 1 === 1 ? 9 : $z - 1 : 0;

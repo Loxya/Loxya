@@ -12,7 +12,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class OptionalException extends ValidationException
 {
-    public const NAMED = 'named';
+    public const string NAMED = 'named';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -25,6 +25,7 @@ final class OptionalException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('name') ? self::NAMED : self::STANDARD;

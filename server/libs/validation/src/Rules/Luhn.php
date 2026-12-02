@@ -37,7 +37,7 @@ final class Luhn extends AbstractRule
     private function isValid(string $input): bool
     {
         $sum = 0;
-        $digits = array_map('intval', str_split($input));
+        $digits = array_map(intval(...), str_split($input));
         $numDigits = count($digits);
         $parity = $numDigits % 2;
         for ($i = 0; $i < $numDigits; ++$i) {

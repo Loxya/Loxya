@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
@@ -57,7 +57,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevents', $prefix))
+                ->update($prefix . 'events')
                 ->set('start_date', $startDate)
                 ->set('end_date', $endDate)
                 ->set('is_full_days', true)
@@ -95,7 +95,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('booking_start_date', $startDate)
                 ->set('booking_end_date', $endDate)
                 ->set('booking_is_full_days', true)
@@ -133,7 +133,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('booking_start_date', $startDate)
                 ->set('booking_end_date', $endDate)
                 ->set('booking_is_full_days', true)
@@ -177,7 +177,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set('start_date', $startDate)
                 ->set('end_date', $endDate)
                 ->set('is_full_days', true)
@@ -216,7 +216,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%scarts', $prefix))
+                ->update($prefix . 'carts')
                 ->set('reservation_start_date', $startDate)
                 ->set('reservation_end_date', $endDate)
                 ->where(['id' => $datum['id']])
@@ -234,7 +234,7 @@ final class AddHourlyEventSupport extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(static fn ($exp) => (
                 $exp->in('key', [
                     'reservation.isFullDays',
@@ -257,18 +257,15 @@ final class AddHourlyEventSupport extends AbstractMigration
             $startDate = Carbon::parse($datum['start_date'])
                 ->startOfDay();
 
-            $endDate = Carbon::parse($datum['end_date'])
-                ->when(
-                    static fn (Carbon $date) => $date->isStartOfDay(),
-                    static fn (Carbon $date) => (
-                        $date->sub(new \DateInterval('P1D'))
-                    ),
-                )
-                ->setTime(23, 59, 59);
+            $endDate = Carbon::parse($datum['end_date']);
+            if ($endDate->isStartOfDay()) {
+                $endDate = $endDate->sub(new \DateInterval('P1D'));
+            }
+            $endDate = $endDate->setTime(23, 59, 59);
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevents', $prefix))
+                ->update($prefix . 'events')
                 ->set('start_date', $startDate->format('Y-m-d H:i:s'))
                 ->set('end_date', $endDate->format('Y-m-d H:i:s'))
                 ->where(['id' => $datum['id']])
@@ -289,18 +286,15 @@ final class AddHourlyEventSupport extends AbstractMigration
             $startDate = Carbon::parse($datum['booking_start_date'])
                 ->startOfDay();
 
-            $endDate = Carbon::parse($datum['booking_end_date'])
-                ->when(
-                    static fn (Carbon $date) => $date->isStartOfDay(),
-                    static fn (Carbon $date) => (
-                        $date->sub(new \DateInterval('P1D'))
-                    ),
-                )
-                ->setTime(23, 59, 59);
+            $endDate = Carbon::parse($datum['booking_end_date']);
+            if ($endDate->isStartOfDay()) {
+                $endDate = $endDate->sub(new \DateInterval('P1D'));
+            }
+            $endDate = $endDate->setTime(23, 59, 59);
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('booking_start_date', $startDate->format('Y-m-d H:i:s'))
                 ->set('booking_end_date', $endDate->format('Y-m-d H:i:s'))
                 ->where(['id' => $datum['id']])
@@ -321,18 +315,15 @@ final class AddHourlyEventSupport extends AbstractMigration
             $startDate = Carbon::parse($datum['booking_start_date'])
                 ->startOfDay();
 
-            $endDate = Carbon::parse($datum['booking_end_date'])
-                ->when(
-                    static fn (Carbon $date) => $date->isStartOfDay(),
-                    static fn (Carbon $date) => (
-                        $date->sub(new \DateInterval('P1D'))
-                    ),
-                )
-                ->setTime(23, 59, 59);
+            $endDate = Carbon::parse($datum['booking_end_date']);
+            if ($endDate->isStartOfDay()) {
+                $endDate = $endDate->sub(new \DateInterval('P1D'));
+            }
+            $endDate = $endDate->setTime(23, 59, 59);
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('booking_start_date', $startDate->format('Y-m-d H:i:s'))
                 ->set('booking_end_date', $endDate->format('Y-m-d H:i:s'))
                 ->where(['id' => $datum['id']])
@@ -359,18 +350,15 @@ final class AddHourlyEventSupport extends AbstractMigration
             $startDate = Carbon::parse($datum['start_date'])
                 ->startOfDay();
 
-            $endDate = Carbon::parse($datum['end_date'])
-                ->when(
-                    static fn (Carbon $date) => $date->isStartOfDay(),
-                    static fn (Carbon $date) => (
-                        $date->sub(new \DateInterval('P1D'))
-                    ),
-                )
-                ->setTime(23, 59, 59);
+            $endDate = Carbon::parse($datum['end_date']);
+            if ($endDate->isStartOfDay()) {
+                $endDate = $endDate->sub(new \DateInterval('P1D'));
+            }
+            $endDate = $endDate->setTime(23, 59, 59);
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set('start_date', $startDate->format('Y-m-d'))
                 ->set('end_date', $endDate->format('Y-m-d'))
                 ->where(['id' => $datum['id']])
@@ -396,18 +384,15 @@ final class AddHourlyEventSupport extends AbstractMigration
             $startDate = Carbon::parse($datum['reservation_start_date'])
                 ->startOfDay();
 
-            $endDate = Carbon::parse($datum['reservation_end_date'])
-                ->when(
-                    static fn (Carbon $date) => $date->isStartOfDay(),
-                    static fn (Carbon $date) => (
-                        $date->sub(new \DateInterval('P1D'))
-                    ),
-                )
-                ->setTime(23, 59, 59);
+            $endDate = Carbon::parse($datum['reservation_end_date']);
+            if ($endDate->isStartOfDay()) {
+                $endDate = $endDate->sub(new \DateInterval('P1D'));
+            }
+            $endDate = $endDate->setTime(23, 59, 59);
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%scarts', $prefix))
+                ->update($prefix . 'carts')
                 ->set('reservation_start_date', $startDate->format('Y-m-d'))
                 ->set('reservation_end_date', $endDate->format('Y-m-d'))
                 ->where(['id' => $datum['id']])

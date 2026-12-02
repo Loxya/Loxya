@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Invoicing\VatExemptionCode;
 
+use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\TaxRegime;
 
 /**
@@ -534,12 +535,37 @@ enum VatExemptionCodeEu: string implements VatExemptionCodeInterface
         return false;
     }
 
+    public function isOutOfReportingScope(): bool
+    {
+        return Arr::in($this, [
+            self::VATEX_EU_132,
+            self::VATEX_EU_132_1A,
+            self::VATEX_EU_132_1B,
+            self::VATEX_EU_132_1C,
+            self::VATEX_EU_132_1D,
+            self::VATEX_EU_132_1E,
+            self::VATEX_EU_132_1F,
+            self::VATEX_EU_132_1G,
+            self::VATEX_EU_132_1H,
+            self::VATEX_EU_132_1I,
+            self::VATEX_EU_132_1J,
+            self::VATEX_EU_132_1K,
+            self::VATEX_EU_132_1L,
+            self::VATEX_EU_132_1M,
+            self::VATEX_EU_132_1N,
+            self::VATEX_EU_132_1O,
+            self::VATEX_EU_132_1P,
+            self::VATEX_EU_132_1Q,
+        ]);
+    }
+
     // ------------------------------------------------------
     // -
     // -    Méthodes utilitaires
     // -
     // ------------------------------------------------------
 
+    /** @return VatExemptionCodeEu[] */
     public static function globals(): array
     {
         return [

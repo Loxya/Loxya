@@ -1,0 +1,97 @@
+title: New beneficiary
+action: Create beneficiary
+created: The beneficiary has been created.
+
+show-advanced-fields: Show advanced fields
+
+reference:
+    label: Reference
+    help: >-
+        This value can be a customer or member number for your internal management,
+        which will appear on the output sheets, estimates and invoices. It must be
+        unique.
+
+company:
+    new:
+        title: New company
+        cancel: Cancel new company
+        confirm-cancel: >-
+            Do you really want to cancel the creation of this company?
+            The entered information will be lost.
+        fields:
+            is-public-entity: "Public entity?"
+            is-association: "Association?"
+            is-unregistered: "Not registered?"
+            is-vat-exempted:
+                default: "Not subject?"
+                standalone: "Not subject to VAT?"
+            service-code: Service code
+
+            reporting-notice:
+                foreign:
+                    in-ue:
+                        "As this company is established in another European Union country, its invoices
+                        cannot be sent to it electronically. As for individuals, sending them will
+                        remain up to you."
+                    default:
+                        "As this company is established in another country, its invoices cannot be sent
+                        to it electronically. As for individuals, sending them will remain up to you."
+                unregistered:
+                    domestic:
+                        default:
+                            "As this company is marked as not registered, its invoices cannot be sent to it
+                            electronically. As for individuals, sending them will remain up to you."
+                        with-reporting:
+                            "As this company is marked as not registered, its invoices cannot be sent to it
+                            electronically. As for individuals, sending them will remain up to you.\n\n
+                            The data of those invoices, as well as that of the related payments, will
+                            however still be declared to the authorities."
+                    foreign:
+                        in-ue:
+                            "As this company is established in another European Union country, its
+                            invoices cannot be sent to it electronically. As for individuals, sending
+                            them will remain up to you.\n\n
+                            In addition, as this company is marked as not registered, the operations
+                            concerning it will be declared to the tax authorities as sales to a
+                            non-taxable customer rather than as business-to-business transactions."
+                        default:
+                            "As this company is established in another country, its invoices cannot be
+                            sent to it electronically. As for individuals, sending them will remain up
+                            to you.\n\n
+                            In addition, as this company is marked as not registered, the operations
+                            concerning it will be declared to the tax authorities as sales to a
+                            non-taxable customer rather than as business-to-business transactions."
+                vat-exempted:
+                    foreign:
+                        in-ue:
+                            "As this company is established in another European Union country, its
+                            invoices cannot be sent to it electronically. As for individuals,
+                            sending them will remain up to you.\n\n
+                            In addition, as this company is marked as not subject to VAT, the
+                            operations concerning it will be declared to the tax authorities as
+                            sales to a non-taxable customer rather than as business-to-business
+                            transactions."
+                        default:
+                            "As this company is established in another country within your VAT area,
+                            its invoices cannot be sent to it electronically. As for individuals,
+                            sending them will remain up to you.\n\n
+                            In addition, as this company is marked as not subject to VAT, the
+                            operations concerning it will be declared to the tax authorities as
+                            sales to a non-taxable customer rather than as business-to-business
+                            transactions."
+
+            invoice-routing-identifier-customize:
+                label: Customize e-invoicing identifier?
+                help: >-
+                    By default, the e-invoicing routing identifier is automatically inferred from the
+                    business registration number. If the client has provided you with a specific
+                    identifier (e.g. with a routing suffix), you can enter it here.
+
+            invoice-routing-identifier:
+                label: E-invoicing routing identifier
+                help: |-
+                    Identifier used to route electronic invoices to the correct recipient.
+                    You can obtain this information directly from the client.
+
+    existing:
+        search-placeholder: Search for a company...

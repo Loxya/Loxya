@@ -1,16 +1,54 @@
 @use 'sass:map';
 
-.tooltip {
-    z-index: map.get($layers, 'tooltips');
-    max-width: 300px;
+.v-popper {
+    &__popper {
+        z-index: map.get($layers, 'tooltips');
+        top: 0;
+        left: 0;
+        max-width: 300px;
+        outline: none;
 
-    .tooltip-inner {
+        &--hidden {
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 150ms, visibility 150ms;
+            pointer-events: none;
+        }
+
+        &--shown {
+            visibility: visible;
+            opacity: 1;
+            transition: opacity 150ms;
+        }
+    }
+
+    &__inner {
+        position: relative;
+        box-sizing: border-box;
         padding: 0.5rem 0.78rem;
         border-radius: $border-radius-normal;
         background: $bg-color-tooltip;
         color: $text-soft-color;
         text-align: center;
-        box-shadow: 0 1px 6px #151515;
         white-space: pre-line;
+        box-shadow: 0 1px 6px #151515;
+    }
+
+    &__arrow-container {
+        display: none;
+    }
+
+    //
+    // - Variantes
+    //
+
+    &--theme-warning &__inner {
+        background: $bg-color-emphasis-warning;
+        color: $color-emphasis-warning-base;
+    }
+
+    &--theme-danger &__inner {
+        background: $bg-color-emphasis-danger;
+        color: $color-emphasis-danger-base;
     }
 }

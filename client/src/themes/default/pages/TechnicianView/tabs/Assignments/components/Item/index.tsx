@@ -7,7 +7,7 @@ import Icon from '@/themes/default/components/Icon';
 
 import type { PropType, Raw } from 'vue';
 import type { TechnicianEvent } from '@/stores/api/technicians';
-import type Decimal from 'decimal.js';
+import type Decimal from '@/utils/decimal';
 
 type Props = {
     /** L'assignation de technicien à afficher. */

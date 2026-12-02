@@ -5,7 +5,7 @@ import Fragment from '@/components/Fragment';
 import Icon from '@/themes/default/components/Icon';
 
 import type { RawLocation } from 'vue-router';
-import type { TooltipOptions } from 'v-tooltip';
+import type { TooltipOptions } from 'floating-vue';
 import type { PropType } from 'vue';
 import type {
     Props as IconProps,

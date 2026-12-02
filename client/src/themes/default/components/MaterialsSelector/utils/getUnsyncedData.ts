@@ -1,5 +1,5 @@
 import config from '@/globals/config';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 
 import type Currency from '@/utils/currency';
 import type { SourceMaterial } from '../_types';
@@ -69,15 +69,15 @@ const getReferenceUnsyncedData = (material: SourceMaterial): UnsyncedDataValue<s
 
 const getDegressiveRateUnsyncedData = (material: SourceMaterial): UnsyncedDataValue<Decimal> => {
     const base = 'degressive_rate' in material
-        ? (material.degressive_rate ?? new Decimal(0))
-        : new Decimal(0);
+        ? (material.degressive_rate ?? Decimal.zero())
+        : Decimal.zero();
 
     const override = material.overrides !== null
-        ? (material.overrides.degressive_rate ?? new Decimal(0))
+        ? (material.overrides.degressive_rate ?? Decimal.zero())
         : null;
 
     const isUnsynced = override !== null
-        ? !override.equals(base)
+        ? !override.isEqualTo(base)
         : false;
 
     return {
@@ -91,13 +91,13 @@ const getDegressiveRateUnsyncedData = (material: SourceMaterial): UnsyncedDataVa
 
 const getUnitPriceUnsyncedData = (material: SourceMaterial): UnsyncedDataValue<{ price: Decimal, currency: Currency }> => {
     const basePrice = 'rental_price' in material
-        ? (material.rental_price ?? new Decimal(0))
-        : new Decimal(0);
+        ? (material.rental_price ?? Decimal.zero())
+        : Decimal.zero();
 
     const baseCurrency = config.currency;
 
     const overridePrice = material.overrides !== null
-        ? (material.overrides.rental_price ?? new Decimal(0))
+        ? (material.overrides.rental_price ?? Decimal.zero())
         : null;
 
     const overrideCurrency = material.overrides !== null
@@ -109,7 +109,7 @@ const getUnitPriceUnsyncedData = (material: SourceMaterial): UnsyncedDataValue<{
         : false;
 
     const isUnsynced = material.overrides === null ? false : (
-        hasCurrencyChanged || !overridePrice!.equals(basePrice)
+        hasCurrencyChanged || !overridePrice!.isEqualTo(basePrice)
     );
 
     const isResyncable = isUnsynced && !hasCurrencyChanged;
@@ -136,7 +136,7 @@ const getUnitReplacementPriceUnsyncedData = (material: SourceMaterial): Unsynced
     //   Si l'override est non `null`, alors c'est unsynced quand la base est
     //   nulle ou qu'elle est différente de l'override.
     const isUnsynced = override !== null
-        ? base === null || !base.equals(override)
+        ? base === null || !base.isEqualTo(override)
         : base !== null;
 
     return {

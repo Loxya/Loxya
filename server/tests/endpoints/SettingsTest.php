@@ -45,6 +45,7 @@ final class SettingsTest extends ApiTestCase
                     'url' => 'http://loxya.test/calendar/public/dfe7cd82-52b9-4c9b-aaed-033df210f23b.ics',
                     'displayedPeriod' => 'operation',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-empty',
@@ -127,6 +128,7 @@ final class SettingsTest extends ApiTestCase
                     'enabled' => false,
                     'displayedPeriod' => 'both',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-full',
@@ -183,6 +185,7 @@ final class SettingsTest extends ApiTestCase
                 'public' => [
                     'enabled' => false,
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-full',
@@ -259,6 +262,7 @@ final class SettingsTest extends ApiTestCase
                     'displayedPeriod' => 'mobilization',
                     'url' => 'http://loxya.test/calendar/public/dfe7cd82-52b9-4c9b-aaed-033df210f23b.ics',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-full',

@@ -68,9 +68,6 @@ confirm-unsaved-edit-material-text:
     without first saving?"
 
 incomplete-inventory-help:
-    Departure inventories can only be marked as completed when all expected
-    material has been marked as found.
-incomplete-inventory-editable-help:
     "Departure inventories can only be marked as completed when all the
     material has been marked as found.
     \n\n

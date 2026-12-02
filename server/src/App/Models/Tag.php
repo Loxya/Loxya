@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
@@ -25,8 +26,9 @@ use Loxya\Support\Validation\Validator as V;
  *
  * @property-read Collection<array-key, Material> $materials
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('tags')]
 final class Tag extends BaseModel implements Serializable
 {
     use SoftDeletes;
@@ -37,7 +39,7 @@ final class Tag extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
+            'name' => V::custom($this->checkName(...)),
         ];
     }
 
@@ -47,7 +49,7 @@ final class Tag extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(1, 48)
@@ -70,6 +72,7 @@ final class Tag extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return MorphToMany<Material, $this> */
     public function materials(): MorphToMany
     {
         return $this->morphedByMany(Material::class, 'taggable')
@@ -105,7 +108,13 @@ final class Tag extends BaseModel implements Serializable
 
     protected array $orderable = ['name'];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -120,7 +129,7 @@ final class Tag extends BaseModel implements Serializable
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
         $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where('name', 'LIKE', $term);
+        return $query->whereLike('name', $term);
     }
 
     // ------------------------------------------------------

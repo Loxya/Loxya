@@ -6,7 +6,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class AddReservationsSettings extends AbstractMigration
 {
-    private const DATA = [
+    private const array DATA = [
         [
             'key' => 'reservation.notificationsMode',
             'value' => 'both',
@@ -32,7 +32,7 @@ final class AddReservationsSettings extends AbstractMigration
         foreach (array_column(self::DATA, 'key') as $key) {
             $qb = $this->getDeleteBuilder();
             $qb
-                ->delete(sprintf('%ssettings', $prefix))
+                ->delete($prefix . 'settings')
                 ->where(compact('key'))
                 ->execute();
         }

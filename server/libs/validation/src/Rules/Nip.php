@@ -36,7 +36,7 @@ final class Nip extends AbstractRule
         }
 
         $weights = [6, 5, 7, 2, 3, 4, 5, 6, 7];
-        $digits = array_map('intval', str_split((string) $input));
+        $digits = array_map(intval(...), str_split((string) $input));
 
         $targetControlNumber = $digits[9];
         $calculateControlNumber = 0;

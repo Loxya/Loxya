@@ -45,7 +45,7 @@ final class PortugueseNif extends AbstractRule
             return false;
         }
 
-        $digits = array_map(static fn (string $digit) => intval($digit), str_split($input));
+        $digits = array_map(intval(...), str_split($input));
 
         // Validate first and second digits
         switch ($digits[0]) {

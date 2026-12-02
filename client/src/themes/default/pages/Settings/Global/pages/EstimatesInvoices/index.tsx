@@ -46,7 +46,7 @@ const EstimatesInvoicesGlobalSettings = defineComponent({
             'showDescriptions',
         ];
         const data: EditedData = fields.reduce(
-            (acc: Partial<EditedData>, field: keyof Settings['estimates'] | keyof Settings['invoices']): Partial<EditedData> => {
+            (carry: Partial<EditedData>, field: keyof Settings['estimates'] | keyof Settings['invoices']): Partial<EditedData> => {
                 const choiceState = [];
                 if (settings.estimates?.[field] === true) {
                     choiceState.push(BillableType.ESTIMATES);
@@ -54,7 +54,7 @@ const EstimatesInvoicesGlobalSettings = defineComponent({
                 if (settings.invoices?.[field] === true) {
                     choiceState.push(BillableType.INVOICES);
                 }
-                return { ...acc, [field]: choiceState };
+                return { ...carry, [field]: choiceState };
             },
             {
                 specialMentions: Object.fromEntries(
@@ -108,7 +108,7 @@ const EstimatesInvoicesGlobalSettings = defineComponent({
             const { __, data } = this;
 
             const payload: SettingsEdit = (Object.values(BillableType)).reduce(
-                (acc: SettingsEdit, key: BillableType): SettingsEdit => {
+                (carry: SettingsEdit, key: BillableType): SettingsEdit => {
                     const _payload = {
                         showTotalReplacementPrice: data.showTotalReplacementPrice.includes(key),
                         showTotalisableProperties: data.showTotalisableProperties.includes(key),
@@ -120,7 +120,7 @@ const EstimatesInvoicesGlobalSettings = defineComponent({
                                 : null
                         ),
                     };
-                    return { ...acc, [key]: _payload };
+                    return { ...carry, [key]: _payload };
                 },
                 {},
             );

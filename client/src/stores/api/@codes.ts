@@ -5,7 +5,7 @@
  *
  * NOTE IMPORTANTE:
  * En cas de modif., pensez à aussi mettre à jour le fichier lié dans la partie back-end.
- * {@see {@link /server/src/App/Errors/Enums/ApiErrorCode.php}}
+ * (voir {@link /server/src/App/Errors/Enums/ApiErrorCode.php})
  */
 export enum ApiErrorCode {
     /** Erreur inconnue ou sans prise en charge. */
@@ -36,6 +36,13 @@ export enum ApiErrorCode {
      * réinitialisation avec code invalide.
      */
     PASSWORD_RESET_TOO_MANY_ATTEMPTS = 132,
+
+    //
+    // - Erreurs liées à la facturation électronique.
+    //
+
+    /** La transmission électronique n'a pas pu aboutir. */
+    INVOICE_TRANSMISSION_FAILED = 200,
 
     //
     // - Erreurs liées aux formulaires.

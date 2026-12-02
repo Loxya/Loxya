@@ -19,9 +19,9 @@ use function key;
  */
 class ValidationException extends InvalidArgumentException implements Exception
 {
-    public const MODE_DEFAULT = 'default';
-    public const MODE_NEGATIVE = 'negative';
-    public const STANDARD = 'standard';
+    public const string MODE_DEFAULT = 'default';
+    public const string MODE_NEGATIVE = 'negative';
+    public const string STANDARD = 'standard';
 
     /**
      * Contains the default templates for exception message.
@@ -40,17 +40,14 @@ class ValidationException extends InvalidArgumentException implements Exception
     /** @var mixed */
     private $input;
 
-    /** @var string */
-    private $mode = self::MODE_DEFAULT;
+    private string $mode = self::MODE_DEFAULT;
 
     /** @var mixed[] */
-    private $params = [];
+    private array $params = [];
 
-    /** @var Formatter */
-    private $formatter;
+    private Formatter $formatter;
 
-    /** @var string */
-    private $template;
+    private string $template;
 
     /**
      * @param mixed $input

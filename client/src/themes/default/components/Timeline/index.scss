@@ -178,7 +178,7 @@
             text-overflow: ellipsis;
         }
 
-        // stylelint-disable-next-line selector-class-pattern
+        // stylelint-disable-next-line scss/selector-class-pattern
         .vis-onUpdateTime-tooltip {
             z-index: map.get(globals.$layers, 'tooltips');
             border-radius: globals.$border-radius-normal;

@@ -313,13 +313,12 @@ const Properties = defineComponent({
 
             const { __ } = this;
 
-            // eslint-disable-next-line no-restricted-syntax
             for (const index of [1, 2]) {
                 // eslint-disable-next-line no-await-in-loop
                 const isConfirmed = await confirm({
                     type: 'danger',
                     text: __(`confirm-permanently-delete.${index}`),
-                    confirmButtonText: __('global.yes-permanently-delete'),
+                    action: __('global.yes-permanently-delete'),
                 });
                 if (!isConfirmed) {
                     return;

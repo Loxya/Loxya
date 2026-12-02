@@ -16,8 +16,7 @@ namespace Respect\Validation\Rules;
  */
 final class Instance extends AbstractRule
 {
-    /** @var string */
-    private $instanceName;
+    private string $instanceName;
 
     /**
      * Initializes the rule with the expected instance name.

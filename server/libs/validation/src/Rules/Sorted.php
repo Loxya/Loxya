@@ -23,11 +23,10 @@ use function str_split;
  */
 final class Sorted extends AbstractRule
 {
-    public const ASCENDING = 'ASC';
-    public const DESCENDING = 'DESC';
+    public const string ASCENDING = 'ASC';
+    public const string DESCENDING = 'DESC';
 
-    /** @var string */
-    private $direction;
+    private string $direction;
 
     public function __construct(string $direction)
     {
@@ -78,12 +77,11 @@ final class Sorted extends AbstractRule
      *
      * @return mixed[]
      */
-    private function getValues($input): array
+    private function getValues(string|array $input): array
     {
         if (is_array($input)) {
             return array_values($input);
         }
-
         return str_split($input);
     }
 }

@@ -7,6 +7,7 @@ use Symfony\Component\Console\Command\HelpCommand as CoreHelpCommand;
 
 final class HelpCommand extends CoreHelpCommand
 {
+    #[\Override]
     protected function configure(): void
     {
         parent::configure();

@@ -381,7 +381,7 @@ exports[`Parks Api materials() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -395,7 +395,7 @@ exports[`Parks Api materials() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 6,
+        "id": 8,
         "is_totalisable": true,
         "name": "Prix d'achat",
         "type": "float",
@@ -432,7 +432,7 @@ exports[`Parks Api materials() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",
@@ -472,7 +472,7 @@ exports[`Parks Api materials() parse the returned data correctly 1`] = `
         "entities": [
           "material",
         ],
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "options": [
           "Intérieur",

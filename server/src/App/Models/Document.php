@@ -5,12 +5,15 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\Feature;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Traits\Serializer;
+use Loxya\Services\Logger;
 use Loxya\Support\Str;
 use Loxya\Support\Validation\Validator as V;
 use Monolog\Level as LogLevel;
@@ -18,15 +21,15 @@ use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * Document attaché à un matériel, un événement,
- * une réservation ou à un technicien.
+ * ou à un technicien.
  *
  * @property-read ?int $id
  * @property string $entity_type
  * @property int $entity_id
  * @property-read Material|Event|Technician $entity
- * @property string $name
- * @property string $type
- * @property int $size
+ * @property string|null $name
+ * @property string|null $type
+ * @property int|null $size
  * @property UploadedFileInterface|string $file
  * @property-read string|null $url
  * @property-read string $base_path
@@ -35,32 +38,31 @@ use Psr\Http\Message\UploadedFileInterface;
  * @property-read User|null $author
  * @property-read CarbonImmutable $created_at
  */
+#[Table('documents')]
 final class Document extends BaseModel implements Serializable
 {
     use Serializer;
 
-    private const FILE_BASEPATHS = [
+    private const array FILE_BASEPATHS = [
         Material::TYPE => DATA_FOLDER . DS . 'materials' . DS . 'documents',
         Event::TYPE => DATA_FOLDER . DS . 'events' . DS . 'documents',
         Technician::TYPE => DATA_FOLDER . DS . 'technicians' . DS . 'documents',
     ];
 
-    public const UPDATED_AT = null;
-
-    public $table = 'documents';
+    public const string|null UPDATED_AT = null;
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'entity_type' => V::custom([$this, 'checkEntityType']),
-            'entity_id' => V::custom([$this, 'checkEntityId']),
-            'name' => V::custom([$this, 'checkName']),
-            'type' => V::custom([$this, 'checkType']),
-            'size' => V::custom([$this, 'checkSize']),
-            'file' => V::custom([$this, 'checkFile']),
-            'author_id' => V::custom([$this, 'checkAuthorId']),
+            'entity_type' => V::custom($this->checkEntityType(...)),
+            'entity_id' => V::custom($this->checkEntityId(...)),
+            'name' => V::custom($this->checkName(...)),
+            'type' => V::custom($this->checkType(...)),
+            'size' => V::custom($this->checkSize(...)),
+            'file' => V::custom($this->checkFile(...)),
+            'author_id' => V::custom($this->checkAuthorId(...)),
         ];
     }
 
@@ -70,7 +72,7 @@ final class Document extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName()
+    protected function checkName(): mixed
     {
         // NOTE: Utilise l'attribut calculé pour inférer la valeur depuis le
         //       fichier raw si c'est ce qui est actuellement spécifié dans
@@ -79,7 +81,7 @@ final class Document extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkType()
+    protected function checkType(): mixed
     {
         // NOTE: Utilise l'attribut calculé pour inférer la valeur depuis le
         //       fichier raw si c'est ce qui est actuellement spécifié dans
@@ -88,7 +90,7 @@ final class Document extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkSize()
+    protected function checkSize(): mixed
     {
         // NOTE: Utilise l'attribut calculé pour inférer la valeur depuis le
         //       fichier raw si c'est ce qui est actuellement spécifié dans
@@ -97,7 +99,7 @@ final class Document extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkFile($file)
+    protected function checkFile($file): mixed
     {
         if (!($file instanceof UploadedFileInterface)) {
             return V::notEmpty()->length(2, 191);
@@ -128,7 +130,7 @@ final class Document extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkEntityType(mixed $value)
+    protected function checkEntityType(mixed $value): mixed
     {
         // - Si les techniciens sont désactivés, il n'est pas possible
         //   d'assigner un document à cette entité.
@@ -151,7 +153,7 @@ final class Document extends BaseModel implements Serializable
             ->validate($value);
     }
 
-    public function checkEntityId(mixed $value)
+    protected function checkEntityId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -174,7 +176,7 @@ final class Document extends BaseModel implements Serializable
         };
     }
 
-    public function checkAuthorId(mixed $value)
+    protected function checkAuthorId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -198,11 +200,13 @@ final class Document extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return MorphTo<Model, $this> */
     public function entity(): MorphTo
     {
         return $this->morphTo('entity');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_id')
@@ -233,7 +237,7 @@ final class Document extends BaseModel implements Serializable
         'created_at' => 'immutable_datetime',
     ];
 
-    public function getNameAttribute(mixed $value): string
+    protected function getNameAttribute(mixed $value): string|null
     {
         if ($this->file instanceof UploadedFileInterface) {
             return $this->file->getClientFilename();
@@ -241,7 +245,7 @@ final class Document extends BaseModel implements Serializable
         return $this->castAttribute('name', $value);
     }
 
-    public function getTypeAttribute(mixed $value): string
+    protected function getTypeAttribute(mixed $value): string|null
     {
         if (!$this->isDirty('file')) {
             return $this->castAttribute('type', $value);
@@ -266,7 +270,7 @@ final class Document extends BaseModel implements Serializable
         return $getValue() ?? 'text/plain';
     }
 
-    public function getSizeAttribute(mixed $value): int
+    protected function getSizeAttribute(mixed $value): int|null
     {
         if (!$this->isDirty('file')) {
             return $this->castAttribute('size', $value);
@@ -291,7 +295,7 @@ final class Document extends BaseModel implements Serializable
         return $getValue() ?? 0;
     }
 
-    public function getUrlAttribute(): string|null
+    protected function getUrlAttribute(): string|null
     {
         // - L'URL ne sera disponible qu'une fois le matériel sauvegardé.
         if (!$this->exists) {
@@ -302,12 +306,12 @@ final class Document extends BaseModel implements Serializable
             ->withPath(sprintf('/documents/%s', $this->id));
     }
 
-    public function getBasePathAttribute(): string
+    protected function getBasePathAttribute(): string
     {
         return static::FILE_BASEPATHS[$this->entity_type] . DS . $this->entity_id;
     }
 
-    public function getPathAttribute(): string
+    protected function getPathAttribute(): string
     {
         // - Dans le cas d'un fichier tout juste uploadé...
         if ($this->file instanceof UploadedFileInterface) {
@@ -331,6 +335,7 @@ final class Document extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         $hasFileChange = $this->isDirty('file');
@@ -358,13 +363,13 @@ final class Document extends BaseModel implements Serializable
                 );
             }
 
-            $this->name = $this->name;
-            $this->type = $this->type;
-            $this->size = $this->size;
+            $this->attributes['name'] = $this->name;
+            $this->attributes['type'] = $this->type;
+            $this->attributes['size'] = $this->size;
         } else {
             /** @var UploadedFileInterface $newFile */
             $extension = pathinfo($newFile->getClientFilename(), PATHINFO_EXTENSION);
-            $filename = sprintf('%s.%s', (string) Str::uuid(), $extension);
+            $filename = sprintf('%s.%s', Str::rawUuid(), $extension);
 
             if (!is_dir($this->base_path)) {
                 mkdir($this->base_path, 0777, true);
@@ -379,9 +384,9 @@ final class Document extends BaseModel implements Serializable
                 );
             }
 
-            $this->name = $this->name;
-            $this->type = $this->type;
-            $this->size = $this->size;
+            $this->attributes['name'] = $this->name;
+            $this->attributes['type'] = $this->type;
+            $this->attributes['size'] = $this->size;
             $this->file = $filename;
         }
 
@@ -429,6 +434,7 @@ final class Document extends BaseModel implements Serializable
         return true;
     }
 
+    #[\Override]
     public function delete()
     {
         if (!$this->exists) {
@@ -440,7 +446,7 @@ final class Document extends BaseModel implements Serializable
             try {
                 @unlink($this->path);
             } catch (\Throwable) {
-                container('logger')->log(
+                container(Logger::class)->log(
                     LogLevel::Warning,
                     sprintf('Unable to delete file "%s" (path: %s)', $this->name, $this->path),
                 );

@@ -29,7 +29,7 @@ final class RoleController extends BaseController
                 !empty($search),
                 static fn (Builder $subQuery) => $subQuery->search($search),
             )
-            ->orderBy('name', 'asc')
+            ->orderBy('name', \SortDirection::Ascending)
             ->get();
 
         return $response->withJson($roles, StatusCode::STATUS_OK);

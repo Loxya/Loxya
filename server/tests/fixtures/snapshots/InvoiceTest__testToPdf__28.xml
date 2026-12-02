@@ -9,10 +9,10 @@
     </ram:GuidelineSpecifiedDocumentContextParameter>
   </rsm:ExchangedDocumentContext>
   <rsm:ExchangedDocument>
-    <ram:ID>2022-00012</ram:ID>
+    <ram:ID>2026-00012</ram:ID>
     <ram:TypeCode>380</ram:TypeCode>
     <ram:IssueDateTime>
-      <udt:DateTimeString format="102">20221022</udt:DateTimeString>
+      <udt:DateTimeString format="102">20261022</udt:DateTimeString>
     </ram:IssueDateTime>
     <ram:IncludedNote>
       <ram:Content>Testing corp. SARL with a share capital of €1,000</ram:Content>
@@ -256,7 +256,7 @@
         <ram:LineID>7</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>Prepayment No. 2 - Invoice No. 2022-00008 (22/10/2022)</ram:Name>
+        <ram:Name>Prepayment No. 2 - Invoice No. 2026-00008 (22/10/2026)</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:GrossPriceProductTradePrice>
@@ -279,11 +279,11 @@
           <ram:LineTotalAmount>-399.42</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
         <ram:InvoiceReferencedDocument>
-          <ram:IssuerAssignedID>2022-00008</ram:IssuerAssignedID>
+          <ram:IssuerAssignedID>2026-00008</ram:IssuerAssignedID>
           <ram:LineID>1</ram:LineID>
           <ram:TypeCode>386</ram:TypeCode>
           <ram:FormattedIssueDateTime>
-            <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+            <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
           </ram:FormattedIssueDateTime>
         </ram:InvoiceReferencedDocument>
       </ram:SpecifiedLineTradeSettlement>
@@ -293,7 +293,7 @@
         <ram:LineID>8</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>Prepayment No. 2 - Invoice No. 2022-00008 (22/10/2022)</ram:Name>
+        <ram:Name>Prepayment No. 2 - Invoice No. 2026-00008 (22/10/2026)</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:GrossPriceProductTradePrice>
@@ -316,11 +316,11 @@
           <ram:LineTotalAmount>-2.23</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
         <ram:InvoiceReferencedDocument>
-          <ram:IssuerAssignedID>2022-00008</ram:IssuerAssignedID>
+          <ram:IssuerAssignedID>2026-00008</ram:IssuerAssignedID>
           <ram:LineID>2</ram:LineID>
           <ram:TypeCode>386</ram:TypeCode>
           <ram:FormattedIssueDateTime>
-            <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+            <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
           </ram:FormattedIssueDateTime>
         </ram:InvoiceReferencedDocument>
       </ram:SpecifiedLineTradeSettlement>
@@ -330,7 +330,7 @@
         <ram:LineID>9</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>Prepayment No. 3 - Invoice No. 2022-00011 (22/10/2022)</ram:Name>
+        <ram:Name>Prepayment No. 3 - Invoice No. 2026-00011 (22/10/2026)</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:GrossPriceProductTradePrice>
@@ -353,11 +353,11 @@
           <ram:LineTotalAmount>-84.58</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
         <ram:InvoiceReferencedDocument>
-          <ram:IssuerAssignedID>2022-00011</ram:IssuerAssignedID>
+          <ram:IssuerAssignedID>2026-00011</ram:IssuerAssignedID>
           <ram:LineID>1</ram:LineID>
           <ram:TypeCode>386</ram:TypeCode>
           <ram:FormattedIssueDateTime>
-            <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+            <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
           </ram:FormattedIssueDateTime>
         </ram:InvoiceReferencedDocument>
       </ram:SpecifiedLineTradeSettlement>
@@ -367,7 +367,7 @@
         <ram:LineID>10</ram:LineID>
       </ram:AssociatedDocumentLineDocument>
       <ram:SpecifiedTradeProduct>
-        <ram:Name>Prepayment No. 3 - Invoice No. 2022-00011 (22/10/2022)</ram:Name>
+        <ram:Name>Prepayment No. 3 - Invoice No. 2026-00011 (22/10/2026)</ram:Name>
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:GrossPriceProductTradePrice>
@@ -390,11 +390,11 @@
           <ram:LineTotalAmount>-0.47</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
         <ram:InvoiceReferencedDocument>
-          <ram:IssuerAssignedID>2022-00011</ram:IssuerAssignedID>
+          <ram:IssuerAssignedID>2026-00011</ram:IssuerAssignedID>
           <ram:LineID>2</ram:LineID>
           <ram:TypeCode>386</ram:TypeCode>
           <ram:FormattedIssueDateTime>
-            <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+            <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
           </ram:FormattedIssueDateTime>
         </ram:InvoiceReferencedDocument>
       </ram:SpecifiedLineTradeSettlement>
@@ -470,16 +470,6 @@
       <ram:SpecifiedTradeSettlementPaymentMeans>
         <ram:TypeCode>20</ram:TypeCode>
       </ram:SpecifiedTradeSettlementPaymentMeans>
-      <ram:SpecifiedTradeSettlementPaymentMeans>
-        <ram:TypeCode>58</ram:TypeCode>
-        <ram:PayeePartyCreditorFinancialAccount>
-          <ram:IBANID>FR7630006000011234567890189</ram:IBANID>
-          <ram:AccountName>Testing corp.</ram:AccountName>
-        </ram:PayeePartyCreditorFinancialAccount>
-        <ram:PayeeSpecifiedCreditorFinancialInstitution>
-          <ram:BICID>BNPAFRPPXXX</ram:BICID>
-        </ram:PayeeSpecifiedCreditorFinancialInstitution>
-      </ram:SpecifiedTradeSettlementPaymentMeans>
       <ram:ApplicableTradeTax>
         <ram:CalculatedAmount>50.16</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>
@@ -551,17 +541,17 @@
         </ram:FormattedIssueDateTime>
       </ram:InvoiceReferencedDocument>
       <ram:InvoiceReferencedDocument>
-        <ram:IssuerAssignedID>2022-00008</ram:IssuerAssignedID>
+        <ram:IssuerAssignedID>2026-00008</ram:IssuerAssignedID>
         <ram:TypeCode>386</ram:TypeCode>
         <ram:FormattedIssueDateTime>
-          <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+          <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
         </ram:FormattedIssueDateTime>
       </ram:InvoiceReferencedDocument>
       <ram:InvoiceReferencedDocument>
-        <ram:IssuerAssignedID>2022-00011</ram:IssuerAssignedID>
+        <ram:IssuerAssignedID>2026-00011</ram:IssuerAssignedID>
         <ram:TypeCode>386</ram:TypeCode>
         <ram:FormattedIssueDateTime>
-          <qdt:DateTimeString format="102">20221022</qdt:DateTimeString>
+          <qdt:DateTimeString format="102">20261022</qdt:DateTimeString>
         </ram:FormattedIssueDateTime>
       </ram:InvoiceReferencedDocument>
     </ram:ApplicableHeaderTradeSettlement>

@@ -47,7 +47,6 @@ const flattenObject = (object: Record<string, unknown>): AnyLiteralObject => {
             ? currentValue.map((_value: unknown, index: number) => [index, _value])
             : Object.entries(currentValue as Record<string, unknown>);
 
-        // eslint-disable-next-line no-restricted-syntax
         for (const [key, value] of entries) {
             yield* deepKeysIterator(value, [...currentPath, key]);
         }

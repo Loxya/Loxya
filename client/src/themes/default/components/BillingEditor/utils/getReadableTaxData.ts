@@ -40,7 +40,7 @@ export const getReadableTaxData = (tax: LineTaxDetail, context: Context): Readab
                             ? `${_tax.name} (${_tax.value.toString()}%)`
                             : `${_tax.value.toString()}%`
                     ))
-                    .join(' +\u00A0');
+                    .join(' +\u{A0}');
             }
             case TaxRegime.ZERO_RATED: {
                 return '0%';

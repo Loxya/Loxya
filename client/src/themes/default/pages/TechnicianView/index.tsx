@@ -222,13 +222,13 @@ const TechnicianView = defineComponent({
                         <Tab id={TabName.INFOS} title={__('informations')} icon="info-circle">
                             <Infos technician={technician!} />
                         </Tab>
-                        <Tab id={TabName.SCHEDULE} title={__('schedule')} icon="calendar-alt">
+                        <Tab id={TabName.SCHEDULE} title={__('schedule')} icon="calendar-week">
                             <Schedule technician={technician!} />
                         </Tab>
                         <Tab id={TabName.DOCUMENTS} title={__('documents')} icon="file-pdf">
                             <Documents ref="documents" technician={technician!} />
                         </Tab>
-                        <Tab id={TabName.ASSIGNMENTS} title={__('page.technician-view.assignments.title')} icon="tools">
+                        <Tab id={TabName.ASSIGNMENTS} title={__('page.technician-view.assignments.title')} icon="stream">
                             <Assignments
                                 technician={technician!}
                                 displayMode={assignmentsDisplayMode}

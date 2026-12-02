@@ -7,6 +7,8 @@ import config, { BillingMode } from '@/globals/config';
 import Button from '@/themes/default/components/Button';
 import Fieldset from '@/themes/default/components/Fieldset';
 import FormField from '@/themes/default/components/FormField';
+import SwitchToggle from '@/themes/default/components/SwitchToggle';
+import Alert, { Type as AlertType } from '@/themes/default/components/Alert';
 import { VerticalFormKey } from '@/themes/default/components/@constants';
 import SelectCountry from '@/themes/default/components/SelectCountry';
 
@@ -48,7 +50,11 @@ const getDefaults = (savedData: Company | null, requestedLegalName: string | und
     const BASE_DEFAULTS: CompanyEdit = {
         legal_name: requestedLegalName ?? null,
         is_public_entity: false,
+        is_association: false,
+        is_unregistered: false,
+        is_vat_exempted: false,
         registration_id: null,
+        association_identifier: null,
         vat_number: null,
         service_code: null,
         invoice_identifier: null,
@@ -128,8 +134,12 @@ const CompanyEditForm = defineComponent({
         return { data, usesCustomInvoiceIdentifier };
     },
     computed: {
+        sellerCountry(): Country {
+            return config.organization.country;
+        },
+
         isLegalNameFilled(): boolean {
-            return this.data.legal_name !== '';
+            return (this.data.legal_name?.trim() ?? '') !== '';
         },
 
         addressFields(): AddressFieldDefinition[][] {
@@ -146,8 +156,85 @@ const CompanyEditForm = defineComponent({
                 return false;
             }
 
-            const sellerCountry = config.organization.country;
-            return sellerCountry.requireBuyerAddress(true);
+            return this.sellerCountry.requireBuyerAddress(true);
+        },
+
+        isPublicEntity(): boolean {
+            return this.data.is_public_entity;
+        },
+
+        showUnregistered(): boolean {
+            // - Une entité publique est toujours immatriculée.
+            return !this.isPublicEntity;
+        },
+
+        showRegistrationId(): boolean {
+            // - Une entité sans immatriculation n'a, par
+            //   définition, aucun numéro d'immatriculation.
+            return !this.data.is_unregistered;
+        },
+
+        showAssociationIdentifier(): boolean {
+            // - L'identifiant d'association ne concerne que les associations, et
+            //   uniquement dans les pays qui en disposent.
+            return (
+                this.data.is_association &&
+                this.data.country.hasAssociationIdentifier
+            );
+        },
+
+        isInSameVatArea(): boolean {
+            return this.sellerCountry.isSameVatArea(this.data.country);
+        },
+
+        isInSameEuVatArea(): boolean {
+            return (
+                this.isInSameVatArea &&
+                this.sellerCountry.isEuVatMember
+            );
+        },
+
+        showVatRelated(): boolean {
+            // - Une entité sans immatriculation n'a pas de numéro de T.V.A., et la
+            //   question de son assujettissement ne se pose donc pas davantage.
+            if (this.data.is_unregistered) {
+                return false;
+            }
+
+            // - Si le numéro de T.V.A. est requis, il est évidemment demandé.
+            if (this.sellerCountry.requireBuyerVatNumber(this.data.country)) {
+                return true;
+            }
+
+            // - Sinon, si le pays relève de la même zone T.V.A. que le vendeur
+            //   (ou bien qu'ils font partie du même pays "étendu").
+            return (
+                this.isInSameVatArea ||
+                this.sellerCountry.isSame(this.data.country, true)
+            );
+        },
+
+        isVatExempted(): boolean {
+            return this.data.is_vat_exempted;
+        },
+
+        showLegalNumbers(): boolean {
+            return (
+                this.showRegistrationId ||
+                this.showAssociationIdentifier ||
+                this.showVatRelated ||
+                this.isPublicEntity
+            );
+        },
+
+        isVatNumberRequired(): boolean {
+            // - Seul un acheteur européen établi hors du pays courant est identifié
+            //   par son numéro de T.V.A. : ailleurs, il n'est pas exigé.
+            if (!this.isBillingEnabled) {
+                return false;
+            }
+
+            return this.sellerCountry.requireBuyerVatNumber(this.data.country);
         },
 
         isRegistrationIdRequired(): boolean {
@@ -155,8 +242,13 @@ const CompanyEditForm = defineComponent({
                 return false;
             }
 
-            const sellerCountry = config.organization.country;
-            return sellerCountry.requireBuyerRegistrationId(this.data.country);
+            // - Une entité sans immatriculation n'a pas à
+            //   fournir de numéro d'immatriculation.
+            if (this.data.is_unregistered) {
+                return false;
+            }
+
+            return this.sellerCountry.requireBuyerRegistrationId(this.data.country);
         },
 
         useElectronicInvoices(): boolean {
@@ -164,8 +256,15 @@ const CompanyEditForm = defineComponent({
                 return false;
             }
 
-            const sellerCountry = config.organization.country;
-            return sellerCountry.useElectronicInvoices;
+            return this.sellerCountry.useElectronicInvoices;
+        },
+
+        useElectronicReporting(): boolean {
+            if (!this.isBillingEnabled) {
+                return false;
+            }
+
+            return this.sellerCountry.useElectronicReporting;
         },
 
         showInvoiceIdentifierFields(): boolean {
@@ -173,10 +272,15 @@ const CompanyEditForm = defineComponent({
                 return false;
             }
 
+            // - Une entité sans immatriculation n'a pas
+            //   d'identifiant de routage de facturation.
+            if (this.data.is_unregistered) {
+                return false;
+            }
+
             // TODO: Permettre le remplissage de ce champ pour les sociétés étrangères quand Peppol est utilisé.
             //       (validation de l'identifiant à retravailler côté back-end en même temps)
-            const sellerCountry = config.organization.country;
-            return sellerCountry.isSame(this.data.country, true);
+            return this.sellerCountry.isSame(this.data.country, true);
         },
 
         canInferDefaultInvoiceIdentifier(): boolean {
@@ -209,6 +313,53 @@ const CompanyEditForm = defineComponent({
         // -
         // ------------------------------------------------------
 
+        handleChangeIsPublicEntity(value: boolean) {
+            this.data.is_public_entity = value;
+
+            // - Le code de service ne concerne que les entités publiques.
+            if (!value) {
+                this.data.service_code = null;
+            }
+
+            // - Une entité publique est toujours immatriculée.
+            if (value) {
+                this.data.is_unregistered = false;
+            }
+        },
+
+        handleChangeIsAssociation(value: boolean) {
+            this.data.is_association = value;
+
+            // - L'identifiant d'association ne concerne que les associations.
+            if (!value) {
+                this.data.association_identifier = null;
+            }
+        },
+
+        handleChangeUnregistered(value: boolean) {
+            this.data.is_unregistered = value;
+
+            // - Une entité sans immatriculation n'a ni numéro d'immatriculation (SIREN),
+            //   ni numéro de T.V.A., ni identifiant de routage de facturation.
+            if (value) {
+                this.data.is_vat_exempted = true;
+                this.data.registration_id = null;
+                this.data.vat_number = null;
+                this.data.invoice_identifier = null;
+                this.usesCustomInvoiceIdentifier = false;
+            }
+        },
+
+        handleChangeVatExempted(value: boolean) {
+            this.data.is_vat_exempted = value;
+
+            // - Si l'entité est exemptée de T.V.A., elle n'a
+            //   logiquement pas de numéro de T.V.A.
+            if (value) {
+                this.data.vat_number = null;
+            }
+        },
+
         handleChangeCountry(newCountry: Country) {
             const wasSameInheritedCountry = newCountry.isSame(this.data.country, true);
             this.data.country = newCountry;
@@ -217,6 +368,24 @@ const CompanyEditForm = defineComponent({
             if (!wasSameInheritedCountry) {
                 this.data.invoice_identifier = null;
                 this.usesCustomInvoiceIdentifier = false;
+            }
+
+            // - L'identifiant d'association n'existe pas dans tous les pays :
+            //   => On le vide si le nouveau pays n'en dispose pas.
+            if (!newCountry.hasAssociationIdentifier) {
+                this.data.association_identifier = null;
+            }
+
+            // - Le numéro de T.V.A. et l'assujettissement n'ont d'usage que si le
+            //   numéro est exigé, ou utilisable dans la zone T.V.A. du vendeur.
+            const showVatRelated = (
+                this.sellerCountry.requireBuyerVatNumber(newCountry) ||
+                this.sellerCountry.isSameVatArea(newCountry) ||
+                this.sellerCountry.isSame(newCountry, true)
+            );
+            if (!showVatRelated) {
+                this.data.vat_number = null;
+                this.data.is_vat_exempted = this.data.is_unregistered;
             }
 
             const fieldMap = {
@@ -234,7 +403,7 @@ const CompanyEditForm = defineComponent({
             });
         },
 
-        handleChangeCustomizeInvoiceRoutingIdentifier(usesCustomIdentifier: boolean) {
+        handleChangeCustomizeInvoiceIdentifier(usesCustomIdentifier: boolean) {
             this.usesCustomInvoiceIdentifier = usesCustomIdentifier;
 
             if (!usesCustomIdentifier) {
@@ -263,7 +432,7 @@ const CompanyEditForm = defineComponent({
                 ? `page.company-edit.${key}`
                 : key.replace(/^global\./, '');
 
-            return this.$t(key, params as Record<string, number | string>, count);
+            return this.$t(key, params, count)!;
         },
     },
     render() {
@@ -273,9 +442,22 @@ const CompanyEditForm = defineComponent({
             errors,
             addressFields,
             isSaving,
+            sellerCountry,
             isBillingEnabled,
             isAddressRequired,
+            isPublicEntity,
+            showUnregistered,
+            showRegistrationId,
+            showAssociationIdentifier,
+            isVatExempted,
+            isInSameVatArea,
+            isInSameEuVatArea,
+            showVatRelated,
+            showLegalNumbers,
+            isVatNumberRequired,
             isRegistrationIdRequired,
+            useElectronicReporting,
+            useElectronicInvoices,
             usesCustomInvoiceIdentifier,
             showInvoiceIdentifierFields,
             canInferDefaultInvoiceIdentifier,
@@ -283,8 +465,54 @@ const CompanyEditForm = defineComponent({
             handleSubmit,
             handleCancel,
             handleChangeCountry,
-            handleChangeCustomizeInvoiceRoutingIdentifier,
+            handleChangeVatExempted,
+            handleChangeIsPublicEntity,
+            handleChangeIsAssociation,
+            handleChangeUnregistered,
+            handleChangeCustomizeInvoiceIdentifier,
         } = this;
+
+        const renderReportingAlert = (): JSX.Element | null => {
+            // - Sans transmission électronique chez le vendeur, rien de tout ceci
+            //   ne s'applique : aucune facture n'est jamais transmise.
+            if (!config.features.eInvoicing || !useElectronicInvoices) {
+                return null;
+            }
+
+            // - En domestique, seule l'absence d'immatriculation empêche l'acheminement.
+            if (sellerCountry.isSame(data.country, true)) {
+                if (!data.is_unregistered) {
+                    return null;
+                }
+
+                const _variant = useElectronicReporting ? 'with-reporting' : 'default';
+                return (
+                    <Alert type={AlertType.INFO} class="CompanyEditForm__alert">
+                        {__(`reporting-notice.unregistered.domestic.${_variant}`)}
+                    </Alert>
+                );
+            }
+
+            // - À l'étranger, les factures ne sont pas transmises au client.
+            //   Le mode de transmission peut lui aussi varier en fonction de
+            //   la présence d'une immatriculation / numéro de T.V.A. ou non.
+            return (
+                <Alert type={AlertType.INFO} class="CompanyEditForm__alert">
+                    {((): string => {
+                        const _variant = isInSameEuVatArea ? 'in-ue' : 'default';
+                        if (useElectronicReporting) {
+                            if (data.is_unregistered) {
+                                return __(`reporting-notice.unregistered.foreign.${_variant}`);
+                            }
+                            if (data.is_vat_exempted && isInSameVatArea) {
+                                return __(`reporting-notice.vat-exempted.foreign.${_variant}`);
+                            }
+                        }
+                        return __(`reporting-notice.foreign.${_variant}`);
+                    })()}
+                </Alert>
+            );
+        };
 
         return (
             <form
@@ -304,69 +532,126 @@ const CompanyEditForm = defineComponent({
                             }}
                             required
                         />
-                        <FormField
-                            type="switch"
-                            label={__('is-public-entity')}
-                            class="CompanyEditForm__is-public-entity"
-                            value={data.is_public_entity}
-                            onChange={(value: boolean) => {
-                                data.is_public_entity = value;
-
-                                if (!value) {
-                                    data.service_code = null;
-                                }
-                            }}
-                            required
-                        />
-                    </div>
-                    <div class="CompanyEditForm__legal-numbers">
-                        <FormField
-                            label={(() => {
-                                // - Pour une entité publique, on exige un identifiant précis (ex. SIRET en France).
-                                if (this.data.is_public_entity) {
-                                    const label: string = __(`global.precise-registration-id.${data.country.code}`, '');
-                                    return label !== '' ? label : __('global.precise-registration-id.generic');
-                                }
-                                const label: string = __(`global.registration-id.${data.country.code}`, '');
-                                return label !== '' ? label : __('global.registration-id.generic');
-                            })()}
-                            class="CompanyEditForm__registration-id"
-                            autocomplete="off"
-                            value={data.registration_id}
-                            error={errors?.registration_id}
-                            required={isRegistrationIdRequired}
-                            onInput={(value: string) => {
-                                data.registration_id = value;
-                            }}
-                        />
-                        <FormField
-                            label={(() => {
-                                let label: string | null;
-                                label = __(`global.vat-number.${data.country.code}`, '');
-                                label = label !== '' ? label : null;
-                                return label ?? __('global.vat-number.generic');
-                            })()}
-                            class="CompanyEditForm__vat-number"
-                            autocomplete="off"
-                            value={data.vat_number}
-                            error={errors?.vat_number}
-                            onInput={(value: string) => {
-                                data.vat_number = value;
-                            }}
-                        />
-                        {data.is_public_entity && (
+                        <div class="CompanyEditForm__natures">
                             <FormField
-                                label={__('service-code')}
-                                class="CompanyEditForm__service-code"
-                                autocomplete="off"
-                                value={data.service_code}
-                                error={errors?.service_code}
-                                onInput={(value: string) => {
-                                    data.service_code = value;
-                                }}
+                                type="switch"
+                                label={__('is-public-entity')}
+                                class="CompanyEditForm__natures__item"
+                                value={data.is_public_entity}
+                                onChange={handleChangeIsPublicEntity}
                             />
-                        )}
+                            <FormField
+                                type="switch"
+                                label={__('is-association')}
+                                class="CompanyEditForm__natures__item"
+                                value={data.is_association}
+                                onChange={handleChangeIsAssociation}
+                            />
+                            {showUnregistered && (
+                                <FormField
+                                    type="switch"
+                                    label={__('is-unregistered')}
+                                    class="CompanyEditForm__natures__item"
+                                    value={data.is_unregistered}
+                                    onChange={handleChangeUnregistered}
+                                />
+                            )}
+                        </div>
                     </div>
+                    {showLegalNumbers && (
+                        <div class="CompanyEditForm__legal-numbers">
+                            {showRegistrationId && (
+                                <FormField
+                                    label={(() => {
+                                        // - Pour une entité publique, on exige un identifiant précis (ex. SIRET en France).
+                                        const group = isPublicEntity ? 'precise-registration-id' : 'registration-id';
+
+                                        // - À défaut de libellé propre au territoire, celui du pays de rattachement
+                                        //   fait l'affaire (ex. le SIREN en Guadeloupe).
+                                        const { code, inheritedCode } = data.country;
+                                        return (
+                                            __(`global.${group}.${code}`, '') ||
+                                            __(`global.${group}.${inheritedCode}`, '') ||
+                                            __(`global.${group}.generic`)
+                                        );
+                                    })()}
+                                    class="CompanyEditForm__registration-id"
+                                    autocomplete="off"
+                                    value={data.registration_id}
+                                    error={errors?.registration_id}
+                                    required={isRegistrationIdRequired}
+                                    onInput={(value: string) => {
+                                        data.registration_id = value;
+                                    }}
+                                />
+                            )}
+                            {showAssociationIdentifier && (
+                                <FormField
+                                    label={(() => {
+                                        const label: string = __(`global.association-identifier.${data.country.code}`, '');
+                                        return label !== '' ? label : __('global.association-identifier.generic');
+                                    })()}
+                                    class="CompanyEditForm__association-identifier"
+                                    autocomplete="off"
+                                    value={data.association_identifier}
+                                    error={errors?.association_identifier}
+                                    onInput={(value: string) => {
+                                        data.association_identifier = value;
+                                    }}
+                                />
+                            )}
+                            {isPublicEntity && (
+                                <FormField
+                                    label={__('service-code')}
+                                    class="CompanyEditForm__service-code"
+                                    autocomplete="off"
+                                    value={data.service_code}
+                                    error={errors?.service_code}
+                                    onInput={(value: string) => {
+                                        data.service_code = value;
+                                    }}
+                                />
+                            )}
+                            {showVatRelated && (
+                                <div class={['CompanyEditForm__vat', {
+                                    'CompanyEditForm__vat--exempted': isVatExempted,
+                                }]}
+                                >
+                                    {!isVatExempted && (
+                                        <FormField
+                                            label={(() => {
+                                                const { code } = data.country;
+                                                const label: string = __(`global.vat-number.${code}`, '');
+                                                return label !== '' ? label : __('global.vat-number.generic');
+                                            })()}
+                                            class="CompanyEditForm__vat__number"
+                                            autocomplete="off"
+                                            required={isVatNumberRequired}
+                                            value={data.vat_number}
+                                            error={errors?.vat_number}
+                                            onInput={(value: string) => {
+                                                data.vat_number = value;
+                                            }}
+                                        />
+                                    )}
+                                    <div class="CompanyEditForm__vat__switch">
+                                        <span class="CompanyEditForm__vat__switch__label">
+                                            {(
+                                                isVatExempted
+                                                    ? __('is-vat-exempted.standalone')
+                                                    : __('is-vat-exempted.default')
+                                            )}
+                                        </span>
+                                        <SwitchToggle
+                                            value={data.is_vat_exempted}
+                                            onInput={handleChangeVatExempted}
+                                        />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {renderReportingAlert()}
                     <FormField
                         label={__('global.phone')}
                         type="tel"
@@ -390,7 +675,7 @@ const CompanyEditForm = defineComponent({
                                                     label={__('global.street')}
                                                     class={[
                                                         'CompanyEditForm__address__part',
-                                                        `CompanyEditForm__address__part--street`,
+                                                        'CompanyEditForm__address__part--street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.street}
@@ -408,7 +693,7 @@ const CompanyEditForm = defineComponent({
                                                     label={__('global.additional-street')}
                                                     class={[
                                                         'CompanyEditForm__address__part',
-                                                        `CompanyEditForm__address__part--additional-street`,
+                                                        'CompanyEditForm__address__part--additional-street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.additional_street}
@@ -506,7 +791,7 @@ const CompanyEditForm = defineComponent({
                                         : undefined
                                 )}
                                 value={usesCustomInvoiceIdentifier}
-                                onChange={handleChangeCustomizeInvoiceRoutingIdentifier}
+                                onChange={handleChangeCustomizeInvoiceIdentifier}
                             />
                         )}
                         {(!canInferDefaultInvoiceIdentifier || usesCustomInvoiceIdentifier) && (

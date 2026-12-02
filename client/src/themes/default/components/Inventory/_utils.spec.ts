@@ -23,6 +23,7 @@ describe('Inventory Utils', () => {
                         category_id: material.category_id,
                         sub_category_id: material.sub_category_id,
                         tags: material.tags,
+                        properties: material.properties,
                         park_id: material.park_id,
                         awaitedQuantity: quantity,
                     };

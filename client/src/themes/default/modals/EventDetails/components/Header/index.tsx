@@ -17,6 +17,7 @@ import { ScreenSize, getScreenSize, observeScreenSize } from '@/utils/screenSize
 
 import type { PropType, Raw } from 'vue';
 import type { EventDetails } from '@/stores/api/events';
+import type { Session } from '@/stores/api/session';
 
 const isNarrowScreen = (size: ScreenSize): boolean => (
     size === ScreenSize.MOBILE || size === ScreenSize.TABLET
@@ -137,6 +138,7 @@ const EventDetailsHeader = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 
@@ -239,11 +241,21 @@ const EventDetailsHeader = defineComponent({
         },
 
         isRemovable(): boolean {
-            return (
-                this.isTeamMember &&
-                !this.isConfirmed &&
-                !this.isReturnInventoryDone
-            );
+            if (
+                !this.isTeamMember ||
+                this.isConfirmed ||
+                this.isReturnInventoryDone
+            ) {
+                return false;
+            }
+
+            // - Le groupe "scheduling" ne peut supprimer que les événements dont il est l'auteur.
+            if (!this.$store.getters['auth/is'](Group.SCHEDULING)) {
+                return true;
+            }
+
+            const currentUser: Session = this.$store.state.auth.user;
+            return this.event.author?.id === currentUser.id;
         },
 
         isDuplicable(): boolean {
@@ -350,7 +362,7 @@ const EventDetailsHeader = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('global.@event.confirm-delete'),
-                confirmButtonText: __('global.yes-delete'),
+                action: __('global.yes-delete'),
             });
             if (!isConfirmed) {
                 return;

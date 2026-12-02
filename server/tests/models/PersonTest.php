@@ -51,6 +51,11 @@ final class PersonTest extends TestCase
         $results = Person::search('Garcia Jean')->get();
         $this->assertCount(1, $results);
         $this->assertEquals(['Jean Garcia'], $results->pluck('full_name')->all());
+
+        // - Recherche avec le numéro de téléphone.
+        $results = Person::search('06 45 69')->get();
+        $this->assertCount(1, $results);
+        $this->assertEquals(['Jean Garcia'], $results->pluck('full_name')->all());
     }
 
     public function testEditNormalizePhone(): void

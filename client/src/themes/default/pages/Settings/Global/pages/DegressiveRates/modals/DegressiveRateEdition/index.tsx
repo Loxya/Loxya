@@ -32,7 +32,7 @@ type DegressiveRateEdit = Simplify<(
 )>;
 
 type Props = {
-    /** Le tarif dégressif à éditer. */
+    /** Le tarif dégressif à modifier. */
     degressiveRate?: DegressiveRate,
 
     /**

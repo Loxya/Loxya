@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import config from '@/globals/config';
 import Fragment from '@/components/Fragment';
@@ -85,7 +85,7 @@ const Totals = defineComponent({
         totalTaxes(): Decimal {
             const { is_billable: isBillable } = this.booking;
             if (!isBillable) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             const {
@@ -94,7 +94,7 @@ const Totals = defineComponent({
             } = this.booking;
 
             if (globalTaxRegime !== null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return totalTaxes!.reduce(
@@ -104,8 +104,39 @@ const Totals = defineComponent({
                     }
                     return total.plus(tax.total);
                 },
-                new Decimal(0),
+                Decimal.zero(),
             );
+        },
+
+        hasGlobalDiscount(): boolean {
+            const { is_billable: isBillable } = this.booking;
+            if (!isBillable) {
+                return false;
+            }
+
+            const { global_discount_rate: globalDiscountRate } = this.booking;
+            return !globalDiscountRate.isZero();
+        },
+
+        totalDeductions(): Decimal {
+            const { is_billable: isBillable } = this.booking;
+            if (!isBillable) {
+                return Decimal.zero();
+            }
+
+            const {
+                total_without_global_discount: totalWithoutGlobalDiscount,
+                global_discount_base: globalDiscountBase,
+            } = this.booking;
+            return totalWithoutGlobalDiscount!.minus(globalDiscountBase!);
+        },
+
+        hasDeductions(): boolean {
+            const { is_billable: isBillable } = this.booking;
+            if (!isBillable) {
+                return false;
+            }
+            return !this.totalDeductions.isZero();
         },
 
         showDetailedTotals(): boolean {
@@ -118,16 +149,6 @@ const Totals = defineComponent({
                 this.booking.global_tax_regime === null &&
                 (this.booking.total_taxes ?? []).length > 0
             );
-        },
-
-        hasGlobalDiscount(): boolean {
-            const { is_billable: isBillable } = this.booking;
-            if (!isBillable) {
-                return false;
-            }
-
-            const { global_discount_rate: globalDiscountRate } = this.booking;
-            return !globalDiscountRate.isZero();
         },
 
         materialsCount(): number {
@@ -146,9 +167,11 @@ const Totals = defineComponent({
             duration,
             withWeight,
             withDuration,
+            hasDeductions,
             isSimpleVatSystem,
             showDetailedTotals,
             hasGlobalDiscount,
+            totalDeductions,
             withReplacementAmount,
         } = this;
         const {
@@ -202,6 +225,7 @@ const Totals = defineComponent({
             global_discount_rate: globalDiscountRate,
             total_global_discount: totalGlobalDiscount,
             total_without_global_discount: totalWithoutGlobalDiscount,
+            global_discount_base: globalDiscountBase,
             total_without_taxes: totalWithoutTaxes,
             total_taxes: taxes,
             total_with_taxes: totalWithTaxes,
@@ -219,14 +243,23 @@ const Totals = defineComponent({
                             ]}
                         >
                             <div class="Totals__billing__line__title">
-                                {__(hasGlobalDiscount ? 'subtotal' : 'total-without-taxes')}
+                                {__((() => {
+                                    if (!hasGlobalDiscount) {
+                                        return 'total-without-taxes';
+                                    }
+                                    return hasDeductions ? 'subtotal-without-deductions' : 'subtotal';
+                                })())}
                             </div>
                             <div class="Totals__billing__line__price">
-                                {(
-                                    hasGlobalDiscount
-                                        ? formatAmount(totalWithoutGlobalDiscount, currency)
-                                        : formatAmount(totalWithoutTaxes, currency)
-                                )}
+                                {(() => {
+                                    if (!hasGlobalDiscount) {
+                                        return formatAmount(totalWithoutTaxes, currency);
+                                    }
+                                    return formatAmount(
+                                        hasDeductions ? globalDiscountBase! : totalWithoutGlobalDiscount!,
+                                        currency,
+                                    );
+                                })()}
                             </div>
                         </div>
                     )}
@@ -240,6 +273,16 @@ const Totals = defineComponent({
                                     -{formatAmount(totalGlobalDiscount, currency)}
                                 </div>
                             </div>
+                            {hasDeductions && (
+                                <div class="Totals__billing__line">
+                                    <div class="Totals__billing__line__title">
+                                        {__('other-deductions')}
+                                    </div>
+                                    <div class="Totals__billing__line__price">
+                                        {formatAmount(totalDeductions, currency)}
+                                    </div>
+                                </div>
+                            )}
                             {showDetailedTotals && (
                                 <div class="Totals__billing__line Totals__billing__line--grand-total">
                                     <div class="Totals__billing__line__title">

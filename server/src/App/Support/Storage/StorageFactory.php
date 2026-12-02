@@ -35,6 +35,9 @@ class StorageFactory
      * - `directory_visibility`: La visibilité par défaut des dossiers (défaut: `private`).
      * - `permissions`: Les permissions CHMOD à appliquer aux fichiers / dossiers publics / privés.
      *   {@see https://flysystem.thephpleague.com/docs/usage/unix-visibility/}
+     * - `allow_relative_path_traversal`: Autorise-t-on les chemins contenant `..` tant qu'ils restent
+     *                                    dans le dossier racine ? Si `false`, tout chemin contenant
+     *                                    `..` lève une exception. (défaut: `true`)
      *
      * @param array $config Les options à appliquer au driver.
      *                      Voir "Options disponibles" ci-dessus.
@@ -91,6 +94,9 @@ class StorageFactory
      * - `useRawListOptions`: Doit-on permettre d'utiliser des options avec la méthode `ftpRawlist` ?
      *                        Par exemple: `ftpRawlist('-a', '/my/path')`
      *                        (défaut: Uniquement si le serveur le permet)
+     * - `allow_relative_path_traversal`: Autorise-t-on les chemins contenant `..` tant qu'ils restent
+     *                                    dans le dossier racine ? Si `false`, tout chemin contenant
+     *                                    `..` lève une exception. (défaut: `true`)
      *
      * @param array $config Les options à appliquer au driver.
      *                      Voir "Options disponibles" ci-dessus.
@@ -123,12 +129,22 @@ class StorageFactory
      * - `useAgent`: Doit-on utiliser un agent SSH pour l'authentification ? (défaut: `false`)
      * - `timeout`: Délai de connexion après lequel une exception est levée. (défaut: 10)
      * - `maxTries`: Nom de tentative de connexion avant de lever une exception. (défaut: 4)
-     * - `hostFingerprint`: L'emprunte attendue du serveur distant, si l'empreinte renvoyée
-     *                      ne correspond pas, une exception sera levée. (défaut: `null`)
+     * - `hostFingerprint`: L'empreinte attendue du serveur distant (ou une liste d'empreintes
+     *                      acceptées). Si l'empreinte renvoyée ne correspond à aucune, une
+     *                      exception sera levée. Formats acceptés : hexadécimal (avec ou sans `:`)
+     *                      ou base64, en MD5, SHA-1, SHA-256 ou SHA-512, éventuellement préfixé
+     *                      par l'algorithme (e.g. `sha256:...`). (défaut: `null`)
      * - `preferredAlgorithms`: Un tableau contenant les algorithmes de connexion à utiliser.
      *                          (@see https://phpseclib.com/docs/connect#using-a-custom-cipher-suite)
+     * - `disableStatCache`: Doit-on désactiver le cache des informations de fichiers (taille,
+     *                       date de modification, ...) de la connexion ? (défaut: `true`)
+     * - `disconnectOnDestruct`: Doit-on fermer la connexion au serveur lorsque le gestionnaire
+     *                           de stockage est détruit ? (défaut: `false`)
      * - `permissions`: Les permissions CHMOD à appliquer aux fichiers / dossiers publics / privés.
      *                  {@see https://flysystem.thephpleague.com/docs/usage/unix-visibility/}
+     * - `allow_relative_path_traversal`: Autorise-t-on les chemins contenant `..` tant qu'ils restent
+     *                                    dans le dossier racine ? Si `false`, tout chemin contenant
+     *                                    `..` lève une exception. (défaut: `true`)
      *
      * @param array $config Les options à appliquer au driver.
      *                      Voir "Options disponibles" ci-dessus.
@@ -143,7 +159,12 @@ class StorageFactory
             $config['permissions'] ?? [],
         );
 
-        $adapter = new SftpAdapter($provider, $root, $visibility);
+        $adapter = new SftpAdapter(
+            $provider,
+            $root,
+            $visibility,
+            disconnectOnDestruct: $config['disconnectOnDestruct'] ?? false,
+        );
         return static::createStorage($adapter, $config);
     }
 
@@ -176,6 +197,9 @@ class StorageFactory
      * - `metadataFields`: Les métadonnées à récupérer pour chaque fichier.
      *                     (défaut: `Metadata`, `StorageClass`, `ETag` et `VersionId`)
      * - `multipartUploadOptions`: Les éventuelles options d'upload multi-part à transmettre à AWS (défaut: Toutes).
+     * - `allow_relative_path_traversal`: Autorise-t-on les chemins contenant `..` tant qu'ils restent
+     *                                    dans le dossier racine ? Si `false`, tout chemin contenant
+     *                                    `..` lève une exception. (défaut: `true`)
      * - ... d'autres options bas-niveaux propres à AWS sont aussi utilisables pour la connexion.
      *       Voir {@see https://docs.aws.amazon.com/sdk-for-php/v3/developer-guide/guide_configuration.html}
      *
@@ -230,7 +254,11 @@ class StorageFactory
      */
     protected static function createStorage(FlysystemAdapter $adapter, array $config): Storage
     {
-        $flysystemConfig = Arr::only($config, ['directory_visibility', 'visibility']);
+        $flysystemConfig = Arr::only($config, [
+            'directory_visibility',
+            'visibility',
+            'allow_relative_path_traversal',
+        ]);
         return new Storage(new Flysystem($adapter, $flysystemConfig));
     }
 }

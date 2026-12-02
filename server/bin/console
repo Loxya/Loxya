@@ -6,7 +6,7 @@ use Loxya\Config\Config;
 use Loxya\Console\App;
 use Symfony\Component\Console\Input\ArgvInput;
 
-if (!in_array(PHP_SAPI, ['cli', 'phpdbg', 'embed'], true)) {
+if (!in_array(strtolower(PHP_SAPI), ['cli', 'phpdbg', 'embed'], true)) {
     echo 'Caution: The console must only be used with the CLI version of PHP.' . PHP_EOL;
 }
 

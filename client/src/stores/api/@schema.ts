@@ -1,9 +1,9 @@
 import { z } from '@/utils/validation';
 
-import type { ZodTypeAny } from 'zod';
+import type { ZodType } from 'zod';
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-export const withPaginationEnvelope = <T extends ZodTypeAny>(dataSchema: T) => (
+export const withPaginationEnvelope = <T extends ZodType>(dataSchema: T) => (
     z.object({
         data: dataSchema.array(),
         pagination: z.object({
@@ -18,7 +18,7 @@ export const withPaginationEnvelope = <T extends ZodTypeAny>(dataSchema: T) => (
 );
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
-export const withCountedEnvelope = <T extends ZodTypeAny>(dataSchema: T) => (
+export const withCountedEnvelope = <T extends ZodType>(dataSchema: T) => (
     z.object({
         data: dataSchema.array(),
         count: z.number().nonnegative(),

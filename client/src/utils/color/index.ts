@@ -142,7 +142,7 @@ class Color {
      * @returns `true` si la couleur est valide, `false` sinon.
      */
     public static isValid(color: unknown): color is RawColor | Color {
-        if (color instanceof Color) {
+        if (color instanceof this) {
             return true;
         }
         return parseColor(color) !== null;

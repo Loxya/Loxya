@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\EventMaterial;
 use Loxya\Models\Material;
+use Loxya\Models\User;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeFr;
 
@@ -69,11 +71,16 @@ final class BookingMaterialsTest extends ApiTestCase
             'quantity_returned' => 2,
             'quantity_returned_broken' => 1,
             'departure_comment' => null,
-            'material' => array_merge(
-                MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+            'material' => array_replace_recursive(
+                MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT),
                 [
                     'degressive_rate' => '3.25',
                     'rental_price_period' => '162.47',
+                    'available_quantity' => 0,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                    ],
                 ],
             ),
         ];
@@ -156,5 +163,29 @@ final class BookingMaterialsTest extends ApiTestCase
         );
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData($savedEventMaterial);
+    }
+
+    public function testResynchronizeAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - Le groupe "scheduling" ne peut pas resynchroniser les données de facturation.
+        $this->client->put('/api/bookings/event/7/materials/6/resynchronize', [
+            'name',
+            'reference',
+            'unit_replacement_price',
+            'degressive_rate',
+            'unit_price',
+            'taxes',
+        ]);
+        $this->assertStatusCode(StatusCode::STATUS_BAD_REQUEST);
+
+        // - Mais il peut resynchroniser les autres données.
+        $this->client->put('/api/bookings/event/7/materials/6/resynchronize', [
+            'name',
+            'reference',
+            'unit_replacement_price',
+        ]);
+        $this->assertStatusCode(StatusCode::STATUS_OK);
     }
 }

@@ -25,14 +25,14 @@ describe('Technicians Api', () => {
         const period = new Period('2024-01-01', '2024-01-02', true);
 
         it('parse the returned data correctly when paginated', async () => {
-            const paginatedData = withPaginationEnvelope(data.withEvents());
+            const paginatedData = withPaginationEnvelope(data.withAssignments());
 
             jest.spyOn(requester, 'get').mockResolvedValue(paginatedData);
             await expect(apiTechnicians.allWithAssignments({ period })).resolves.toMatchSnapshot();
         });
 
         it('parse the returned data correctly when not paginated', async () => {
-            jest.spyOn(requester, 'get').mockResolvedValue(data.withEvents());
+            jest.spyOn(requester, 'get').mockResolvedValue(data.withAssignments());
             const response = await apiTechnicians.allWithAssignments({ paginated: false, period });
             expect(response).toMatchSnapshot();
         });

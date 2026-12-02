@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests\Observers;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Estimate;
 use Loxya\Models\Event;
 use Loxya\Models\Invoice;

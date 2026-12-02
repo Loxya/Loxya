@@ -9,11 +9,11 @@ use Loxya\Services\I18n\LoaderInterface;
 use Loxya\Support\Arr;
 
 /**
- * I18n class.
+ * I18n.
  *
- * This class is highly based on Dmitry Elfimov <elfimov@gmail.com> work
- * on `Translate` package (https://github.com/delfimov/Translate/). This
- * package is subject to the MIT License whose terms are as follows:
+ * Cette classe est largement basée sur le travail de Dmitry Elfimov <elfimov@gmail.com>
+ * dans le paquet `Translate` (https://github.com/delfimov/Translate/).
+ * Ce paquet est soumis à la licence MIT dont les termes sont les suivants :
  *
  *    Copyright 2017 Dmitry Elfimov
  *
@@ -43,7 +43,7 @@ final class I18n
      * Un tableau regroupant les langues prises en charge avec la
      * région par défaut utilisée pour chacune d'elles.
      */
-    public const AVAILABLE_LANGUAGES = [
+    public const array AVAILABLE_LANGUAGES = [
         'fr' => 'fr-FR',
         'en' => 'en-GB',
     ];
@@ -92,7 +92,7 @@ final class I18n
     public function translate(string|array $key, $args = null, ?string $fallback = null): string
     {
         $keys = !is_array($key) ? [$key] : $key;
-        $existingKey = Arr::first($keys, fn ($key) => $this->loader->has($key));
+        $existingKey = Arr::first($keys, fn (string $key) => $this->loader->has($key));
         if ($existingKey === null) {
             return $fallback ?? current($keys);
         }
@@ -126,7 +126,7 @@ final class I18n
     public function plural(string|array $key, int $count, $args = null, ?string $fallback = null): string
     {
         $keys = !is_array($key) ? [$key] : $key;
-        $existingKey = Arr::first($keys, fn ($key) => $this->loader->has($key));
+        $existingKey = Arr::first($keys, fn (string $key) => $this->loader->has($key));
         if ($existingKey === null) {
             return $fallback ?? current($keys);
         }
@@ -226,9 +226,9 @@ final class I18n
         $rawAcceptLanguages = env('HTTP_ACCEPT_LANGUAGE');
         if (!empty($rawAcceptLanguages)) {
             $acceptLanguages = array_reduce(
-                array_map('trim', explode(',', $rawAcceptLanguages)),
+                array_map(trim(...), explode(',', $rawAcceptLanguages)),
                 static function (array $result, string $tag) {
-                    [$locale, $priority] = array_merge(array_map('trim', explode(';q=', $tag, 2)), [1]);
+                    [$locale, $priority] = array_merge(array_map(trim(...), explode(';q=', $tag, 2)), [1]);
                     $result[$locale] ??= (float) $priority;
                     return $result;
                 },
@@ -439,24 +439,45 @@ final class I18n
             case 'ru':
             case 'sr':
             case 'uk':
-                $index = ((($count % 10 === 1) && ($count % 100 !== 11)) ? 0 : ((($count % 10 >= 2) && ($count % 10 <= 4) && (($count % 100 < 10) || ($count % 100 >= 20))) ? 1 : 2));
+                $index = (match (true) {
+                    ($count % 10 === 1) && ($count % 100 !== 11) => 0,
+                    ($count % 10 >= 2) && ($count % 10 <= 4) && (($count % 100 < 10) || ($count % 100 >= 20)) => 1,
+                    default => 2,
+                });
                 break;
 
             case 'cs':
             case 'sk':
-                $index = $count === 1 ? 0 : ((($count >= 2) && ($count <= 4)) ? 1 : 2);
+                $index = match (true) {
+                    $count === 1 => 0,
+                    ($count >= 2) && ($count <= 4) => 1,
+                    default => 2,
+                };
                 break;
 
             case 'ga':
-                $index = $count === 1 ? 0 : (($count === 2) ? 1 : 2);
+                $index = match ($count) {
+                    1 => 0,
+                    2 => 1,
+                    default => 2,
+                };
                 break;
 
             case 'lt':
-                $index = ((($count % 10 === 1) && ($count % 100 !== 11)) ? 0 : ((($count % 10 >= 2) && (($count % 100 < 10) || ($count % 100 >= 20))) ? 1 : 2));
+                $index = (match (true) {
+                    ($count % 10 === 1) && ($count % 100 !== 11) => 0,
+                    ($count % 10 >= 2) && (($count % 100 < 10) || ($count % 100 >= 20)) => 1,
+                    default => 2,
+                });
                 break;
 
             case 'sl':
-                $index = (($count % 100 === 1) ? 0 : (($count % 100 === 2) ? 1 : ((($count % 100 === 3) || ($count % 100 === 4)) ? 2 : 3)));
+                $index = (match (true) {
+                    $count % 100 === 1 => 0,
+                    $count % 100 === 2 => 1,
+                    ($count % 100 === 3) || ($count % 100 === 4) => 2,
+                    default => 3,
+                });
                 break;
 
             case 'mk':
@@ -464,27 +485,56 @@ final class I18n
                 break;
 
             case 'mt':
-                $index = $count === 1 ? 0 : ((($count === 0) || (($count % 100 > 1) && ($count % 100 < 11))) ? 1 : ((($count % 100 > 10) && ($count % 100 < 20)) ? 2 : 3));
+                $index = match (true) {
+                    $count === 1 => 0,
+                    ($count === 0) || (($count % 100 > 1) && ($count % 100 < 11)) => 1,
+                    ($count % 100 > 10) && ($count % 100 < 20) => 2,
+                    default => 3,
+                };
                 break;
 
             case 'lv':
-                $index = $count === 0 ? 0 : ((($count % 10 === 1) && ($count % 100 !== 11)) ? 1 : 2);
+                $index = match (true) {
+                    $count === 0 => 0,
+                    ($count % 10 === 1) && ($count % 100 !== 11) => 1,
+                    default => 2,
+                };
                 break;
 
             case 'pl':
-                $index = $count === 1 ? 0 : ((($count % 10 >= 2) && ($count % 10 <= 4) && (($count % 100 < 12) || ($count % 100 > 14))) ? 1 : 2);
+                $index = match (true) {
+                    $count === 1 => 0,
+                    ($count % 10 >= 2) && ($count % 10 <= 4) && (($count % 100 < 12) || ($count % 100 > 14)) => 1,
+                    default => 2,
+                };
                 break;
 
             case 'cy':
-                $index = $count === 1 ? 0 : (($count === 2) ? 1 : ((($count === 8) || ($count === 11)) ? 2 : 3));
+                $index = match (true) {
+                    $count === 1 => 0,
+                    $count === 2 => 1,
+                    ($count === 8) || ($count === 11) => 2,
+                    default => 3,
+                };
                 break;
 
             case 'ro':
-                $index = $count === 1 ? 0 : ((($count === 0) || (($count % 100 > 0) && ($count % 100 < 20))) ? 1 : 2);
+                $index = match (true) {
+                    $count === 1 => 0,
+                    ($count === 0) || (($count % 100 > 0) && ($count % 100 < 20)) => 1,
+                    default => 2,
+                };
                 break;
 
             case 'ar':
-                $index = $count === 0 ? 0 : ($count === 1 ? 1 : ($count === 2 ? 2 : ((($count >= 3) && ($count <= 10)) ? 3 : ((($count >= 11) && ($count <= 99)) ? 4 : 5 ))));
+                $index = match (true) {
+                    $count === 0 => 0,
+                    $count === 1 => 1,
+                    $count === 2 => 2,
+                    ($count >= 3) && ($count <= 10) => 3,
+                    ($count >= 11) && ($count <= 99) => 4,
+                    default => 5,
+                };
                 break;
 
             default:

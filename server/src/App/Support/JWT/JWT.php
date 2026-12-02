@@ -12,7 +12,7 @@ final class JWT extends JWTCore
      *
      * @param \DateTimeInterface|null $testNow La date de test à fixer, ou `null` pour la réinitialiser.
      */
-    public static function setTestNow(\DateTimeInterface|null $testNow = null)
+    public static function setTestNow(\DateTimeInterface|null $testNow = null): void
     {
         static::$timestamp = $testNow?->getTimestamp();
     }

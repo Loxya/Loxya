@@ -1,6 +1,7 @@
 [
     {
         "id": 1,
+        "uuid": "e0000001-0000-4000-8000-000000000001",
         "estimate_id": 1,
         "is_service": true,
         "description": "Nettoyage post-événement",
@@ -18,6 +19,7 @@
     },
     {
         "id": 2,
+        "uuid": "e0000002-0000-4000-8000-000000000002",
         "estimate_id": 3,
         "is_service": true,
         "description": "Ajustement commercial",
@@ -35,6 +37,7 @@
     },
     {
         "id": 3,
+        "uuid": "e0000003-0000-4000-8000-000000000003",
         "estimate_id": 4,
         "is_service": true,
         "description": "Repérage technique offert",
@@ -52,6 +55,7 @@
     },
     {
         "id": 4,
+        "uuid": "e0000004-0000-4000-8000-000000000004",
         "estimate_id": 5,
         "is_service": true,
         "description": "Prestation principale",
@@ -69,6 +73,7 @@
     },
     {
         "id": 5,
+        "uuid": "e0000005-0000-4000-8000-000000000005",
         "estimate_id": 5,
         "is_service": true,
         "description": "Remise commerciale",

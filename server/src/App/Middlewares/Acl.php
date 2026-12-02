@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Middlewares;
 
 use Loxya\Config;
+use Loxya\Http\Request;
 use Loxya\Models\Enums\Group;
 use Loxya\Models\User;
 use Loxya\Services\Auth;
@@ -19,7 +20,7 @@ final class Acl implements MiddlewareInterface
 {
     public function process(ServerRequestInterface $request, RequestHandler $handler): ResponseInterface
     {
-        if (!($request instanceof \Loxya\Http\Request)) {
+        if (!($request instanceof Request)) {
             throw new \InvalidArgumentException('Not a Loxya request.');
         }
 

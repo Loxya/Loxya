@@ -8,8 +8,11 @@ const getAdvancedColorRegex = (unit: string, withAlpha: boolean): RegExp => {
     const CSS_INTEGER = '[-\\+]?\\d+%?'; // http://www.w3.org/TR/css3-values/#integers
     const CSS_NUMBER = '[-\\+]?\\d*\\.\\d+%?'; // http://www.w3.org/TR/css3-values/#number-value
 
-    const parts = Array.from({ length: withAlpha ? 4 : 3 })
-        .fill(`((?:${CSS_NUMBER})|(?:${CSS_INTEGER}))`)
+    const parts = Array
+        .from(
+            { length: withAlpha ? 4 : 3 },
+            () => `((?:${CSS_NUMBER})|(?:${CSS_INTEGER}))`,
+        )
         .join('[,|\\s]+');
 
     return new RegExp(`^${unit}[\\s|\\(]+${parts}\\s*\\)?$`);
@@ -49,7 +52,7 @@ const parsePercentage = (rawNumber: unknown): number => {
 
     // - Gérer les erreurs d'arrondi des virgules flottante.
     // @see https://github.com/bgrins/TinyColor/blob/1.6.0/npm/esm/tinycolor.js#L966
-    if (Math.abs(parsedNumber - 100) < 0.000_001) {
+    if (Math.abs(parsedNumber - 100) < 0.000001) {
         return 1;
     }
 

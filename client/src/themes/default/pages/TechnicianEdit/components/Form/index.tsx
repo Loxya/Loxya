@@ -308,7 +308,7 @@ const TechnicianEditForm = defineComponent({
                                                     label={__('street')}
                                                     class={[
                                                         'TechnicianEditForm__address__part',
-                                                        `TechnicianEditForm__address__part--street`,
+                                                        'TechnicianEditForm__address__part--street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.street}
@@ -325,7 +325,7 @@ const TechnicianEditForm = defineComponent({
                                                     label={__('additional-street')}
                                                     class={[
                                                         'TechnicianEditForm__address__part',
-                                                        `TechnicianEditForm__address__part--additional-street`,
+                                                        'TechnicianEditForm__address__part--additional-street',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.additional_street}
@@ -342,7 +342,7 @@ const TechnicianEditForm = defineComponent({
                                                     label={__(`postal-code.${field.type}`)}
                                                     class={[
                                                         'TechnicianEditForm__address__part',
-                                                        `TechnicianEditForm__address__part--postal-code`,
+                                                        'TechnicianEditForm__address__part--postal-code',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.postal_code}
@@ -359,7 +359,7 @@ const TechnicianEditForm = defineComponent({
                                                     label={__(`administrative-area.${field.type}`)}
                                                     class={[
                                                         'TechnicianEditForm__address__part',
-                                                        `TechnicianEditForm__address__part--administrative-area`,
+                                                        'TechnicianEditForm__address__part--administrative-area',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.administrative_area}
@@ -376,7 +376,7 @@ const TechnicianEditForm = defineComponent({
                                                     label={__(`locality.${field.type}`)}
                                                     class={[
                                                         'TechnicianEditForm__address__part',
-                                                        `TechnicianEditForm__address__part--locality`,
+                                                        'TechnicianEditForm__address__part--locality',
                                                     ]}
                                                     autocomplete="off"
                                                     value={data.locality}

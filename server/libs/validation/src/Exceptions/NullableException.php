@@ -13,7 +13,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class NullableException extends ValidationException
 {
-    public const NAMED = 'named';
+    public const string NAMED = 'named';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -26,6 +26,7 @@ final class NullableException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if ($this->getParam('input') || $this->getParam('name')) {

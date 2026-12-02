@@ -7,25 +7,25 @@ use CommerceGuys\Addressing\AddressFormat\AddressField as CoreAddressField;
 use Loxya\Support\Addressing\AddressField;
 
 /** Une adresse. */
-final class Address implements \Stringable
+final readonly class Address implements \Stringable
 {
     /** La première ligne d'adresse (e.g. rue et numéro). */
-    private readonly string|null $addressLine1;
+    private string|null $addressLine1;
 
     /** La seconde ligne d'adresse (e.g. complément d'adresse). */
-    private readonly string|null $addressLine2;
+    private string|null $addressLine2;
 
     /** La zone administrative (état, province, ...). */
-    private readonly string|null $administrativeArea;
+    private string|null $administrativeArea;
 
     /** La localité (ville, district, ...). */
-    private readonly string|null $locality;
+    private string|null $locality;
 
     /** Le code postal. */
-    private readonly string|null $postalCode;
+    private string|null $postalCode;
 
     /** Le pays. */
-    private readonly Country $country;
+    private Country $country;
 
     /**
      * Permet de créer une adresse.

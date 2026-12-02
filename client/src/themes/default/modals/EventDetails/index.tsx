@@ -67,7 +67,7 @@ type Props = {
     onDuplicated?(newEvent: Event): void,
 
     /**
-     * Fonction appelée lorsque l'événement lié à l'id passé a été supprimé.
+     * Fonction appelée lorsque l'événement liée à l'id passé a été supprimé.
      */
     onDeleted?(): void,
 
@@ -146,6 +146,7 @@ const EventDetails = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 
@@ -162,6 +163,11 @@ const EventDetails = defineComponent({
 
         showBilling(): boolean {
             if (!this.event || !this.event.is_billable || !this.hasMaterials) {
+                return false;
+            }
+
+            // - Le groupe "planification" n'a pas accès à la facturation.
+            if (this.$store.getters['auth/is'](Group.SCHEDULING)) {
                 return false;
             }
 

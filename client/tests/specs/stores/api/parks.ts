@@ -3,7 +3,7 @@ import apiParks from '@/stores/api/parks';
 import materials from '@fixtures/materials';
 import { withPaginationEnvelope } from '@fixtures/@utils';
 import data from '@fixtures/parks';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 
 describe('Parks Api', () => {
     describe('all()', () => {

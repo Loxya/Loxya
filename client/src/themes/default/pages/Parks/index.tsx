@@ -309,7 +309,7 @@ const Parks = defineComponent({
                 text: isSoft
                     ? __('page.parks.confirm-delete')
                     : __('page.parks.confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('yes-trash')
                     : __('yes-permanently-delete'),
             });
@@ -336,7 +336,7 @@ const Parks = defineComponent({
 
             const isConfirmed = await confirm({
                 text: __('page.parks.confirm-restore'),
-                confirmButtonText: __('yes-restore'),
+                action: __('yes-restore'),
             });
             if (!isConfirmed) {
                 return;

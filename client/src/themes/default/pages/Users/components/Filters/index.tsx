@@ -15,7 +15,7 @@ export enum TokenType {
 
 export const FiltersSchema = z.strictObject({
     search: z.string().array(),
-    group: z.nativeEnum(Group).nullable(),
+    group: z.enum(Group).nullable(),
 });
 
 export type Filters = SchemaInfer<typeof FiltersSchema>;
@@ -46,7 +46,7 @@ const UsersFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties

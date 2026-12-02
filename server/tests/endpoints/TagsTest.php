@@ -31,7 +31,7 @@ final class TagsTest extends ApiTestCase
             self::data(2),
         ]);
 
-        $this->client->get('/api/tags?deleted=1');
+        $this->client->get('/api/tags', ['deleted' => true]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([]);
     }

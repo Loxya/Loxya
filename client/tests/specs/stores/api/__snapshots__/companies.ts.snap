@@ -9,10 +9,14 @@ exports[`Companies Api all() parse the returned data correctly 1`] = `
 Bâtiment D
 74000 Annecy",
       "administrative_area": null,
+      "association_identifier": null,
       "country": /* Country Instance => */ "FR",
       "id": 1,
       "invoice_identifier": "0225:123456789_LOCATION",
+      "is_association": false,
       "is_public_entity": false,
+      "is_unregistered": false,
+      "is_vat_exempted": false,
       "legal_name": "Testing, Inc",
       "locality": "Annecy",
       "note": "Anciennement Machin, Inc.",
@@ -28,10 +32,14 @@ Bâtiment D
       "address": "Rue de Cornavin, 1
 1000 Lausanne",
       "administrative_area": null,
+      "association_identifier": null,
       "country": /* Country Instance => */ "CH",
       "id": 2,
       "invoice_identifier": null,
+      "is_association": false,
       "is_public_entity": false,
+      "is_unregistered": false,
+      "is_vat_exempted": false,
       "legal_name": "Obscure",
       "locality": "1000",
       "note": null,
@@ -42,12 +50,35 @@ Bâtiment D
       "street": "Rue de Cornavin, 1",
       "vat_number": "CHE-123.456.789 TVA",
     },
+    {
+      "additional_street": null,
+      "address": "3 rue des Bénévoles
+75011 Paris",
+      "administrative_area": null,
+      "association_identifier": "W751234567",
+      "country": /* Country Instance => */ "FR",
+      "id": 3,
+      "invoice_identifier": null,
+      "is_association": true,
+      "is_public_entity": false,
+      "is_unregistered": true,
+      "is_vat_exempted": true,
+      "legal_name": "Les Amis du Patrimoine",
+      "locality": "Paris",
+      "note": null,
+      "phone": null,
+      "postal_code": "75011",
+      "registration_id": null,
+      "service_code": null,
+      "street": "3 rue des Bénévoles",
+      "vat_number": null,
+    },
   ],
   "pagination": {
     "currentPage": 1,
-    "perPage": 2,
+    "perPage": 3,
     "total": {
-      "items": 2,
+      "items": 3,
       "pages": 1,
     },
   },
@@ -61,10 +92,14 @@ exports[`Companies Api create() parse the returned data correctly (with #1) 1`] 
 Bâtiment D
 74000 Annecy",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "FR",
   "id": 1,
   "invoice_identifier": "0225:123456789_LOCATION",
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Testing, Inc",
   "locality": "Annecy",
   "note": "Anciennement Machin, Inc.",
@@ -83,10 +118,14 @@ exports[`Companies Api create() parse the returned data correctly (with #2) 1`] 
   "address": "Rue de Cornavin, 1
 1000 Lausanne",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "CH",
   "id": 2,
   "invoice_identifier": null,
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Obscure",
   "locality": "1000",
   "note": null,
@@ -99,6 +138,32 @@ exports[`Companies Api create() parse the returned data correctly (with #2) 1`] 
 }
 `;
 
+exports[`Companies Api create() parse the returned data correctly (with #3) 1`] = `
+{
+  "additional_street": null,
+  "address": "3 rue des Bénévoles
+75011 Paris",
+  "administrative_area": null,
+  "association_identifier": "W751234567",
+  "country": /* Country Instance => */ "FR",
+  "id": 3,
+  "invoice_identifier": null,
+  "is_association": true,
+  "is_public_entity": false,
+  "is_unregistered": true,
+  "is_vat_exempted": true,
+  "legal_name": "Les Amis du Patrimoine",
+  "locality": "Paris",
+  "note": null,
+  "phone": null,
+  "postal_code": "75011",
+  "registration_id": null,
+  "service_code": null,
+  "street": "3 rue des Bénévoles",
+  "vat_number": null,
+}
+`;
+
 exports[`Companies Api one() parse the returned data correctly (with #1) 1`] = `
 {
   "additional_street": "Bâtiment D",
@@ -106,10 +171,14 @@ exports[`Companies Api one() parse the returned data correctly (with #1) 1`] = `
 Bâtiment D
 74000 Annecy",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "FR",
   "id": 1,
   "invoice_identifier": "0225:123456789_LOCATION",
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Testing, Inc",
   "locality": "Annecy",
   "note": "Anciennement Machin, Inc.",
@@ -128,10 +197,14 @@ exports[`Companies Api one() parse the returned data correctly (with #2) 1`] = `
   "address": "Rue de Cornavin, 1
 1000 Lausanne",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "CH",
   "id": 2,
   "invoice_identifier": null,
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Obscure",
   "locality": "1000",
   "note": null,
@@ -144,6 +217,32 @@ exports[`Companies Api one() parse the returned data correctly (with #2) 1`] = `
 }
 `;
 
+exports[`Companies Api one() parse the returned data correctly (with #3) 1`] = `
+{
+  "additional_street": null,
+  "address": "3 rue des Bénévoles
+75011 Paris",
+  "administrative_area": null,
+  "association_identifier": "W751234567",
+  "country": /* Country Instance => */ "FR",
+  "id": 3,
+  "invoice_identifier": null,
+  "is_association": true,
+  "is_public_entity": false,
+  "is_unregistered": true,
+  "is_vat_exempted": true,
+  "legal_name": "Les Amis du Patrimoine",
+  "locality": "Paris",
+  "note": null,
+  "phone": null,
+  "postal_code": "75011",
+  "registration_id": null,
+  "service_code": null,
+  "street": "3 rue des Bénévoles",
+  "vat_number": null,
+}
+`;
+
 exports[`Companies Api update() parse the returned data correctly (with #1) 1`] = `
 {
   "additional_street": "Bâtiment D",
@@ -151,10 +250,14 @@ exports[`Companies Api update() parse the returned data correctly (with #1) 1`] 
 Bâtiment D
 74000 Annecy",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "FR",
   "id": 1,
   "invoice_identifier": "0225:123456789_LOCATION",
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Testing, Inc",
   "locality": "Annecy",
   "note": "Anciennement Machin, Inc.",
@@ -173,10 +276,14 @@ exports[`Companies Api update() parse the returned data correctly (with #2) 1`] 
   "address": "Rue de Cornavin, 1
 1000 Lausanne",
   "administrative_area": null,
+  "association_identifier": null,
   "country": /* Country Instance => */ "CH",
   "id": 2,
   "invoice_identifier": null,
+  "is_association": false,
   "is_public_entity": false,
+  "is_unregistered": false,
+  "is_vat_exempted": false,
   "legal_name": "Obscure",
   "locality": "1000",
   "note": null,
@@ -186,5 +293,31 @@ exports[`Companies Api update() parse the returned data correctly (with #2) 1`] 
   "service_code": null,
   "street": "Rue de Cornavin, 1",
   "vat_number": "CHE-123.456.789 TVA",
+}
+`;
+
+exports[`Companies Api update() parse the returned data correctly (with #3) 1`] = `
+{
+  "additional_street": null,
+  "address": "3 rue des Bénévoles
+75011 Paris",
+  "administrative_area": null,
+  "association_identifier": "W751234567",
+  "country": /* Country Instance => */ "FR",
+  "id": 3,
+  "invoice_identifier": null,
+  "is_association": true,
+  "is_public_entity": false,
+  "is_unregistered": true,
+  "is_vat_exempted": true,
+  "legal_name": "Les Amis du Patrimoine",
+  "locality": "Paris",
+  "note": null,
+  "phone": null,
+  "postal_code": "75011",
+  "registration_id": null,
+  "service_code": null,
+  "street": "3 rue des Bénévoles",
+  "vat_number": null,
 }
 `;

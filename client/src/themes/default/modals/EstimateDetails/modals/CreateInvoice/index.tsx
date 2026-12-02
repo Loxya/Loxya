@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import { confirm } from '@/utils/alert';
 import { defineComponent, markRaw } from 'vue';
@@ -7,10 +7,11 @@ import { RequestError } from '@/globals/requester';
 import { ApiErrorCode } from '@/stores/api/@codes';
 import formatAmount from '@/utils/formatAmount';
 import apiEstimates from '@/stores/api/estimates';
+import Button from '@/themes/default/components/Button';
 import SwitchHero from '@/themes/default/components/SwitchHero';
 import FormField from '@/themes/default/components/FormField';
 import { VerticalFormKey } from '@/themes/default/components/@constants';
-import Button from '@/themes/default/components/Button';
+import InvoiceTransmissionMode from '@/globals/config/@enums/invoice-transmission-mode';
 
 import type Day from '@/utils/day';
 import type { PropType, Raw } from 'vue';
@@ -115,7 +116,7 @@ const EstimateCreateInvoiceModal = defineComponent({
                         ? carry.minus(invoice.total_with_taxes)
                         : carry.plus(invoice.total_with_taxes)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
             return estimate.total_with_taxes.minus(billedTotal);
         },
@@ -129,7 +130,7 @@ const EstimateCreateInvoiceModal = defineComponent({
             }
 
             // - Pas d'acompte pour un devis à zéro ou négatif.
-            if (estimate.total_with_taxes.lessThanOrEqualTo(0)) {
+            if (estimate.total_with_taxes.isLessThanOrEqualTo(0)) {
                 return false;
             }
 
@@ -139,7 +140,7 @@ const EstimateCreateInvoiceModal = defineComponent({
             }
 
             // - Pas d'acompte s'il ne reste rien à facturer.
-            return remainingAmount.greaterThan(0);
+            return remainingAmount.isGreaterThan(0);
         },
 
         hasPrepayments(): boolean {
@@ -153,11 +154,12 @@ const EstimateCreateInvoiceModal = defineComponent({
 
             const total = estimate.total_with_taxes;
             if (total.isZero()) {
-                return new Decimal(100);
+                return Decimal.of(100);
             }
 
-            const percentage = remainingAmount.dividedBy(total).times(100)
-                .toDecimalPlaces(4, Decimal.ROUND_DOWN);
+            const percentage = remainingAmount
+                .multipliedBy(100)
+                .dividedBy(total, 4, RoundingMode.DOWN);
 
             return Decimal.min(percentage, 100);
         },
@@ -166,7 +168,7 @@ const EstimateCreateInvoiceModal = defineComponent({
             if (this.type !== InvoiceType.PREPAYMENT) {
                 return null;
             }
-            return this.data.amount ?? new Decimal(0);
+            return this.data.amount ?? Decimal.zero();
         },
 
         typeChoices(): Choices | null {
@@ -249,8 +251,8 @@ const EstimateCreateInvoiceModal = defineComponent({
                 return;
             }
 
-            const amount = new Decimal(rawValue)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            const amount = Decimal.of(rawValue)
+                .toScale(2, RoundingMode.HALF_UP);
 
             this.data.amount = markRaw(
                 Decimal.min(Decimal.max(amount, 0), this.remainingAmount),
@@ -258,11 +260,11 @@ const EstimateCreateInvoiceModal = defineComponent({
 
             const total = this.estimate.total_with_taxes;
             this.percentage = total.isZero()
-                ? markRaw(new Decimal(0))
+                ? markRaw(Decimal.zero())
                 : markRaw(
                     amount
-                        .dividedBy(total).times(100)
-                        .toDecimalPlaces(4, Decimal.ROUND_DOWN),
+                        .multipliedBy(100)
+                        .dividedBy(total, 4, RoundingMode.DOWN),
                 );
         },
 
@@ -277,8 +279,8 @@ const EstimateCreateInvoiceModal = defineComponent({
                 rawValue = '0';
             }
 
-            const amount = new Decimal(rawValue)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+            const amount = Decimal.of(rawValue)
+                .toScale(2, RoundingMode.HALF_UP);
 
             this.data.amount = markRaw(
                 Decimal.min(Decimal.max(amount, 0), this.remainingAmount),
@@ -286,11 +288,11 @@ const EstimateCreateInvoiceModal = defineComponent({
 
             const total = this.estimate.total_with_taxes;
             this.percentage = total.isZero()
-                ? markRaw(new Decimal(0))
+                ? markRaw(Decimal.zero())
                 : markRaw(
                     amount
-                        .dividedBy(total).times(100)
-                        .toDecimalPlaces(4, Decimal.ROUND_DOWN),
+                        .multipliedBy(100)
+                        .dividedBy(total, 4, RoundingMode.DOWN),
                 );
         },
 
@@ -307,13 +309,12 @@ const EstimateCreateInvoiceModal = defineComponent({
             }
 
             const percentage = Decimal.min(
-                Decimal.max(new Decimal(rawValue), 0),
+                Decimal.max(Decimal.of(rawValue), 0),
                 this.maxPrepaymentPercentage,
             );
             const amount = this.estimate.total_with_taxes
-                .times(percentage)
-                .dividedBy(100)
-                .toDecimalPlaces(2);
+                .multipliedBy(percentage)
+                .dividedBy(100, 2, RoundingMode.HALF_UP);
 
             this.data.amount = markRaw(
                 Decimal.min(Decimal.max(amount, 0), this.remainingAmount),
@@ -332,15 +333,14 @@ const EstimateCreateInvoiceModal = defineComponent({
             }
 
             const percentage = Decimal.min(
-                Decimal.max(new Decimal(rawValue), 0),
+                Decimal.max(Decimal.of(rawValue), 0),
                 this.maxPrepaymentPercentage,
             );
             this.percentage = markRaw(percentage);
 
             const amount = this.estimate.total_with_taxes
-                .times(percentage)
-                .dividedBy(100)
-                .toDecimalPlaces(2);
+                .multipliedBy(percentage)
+                .dividedBy(100, 2, RoundingMode.HALF_UP);
 
             this.data.amount = markRaw(
                 Decimal.min(Decimal.max(amount, 0), this.remainingAmount),
@@ -364,8 +364,8 @@ const EstimateCreateInvoiceModal = defineComponent({
                 if (type === InvoiceType.PREPAYMENT) {
                     // - Si le montant est plus grand ou égal au reste à facturer,
                     //   on génère une facture de solde plutôt qu'un acompte.
-                    amount = !rawData.amount?.greaterThanOrEqualTo(remainingAmount)
-                        ? new Decimal(rawData.amount ?? 0)
+                    amount = !rawData.amount?.isGreaterThanOrEqualTo(remainingAmount)
+                        ? Decimal.of(rawData.amount ?? 0)
                         : undefined;
                 }
 
@@ -382,12 +382,25 @@ const EstimateCreateInvoiceModal = defineComponent({
             //   directement finalisées : le devis a déjà servi de "brouillon".
             //   On en informe l'utilisateur et on lui demande confirmation avant de continuer.
             const isPrepayment = data.amount !== undefined;
+            const willTransmit = (
+                estimate.will_report_invoice &&
+                config.organization.isAuthenticated &&
+                config.invoices.transmissionMode === InvoiceTransmissionMode.AUTO
+            );
             const isConfirmed = await confirm({
                 type: 'warning',
-                text: (
-                    isPrepayment
-                        ? __('confirm-no-draft.prepayment')
-                        : __('confirm-no-draft.balance')
+                text: __(
+                    (() => {
+                        if (willTransmit) {
+                            return isPrepayment
+                                ? `confirm-no-draft.prepayment.with-transmission`
+                                : `confirm-no-draft.balance.with-transmission`;
+                        }
+
+                        return isPrepayment
+                            ? `confirm-no-draft.prepayment.without-transmission`
+                            : `confirm-no-draft.balance.without-transmission`;
+                    })(),
                 ),
             });
             if (!isConfirmed) {

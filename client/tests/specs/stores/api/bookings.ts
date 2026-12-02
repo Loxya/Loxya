@@ -56,4 +56,12 @@ describe('Bookings Api', () => {
             await expect(apiBookings.resynchronizeMaterial(datum.entity, datum.id, 2, ['name', 'reference'])).resolves.toMatchSnapshot();
         });
     });
+
+    describe('resynchronizeExtra()', () => {
+        it('parse the returned data correctly', async () => {
+            const datum = data.default(2);
+            jest.spyOn(requester, 'put').mockResolvedValue(datum.extras[0]);
+            await expect(apiBookings.resynchronizeExtra(datum.entity, datum.id, 'b7d3ba9f-d61f-49ff-b2fe-41ed956713fa', ['taxes'])).resolves.toMatchSnapshot();
+        });
+    });
 });

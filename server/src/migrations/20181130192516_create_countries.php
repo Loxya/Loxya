@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Phinx\Migration\AbstractMigration;
 
 final class CreateCountries extends AbstractMigration
@@ -28,7 +29,7 @@ final class CreateCountries extends AbstractMigration
         // - Données
         //
 
-        $now = date('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
         $data = array_map(
             static fn ($country) => array_replace($country, [
                 'name' => $country['name']['fr'],

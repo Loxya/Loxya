@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Invoicing;
 
+use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeEu;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
 
@@ -41,32 +42,25 @@ enum TaxRegime: string
 
     public function isStandard(): bool
     {
-        $list = [
+        return Arr::in($this, [
             self::STANDARD,
             self::ZERO_RATED,
-        ];
-
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $list, true);
+        ]);
     }
 
     public function isExempt(): bool
     {
-        $list = [
+        return Arr::in($this, [
             self::REVERSE_CHARGE,
             self::REVERSE_CHARGE_SUPPLY,
             self::EXPORT,
             self::EXEMPTED,
             self::OUT_OF_SCOPE,
-        ];
-
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $list, true);
+        ]);
     }
 
     public function getDefaultExemptionCode(): VatExemptionCodeInterface|null
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::OUT_OF_SCOPE => VatExemptionCodeEu::VATEX_EU_O,
             self::REVERSE_CHARGE => VatExemptionCodeEu::VATEX_EU_AE,
@@ -78,7 +72,6 @@ enum TaxRegime: string
 
     public function withExemptionCode(VatExemptionCodeInterface|null $exemptionCode): StrictTaxRegime|TaxRegime
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return $exemptionCode === null ? $this : new StrictTaxRegime($this, $exemptionCode);
     }
 }

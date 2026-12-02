@@ -23,7 +23,7 @@ final class AddBookingListTypeToBeneficiaryEmails extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%sbeneficiary_emails', $prefix))
+            ->delete($prefix . 'beneficiary_emails')
             ->where(['type' => 'materials-list'])
             ->execute();
 

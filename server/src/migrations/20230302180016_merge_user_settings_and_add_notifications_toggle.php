@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
@@ -31,7 +32,7 @@ final class MergeUserSettingsAndAddNotificationsToggle extends AbstractMigration
             $qb = $this->getSelectBuilder();
             $userSettings = $qb
                 ->select(['language'])
-                ->from(sprintf('%suser_settings', $prefix))
+                ->from($prefix . 'user_settings')
                 ->where(['user_id' => $userId])
                 ->execute()->fetch('assoc');
 
@@ -39,7 +40,7 @@ final class MergeUserSettingsAndAddNotificationsToggle extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%susers', $prefix))
+                ->update($prefix . 'users')
                 ->set(['language' => strtolower($language)])
                 ->where(['id' => $userId])
                 ->execute();
@@ -74,7 +75,7 @@ final class MergeUserSettingsAndAddNotificationsToggle extends AbstractMigration
 
         $prefix = Config::get('db.prefix');
         $defaultLanguage = Config::get('defaultLang');
-        $now = date('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
         $users = $this->fetchAll(sprintf('SELECT * FROM `%susers`', $prefix));
 
         foreach ($users as $user) {

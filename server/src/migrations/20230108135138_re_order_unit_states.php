@@ -20,7 +20,7 @@ final class ReOrderUnitStates extends AbstractMigration
         foreach ($states as $id => $order) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_unit_states', $prefix))
+                ->update($prefix . 'material_unit_states')
                 ->set('order', $order)
                 ->where(['id' => $id])
                 ->execute();
@@ -41,7 +41,7 @@ final class ReOrderUnitStates extends AbstractMigration
         foreach ($states as $id => $order) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_unit_states', $prefix))
+                ->update($prefix . 'material_unit_states')
                 ->set('order', $order)
                 ->where(['id' => $id])
                 ->execute();

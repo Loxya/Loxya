@@ -21,7 +21,7 @@ use function preg_replace;
  */
 final class Imei extends AbstractRule
 {
-    private const IMEI_SIZE = 15;
+    private const int IMEI_SIZE = 15;
 
     /**
      * @see https://en.wikipedia.org/wiki/International_Mobile_Station_Equipment_Identity

@@ -30,6 +30,7 @@
 
     &__modal-button {
         position: relative;
+        display: none;
 
         &__counter {
             position: absolute;
@@ -72,11 +73,9 @@
     // - Responsive
     //
 
-    @media (min-width: globals.$screen-tablet) {
+    @media (min-width: globals.$screen-desktop) {
         &__modal-button {
-            .Button__icon {
-                display: none;
-            }
+            display: inline-block;
         }
     }
 }

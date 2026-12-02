@@ -33,7 +33,7 @@ type Props = {
     /** Est-ce que l'élément est sélectionné ? */
     selected: boolean,
 
-    /** La taille du choix ({@see {@link Size}}). */
+    /** La taille du choix (voir {@link Size}). */
     size: Size | `${Size}`,
 
     /**

@@ -73,18 +73,18 @@ final class DegressiveRateTest extends TestCase
     {
         // - Tarif dégressif fixe.
         $degressiveRate1 = DegressiveRate::find(3);
-        $this->assertSame('1.00', (string) $degressiveRate1->computeForDays(1));
-        $this->assertSame('1.00', (string) $degressiveRate1->computeForDays(10));
+        $this->assertSameCanonicalize('1.00', $degressiveRate1->computeForDays(1));
+        $this->assertSameCanonicalize('1.00', $degressiveRate1->computeForDays(10));
 
         // - Tarif dégressif ... non dégressif.
         $degressiveRate1 = DegressiveRate::find(4);
-        $this->assertSame('1.00', (string) $degressiveRate1->computeForDays(1));
-        $this->assertSame('10.00', (string) $degressiveRate1->computeForDays(10));
+        $this->assertSameCanonicalize('1.00', $degressiveRate1->computeForDays(1));
+        $this->assertSameCanonicalize('10.00', $degressiveRate1->computeForDays(10));
 
         // - Tarif dégressif complexe.
         $degressiveRate1 = DegressiveRate::find(1);
-        $this->assertSame('1.00', (string) $degressiveRate1->computeForDays(1));
-        $this->assertSame('3.25', (string) $degressiveRate1->computeForDays(4));
-        $this->assertSame('7.55', (string) $degressiveRate1->computeForDays(10));
+        $this->assertSameCanonicalize('1.00', $degressiveRate1->computeForDays(1));
+        $this->assertSameCanonicalize('3.25', $degressiveRate1->computeForDays(4));
+        $this->assertSameCanonicalize('7.55', $degressiveRate1->computeForDays(10));
     }
 }

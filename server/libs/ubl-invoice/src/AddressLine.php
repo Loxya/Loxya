@@ -11,25 +11,17 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class AddressLine implements XmlSerializable, XmlDeserializable
 {
-    private $line;
+    private ?string $line = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string|null
-     */
     public function getLine(): ?string
     {
         return $this->line;
     }
 
-    /**
-     * @param string|null $line
-     *
-     * @return static
-     */
-    public function setLine(?string $line)
+    public function setLine(?string $line): static
     {
         $this->line = $line;
         return $this;
@@ -37,10 +29,6 @@ class AddressLine implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -53,12 +41,8 @@ class AddressLine implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

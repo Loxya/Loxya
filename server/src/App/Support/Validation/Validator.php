@@ -25,6 +25,7 @@ final class Validator extends AllOf implements Validatable
         return new self();
     }
 
+    #[\Override]
     public function setName(string $name): Validatable
     {
         parent::setName($name);
@@ -32,6 +33,7 @@ final class Validator extends AllOf implements Validatable
         return $this;
     }
 
+    #[\Override]
     public function assert($input, ?bool $normalized = false): void
     {
         if (!$normalized) {
@@ -100,6 +102,7 @@ final class Validator extends AllOf implements Validatable
         }
     }
 
+    #[\Override]
     public function check($input, ?bool $normalized = false): void
     {
         try {

@@ -44,7 +44,7 @@ export type Props<
      * représentant une colonne avec les informations permettant
      * d'afficher son header, de formater son contenu, etc.
      *
-     * Voir {@see {@link Columns}} pour le format des données des colonnes.
+     * Voir {@link Columns} pour le format des données des colonnes.
      */
     columns: Cs,
 
@@ -61,7 +61,7 @@ export type Props<
      *
      * Peut contenir:
      * - Soit un object avec la colonne et le sens dans lequel cette
-     *   colonne doit être triée ({@see {@link OrderBy}}).
+     *   colonne doit être triée (voir {@link OrderBy}).
      * - Soit le nom de la colonne qui sera triée de façon ascendante.
      *
      * Si cette prop. n'est pas passée, le tableau conservera son tri initial.
@@ -299,9 +299,9 @@ const ServerTable = defineComponent({
             const { displayedColumns } = this;
 
             return this.columns.reduce(
-                (acc: RawColumns, column: Column) => {
+                (carry: RawColumns, column: Column) => {
                     if (!displayedColumns.includes(column.key)) {
-                        return acc;
+                        return carry;
                     }
 
                     const rawRender = column.render;
@@ -315,7 +315,7 @@ const ServerTable = defineComponent({
                         }
                     );
 
-                    return acc.concat({
+                    return carry.concat({
                         key: column.key,
                         title: column.title,
                         sortable: !!column.sortable,

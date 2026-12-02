@@ -13,67 +13,43 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class Delivery implements XmlSerializable, XmlDeserializable
 {
-    private $actualDeliveryDate;
+    private ?\DateTime $actualDeliveryDate = null;
 
-    private $deliveryLocation;
+    private ?Address $deliveryLocation = null;
 
-    private $deliveryParty;
+    private ?Party $deliveryParty = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return DateTime
-     */
     public function getActualDeliveryDate(): ?DateTime
     {
         return $this->actualDeliveryDate;
     }
 
-    /**
-     * @param DateTime $actualDeliveryDate
-     *
-     * @return static
-     */
-    public function setActualDeliveryDate(?DateTime $actualDeliveryDate)
+    public function setActualDeliveryDate(?DateTime $actualDeliveryDate): static
     {
         $this->actualDeliveryDate = $actualDeliveryDate;
         return $this;
     }
 
-    /**
-     * @return Address
-     */
-    public function getDeliveryLocation()
+    public function getDeliveryLocation(): ?Address
     {
         return $this->deliveryLocation;
     }
 
-    /**
-     * @param Address $deliveryLocation
-     *
-     * @return static
-     */
-    public function setDeliveryLocation($deliveryLocation)
+    public function setDeliveryLocation(?Address $deliveryLocation): static
     {
         $this->deliveryLocation = $deliveryLocation;
         return $this;
     }
 
-    /**
-     * @return Party
-     */
-    public function getDeliveryParty()
+    public function getDeliveryParty(): ?Party
     {
         return $this->deliveryParty;
     }
 
-    /**
-     * @param Party $deliveryParty
-     *
-     * @return static
-     */
-    public function setDeliveryParty($deliveryParty)
+    public function setDeliveryParty(?Party $deliveryParty): static
     {
         $this->deliveryParty = $deliveryParty;
         return $this;
@@ -81,10 +57,6 @@ class Delivery implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -107,12 +79,8 @@ class Delivery implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

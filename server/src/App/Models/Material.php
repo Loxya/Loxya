@@ -3,9 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +27,8 @@ use Loxya\Support\Arr;
 use Loxya\Support\Assert;
 use Loxya\Support\Country;
 use Loxya\Support\Database\QueryAggregator;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Period;
 use Loxya\Support\Str;
 use Loxya\Support\Validation\Rules\SchemaStrict;
@@ -38,6 +39,12 @@ use Respect\Validation\Rules as Rule;
 
 /**
  * Matériel.
+ *
+ * @phpstan-type ParkQuantityData array{
+ *     id: int,
+ *     available: int,
+ *     uncertain: int,
+ * }
  *
  * @property-read ?int $id
  * @property string $name
@@ -63,10 +70,13 @@ use Respect\Validation\Rules as Rule;
  * @property-read Country|null $origin_country
  * @property int $stock_quantity
  * @property int $out_of_order_quantity
+ * @property int $global_available_quantity
  * @property int $available_quantity
+ * @property int $uncertain_quantity
+ * @property list<ParkQuantityData> $parks_quantity
  * @property bool $is_hidden_on_bill
  * @property bool $is_discountable
- * @property-read bool $is_deleted
+ * @property-read bool $is_trashed
  * @property string|null $note
  * @property-read Event|null $departure_inventory_todo
  * @property-read Event|null $return_inventory_todo
@@ -80,13 +90,17 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, MaterialProperty> $properties
  * @property-read Collection<array-key, Event> $events
  * @property-read Collection<array-key, Document> $documents
+ * @property-read Collection<array-key, User> $approvers
  * @property-read Collection<array-key, Tag> $tags
  *
- * @method static Builder|static search(string|string[] $term)
- * @method static Builder|static inPark(int $parkId)
- * @method static Builder|static notInPark(array $parks)
- * @method static Builder|static prepareSerialize(string $format)
+ * @method static Builder<static> search(string|string[] $term)
+ * @method static Builder<static> withProperties(array $filters)
+ * @method static Builder<static> inPark(int $parkId)
+ * @method static Builder<static> inParks(array $parks)
+ * @method static Builder<static> notInParks(array $parks)
+ * @method static Builder<static> prepareSerialize(string $format)
  */
+#[Table('materials')]
 final class Material extends BaseModel implements Serializable
 {
     use Serializer;
@@ -94,17 +108,19 @@ final class Material extends BaseModel implements Serializable
     use TransientAttributes;
 
     /** L'identifiant unique du modèle. */
-    public const TYPE = 'material';
+    public const string TYPE = 'material';
 
     // - Types de sérialisation.
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
-    public const SERIALIZE_PUBLIC = 'public';
-    public const SERIALIZE_WITH_AVAILABILITY = 'with-availability';
-    public const SERIALIZE_WITH_CONTEXT = 'with-context';
-    public const SERIALIZE_WITH_CONTEXT_EXCERPT = 'with-context-excerpt';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_PUBLIC = 'public';
+    public const string SERIALIZE_PUBLIC_WITH_AVAILABILITY = 'public-with-availability';
+    public const string SERIALIZE_WITH_AVAILABILITY = 'with-availability';
+    public const string SERIALIZE_WITH_CONTEXT = 'with-context';
+    public const string SERIALIZE_WITH_CONTEXT_EXCERPT = 'with-context-excerpt';
 
-    private const PICTURE_BASEPATH = (
+    private const string PICTURE_BASEPATH = (
         DATA_FOLDER . DS . 'materials' . DS . 'picture'
     );
 
@@ -135,19 +151,19 @@ final class Material extends BaseModel implements Serializable
 
         $this->validation = fn () => [
             'name' => V::notEmpty()->length(2, 191),
-            'picture' => V::custom([$this, 'checkPicture']),
-            'reference' => V::custom([$this, 'checkReference']),
+            'picture' => V::custom($this->checkPicture(...)),
+            'reference' => V::custom($this->checkReference(...)),
             'description' => V::nullable(V::stringType()),
-            'park_id' => V::custom([$this, 'checkParkId']),
-            'category_id' => V::custom([$this, 'checkCategoryId']),
-            'sub_category_id' => V::custom([$this, 'checkSubCategoryId']),
-            'rental_price' => V::custom([$this, 'checkRentalPrice']),
-            'degressive_rate_id' => V::custom([$this, 'checkDegressiveRateId']),
-            'tax_id' => V::custom([$this, 'checkTaxId']),
-            'stock_quantity' => V::custom([$this, 'checkStockQuantity']),
-            'out_of_order_quantity' => V::custom([$this, 'checkOutOfOrderQuantity']),
-            'replacement_price' => V::custom([$this, 'checkReplacementPrice']),
-            'weight' => V::custom([$this, 'checkWeight']),
+            'park_id' => V::custom($this->checkParkId(...)),
+            'category_id' => V::custom($this->checkCategoryId(...)),
+            'sub_category_id' => V::custom($this->checkSubCategoryId(...)),
+            'rental_price' => V::custom($this->checkRentalPrice(...)),
+            'degressive_rate_id' => V::custom($this->checkDegressiveRateId(...)),
+            'tax_id' => V::custom($this->checkTaxId(...)),
+            'stock_quantity' => V::custom($this->checkStockQuantity(...)),
+            'out_of_order_quantity' => V::custom($this->checkOutOfOrderQuantity(...)),
+            'replacement_price' => V::custom($this->checkReplacementPrice(...)),
+            'weight' => V::custom($this->checkWeight(...)),
             'origin_country' => V::nullable(V::countryCode()),
             'is_hidden_on_bill' => V::nullable(V::boolType()),
             'is_discountable' => V::nullable(V::boolType()),
@@ -160,7 +176,7 @@ final class Material extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkReference(mixed $value)
+    protected function checkReference(mixed $value): mixed
     {
         V::notEmpty()
             ->alnum('.,-+/_ ')
@@ -178,7 +194,7 @@ final class Material extends BaseModel implements Serializable
         return !$alreadyExists ?: 'reference-already-in-use';
     }
 
-    public function checkPicture($picture)
+    protected function checkPicture(mixed $picture): mixed
     {
         if (empty($picture)) {
             return true;
@@ -218,7 +234,7 @@ final class Material extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkParkId(mixed $value)
+    protected function checkParkId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -232,29 +248,29 @@ final class Material extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkCategoryId(mixed $value)
+    protected function checkCategoryId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
         return $value === null || Category::includes($value);
     }
 
-    public function checkSubCategoryId(mixed $value)
+    protected function checkSubCategoryId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
         return $value === null || SubCategory::includes($value);
     }
 
-    public function checkStockQuantity()
+    protected function checkStockQuantity(): mixed
     {
         return V::intVal()->max(100_000);
     }
 
-    public function checkOutOfOrderQuantity()
+    protected function checkOutOfOrderQuantity(): mixed
     {
         return V::nullable(V::intVal()->max(100_000));
     }
 
-    public function checkRentalPrice(mixed $value)
+    protected function checkRentalPrice(mixed $value): mixed
     {
         $isBillingEnabled = Config::get('billingMode') !== BillingMode::NONE;
         if (!$isBillingEnabled) {
@@ -272,7 +288,7 @@ final class Material extends BaseModel implements Serializable
         return $isValid ?: 'invalid-positive-amount';
     }
 
-    public function checkReplacementPrice(mixed $value)
+    protected function checkReplacementPrice(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -289,7 +305,7 @@ final class Material extends BaseModel implements Serializable
         return $isValid ?: 'invalid-positive-amount';
     }
 
-    public function checkWeight(mixed $value)
+    protected function checkWeight(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -305,7 +321,7 @@ final class Material extends BaseModel implements Serializable
         return $isValid ?: 'invalid-positive-number';
     }
 
-    public function checkDegressiveRateId(mixed $value)
+    protected function checkDegressiveRateId(mixed $value): mixed
     {
         $isBillingEnabled = Config::get('billingMode') !== BillingMode::NONE;
         if (!$isBillingEnabled) {
@@ -316,7 +332,7 @@ final class Material extends BaseModel implements Serializable
         return $value === null || DegressiveRate::includes($value);
     }
 
-    public function checkTaxId(mixed $value)
+    protected function checkTaxId(mixed $value): mixed
     {
         $isTaxesEnabled = !Config::get('isVatExempted', false);
         $isBillingEnabled = Config::get('billingMode') !== BillingMode::NONE;
@@ -334,60 +350,65 @@ final class Material extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Park, $this> */
     public function park(): BelongsTo
     {
-        return $this->belongsTo(Park::class);
+        return $this->belongsTo(Park::class)
+            ->withTrashed();
     }
 
+    /** @return BelongsTo<Tax, $this> */
     public function tax(): BelongsTo
     {
         return $this->belongsTo(Tax::class);
     }
 
+    /** @return BelongsTo<DegressiveRate, $this> */
     public function degressiveRate(): BelongsTo
     {
         return $this->belongsTo(DegressiveRate::class);
     }
 
+    /** @return BelongsTo<Category, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
+    /** @return BelongsTo<SubCategory, $this> */
     public function subCategory(): BelongsTo
     {
         return $this->belongsTo(SubCategory::class);
     }
 
+    /** @return HasMany<MaterialProperty, $this> */
     public function properties(): HasMany
     {
         return $this->hasMany(MaterialProperty::class, 'material_id')
             ->orderBy('id');
     }
 
+    /** @return BelongsToMany<Event, $this> */
     public function events(): BelongsToMany
     {
         return $this->belongsToMany(Event::class, 'event_materials')
             ->using(EventMaterial::class)
             ->withPivot('id', 'quantity')
-            ->orderBy('mobilization_start_date', 'desc');
+            ->orderBy('mobilization_start_date', \SortDirection::Descending);
     }
 
+    /** @return MorphMany<Document, $this> */
     public function documents(): MorphMany
     {
         return $this->morphMany(Document::class, 'entity')
-            ->orderBy('name', 'asc')
-            ->orderBy('id', 'asc');
+            ->orderBy('name', \SortDirection::Ascending)
+            ->orderBy('id', \SortDirection::Ascending);
     }
 
+    /** @return MorphToMany<Tag, $this> */
     public function tags(): MorphToMany
     {
         return $this->morphToMany(Tag::class, 'taggable');
-    }
-
-    public function country(): BelongsTo
-    {
-        return $this->belongsTo(Country::class, 'origin_country');
     }
 
     // ------------------------------------------------------
@@ -419,7 +440,7 @@ final class Material extends BaseModel implements Serializable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getPictureAttribute(mixed $value): UploadedFileInterface|string|null
+    protected function getPictureAttribute(mixed $value): UploadedFileInterface|string|null
     {
         if (!$value || $value instanceof UploadedFileInterface) {
             return $value;
@@ -434,7 +455,7 @@ final class Material extends BaseModel implements Serializable
             ->withPath(sprintf('/static/materials/%s/picture', $this->id));
     }
 
-    public function getPictureRealPathAttribute(): string|null
+    protected function getPictureRealPathAttribute(): string|null
     {
         $picture = $this->getAttributeFromArray('picture');
         if (empty($picture)) {
@@ -449,62 +470,86 @@ final class Material extends BaseModel implements Serializable
         return static::PICTURE_BASEPATH . DS . $picture;
     }
 
-    public function getStockQuantityAttribute(mixed $value): int
+    protected function getStockQuantityAttribute(mixed $value): int
     {
         return $this->castAttribute('stock_quantity', $value ?? 0);
     }
 
-    public function getOutOfOrderQuantityAttribute(mixed $value): int
+    protected function getOutOfOrderQuantityAttribute(mixed $value): int
     {
         return $this->castAttribute('out_of_order_quantity', $value ?? 0);
     }
 
-    public function getParkAttribute(): Park|null
+    protected function getParkAttribute(): Park|null
     {
         return $this->getRelationValue('park');
     }
 
-    public function getDegressiveRateAttribute(): DegressiveRate|null
+    protected function getDegressiveRateAttribute(): DegressiveRate|null
     {
         return $this->getRelationValue('degressiveRate');
     }
 
-    public function getTaxAttribute(): Tax|null
+    protected function getTaxAttribute(): Tax|null
     {
         return $this->getRelationValue('tax');
     }
 
-    public function getCategoryAttribute(): Category|null
+    protected function getCategoryAttribute(): Category|null
     {
         return $this->getRelationValue('category');
     }
 
-    public function getIsDeletedAttribute(): bool
+    protected function getIsTrashedAttribute(): bool
     {
         return $this->trashed();
     }
 
-    public function getAvailableQuantityAttribute(): int
+    protected function getAvailableQuantityAttribute(): int
     {
         $availableQuantity = $this->getTransientAttribute('available_quantity');
         if ($availableQuantity !== null) {
             return $availableQuantity;
         }
+        return $this->withAvailabilities()->available_quantity;
+    }
 
-        $withAvailabilities = $this->withAvailabilities(
-            new Period('now', 'now +1 minute'),
-        );
-        return $withAvailabilities->available_quantity;
+    protected function getGlobalAvailableQuantityAttribute(): int
+    {
+        $globalAvailableQuantity = $this->getTransientAttribute('global_available_quantity');
+        if ($globalAvailableQuantity !== null) {
+            return $globalAvailableQuantity;
+        }
+        return $this->withAvailabilities()->global_available_quantity;
+    }
+
+    protected function getUncertainQuantityAttribute(): int
+    {
+        $uncertainQuantity = $this->getTransientAttribute('uncertain_quantity');
+        if ($uncertainQuantity !== null) {
+            return $uncertainQuantity;
+        }
+        return $this->withAvailabilities()->uncertain_quantity;
+    }
+
+    /** @return list<ParkQuantityData> */
+    protected function getParksQuantityAttribute(): array
+    {
+        $parksQuantity = $this->getTransientAttribute('parks_quantity');
+        if ($parksQuantity !== null) {
+            return $parksQuantity;
+        }
+        return $this->withAvailabilities()->parks_quantity;
     }
 
     /** @return Collection<array-key, Tag> */
-    public function getTagsAttribute(): Collection
+    protected function getTagsAttribute(): Collection
     {
         return $this->getRelationValue('tags');
     }
 
     /** @return Collection<array-key, Property> */
-    public function getPropertiesAttribute(): Collection
+    protected function getPropertiesAttribute(): Collection
     {
         $properties = $this->getRelationValue('properties');
         if (!$properties) {
@@ -528,16 +573,16 @@ final class Material extends BaseModel implements Serializable
                 return $materialProperty->property->append(['value']);
             })
             ->filter(static fn (Property $property) => $property->value !== null)
-            ->sortBy('name')
+            ->sort(static fn ($a, $b) => Str::compare($a->name, $b->name))
             ->values();
     }
 
-    public function getContextAttribute(): Event|null
+    protected function getContextAttribute(): Event|null
     {
         return $this->getTransientAttribute('context');
     }
 
-    public function getDegressiveRateContextAttribute(): Decimal|null
+    protected function getDegressiveRateContextAttribute(): Decimal|null
     {
         if ($this->context === null) {
             return null;
@@ -555,7 +600,7 @@ final class Material extends BaseModel implements Serializable
         return $this->degressive_rate->computeForDays($durationDays);
     }
 
-    public function getRentalPriceContextAttribute(): Decimal|null
+    protected function getRentalPriceContextAttribute(): Decimal|null
     {
         $degressiveRate = $this->degressive_rate_context;
         if (
@@ -572,7 +617,7 @@ final class Material extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::HALF_UP);
     }
 
-    public function getDepartureInventoryTodoAttribute(): Event|null
+    protected function getDepartureInventoryTodoAttribute(): Event|null
     {
         $bookingsEntities = [
             Event::class => Event::query(),
@@ -598,7 +643,7 @@ final class Material extends BaseModel implements Serializable
         return $query->orderBy('mobilization_start_date')->first();
     }
 
-    public function getReturnInventoryTodoAttribute(): Event|null
+    protected function getReturnInventoryTodoAttribute(): Event|null
     {
         $bookingsEntities = [
             Event::class => Event::query(),
@@ -651,12 +696,28 @@ final class Material extends BaseModel implements Serializable
         'note',
     ];
 
-    public function setAvailableQuantityAttribute(int $value): void
+    protected function setAvailableQuantityAttribute(int $value): void
     {
         $this->setTransientAttribute('available_quantity', $value);
     }
 
-    public function setContextAttribute(Event|null $value): void
+    protected function setGlobalAvailableQuantityAttribute(int $value): void
+    {
+        $this->setTransientAttribute('global_available_quantity', $value);
+    }
+
+    protected function setUncertainQuantityAttribute(int $value): void
+    {
+        $this->setTransientAttribute('uncertain_quantity', $value);
+    }
+
+    /** @param array<int, array{ available: int, uncertain: int }> $value */
+    protected function setParksQuantityAttribute(array $value): void
+    {
+        $this->setTransientAttribute('parks_quantity', $value);
+    }
+
+    protected function setContextAttribute(Event|null $value): void
     {
         $this->setTransientAttribute('context', $value);
     }
@@ -667,6 +728,7 @@ final class Material extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         $hasPictureChange = $this->isDirty('picture');
@@ -707,7 +769,7 @@ final class Material extends BaseModel implements Serializable
         if ($isFileUpload) {
             /** @var UploadedFileInterface $newPicture */
             $extension = pathinfo($newPicture->getClientFilename(), PATHINFO_EXTENSION);
-            $filename = sprintf('%s.%s', (string) Str::uuid(), $extension);
+            $filename = sprintf('%s.%s', Str::rawUuid(), $extension);
 
             if (!is_dir(static::PICTURE_BASEPATH)) {
                 mkdir(static::PICTURE_BASEPATH, 0777, true);
@@ -767,6 +829,7 @@ final class Material extends BaseModel implements Serializable
         return true;
     }
 
+    #[\Override]
     public function delete()
     {
         if (!$this->exists) {
@@ -793,6 +856,7 @@ final class Material extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         if (array_key_exists('stock_quantity', $data)) {
@@ -854,8 +918,8 @@ final class Material extends BaseModel implements Serializable
             }
 
             $properties = (new CoreCollection($data['properties']))
-                ->filter(static fn ($propertyData) => (
-                    !in_array($propertyData['value'], [null, ''], true)
+                ->reject(static fn ($propertyData) => (
+                    in_array($propertyData['value'], [null, ''], true)
                 ))
                 ->map(static fn ($propertyData) => (
                     new MaterialProperty([
@@ -865,7 +929,7 @@ final class Material extends BaseModel implements Serializable
                 ));
 
             $errors = $properties
-                ->filter(static fn ($property) => !$property->isValid())
+                ->reject(static fn ($property) => $property->isValid())
                 ->map(static fn ($property) => $property->validationErrors())
                 ->all();
 
@@ -896,9 +960,9 @@ final class Material extends BaseModel implements Serializable
         });
     }
 
-    public function withAvailabilities(?PeriodInterface $period = null): static
+    public function withAvailabilities(?PeriodInterface $context = null): static
     {
-        return static::allWithAvailabilities(new Collection([$this]), $period)->get(0);
+        return static::allWithAvailabilities(new Collection([$this]), $context)->get(0);
     }
 
     // ------------------------------------------------------
@@ -934,7 +998,13 @@ final class Material extends BaseModel implements Serializable
         'out_of_order_quantity',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -952,8 +1022,7 @@ final class Material extends BaseModel implements Serializable
         $likeTerm = sprintf('%%%s%%', $safeTerm);
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
-                ->orWhere('name', 'LIKE', $likeTerm)
-                ->orWhere('reference', 'LIKE', $likeTerm)
+                ->whereAny(['name', 'reference'], 'LIKE', $likeTerm)
         ));
     }
 
@@ -963,7 +1032,7 @@ final class Material extends BaseModel implements Serializable
      * @param Builder $query
      * @param int $parkId - Le parc concerné.
      */
-    public function scopeInPark(Builder $query, int $parkId): Builder
+    protected function scopeInPark(Builder $query, int $parkId): Builder
     {
         return $query->where(static function (Builder $query) use ($parkId) {
             $query->where(static function ($subQuery) use ($parkId) {
@@ -974,27 +1043,62 @@ final class Material extends BaseModel implements Serializable
     }
 
     /**
-     * Permet de récupérer uniquement le matériel ne faisant pas partie d'un parc donné.
+     * Permet de récupérer uniquement le matériel ayant au moins une présence
+     * dans l'un des parcs donnés.
      *
      * @param Builder $query
-     * @param array $parks - Les identifiants des parcs dont on ne veut pas le matériel.
+     * @param array $parks - Les identifiants des parcs concernés.
      */
-    public function scopeNotInParks(Builder $query, array $parks): Builder
+    protected function scopeInParks(Builder $query, array $parks): Builder
     {
-        return $query
-            ->where(static fn (Builder $subQuery) => (
-                $subQuery
-                    ->whereNotIn('park_id', $parks)
-            ));
+        return $query->where(static fn (Builder $query) => (
+            $query
+                ->where(static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereIn('park_id', $parks)
+                ))
+        ));
     }
 
-    public function scopeCustomOrderBy(Builder $query, string $column, string $direction = 'asc'): Builder
+    /**
+     * Permet de récupérer uniquement le matériel ne faisant pas partie d'un des parcs donnés.
+     *
+     * @param Builder $query
+     * @param array $parks - Les identifiants des parcs concernés.
+     */
+    protected function scopeNotInParks(Builder $query, array $parks): Builder
     {
-        Assert::inArray($direction, ['asc', 'desc'], "Invalid direction.");
+        return $query->where(static fn (Builder $query) => (
+            $query
+                ->where(static fn (Builder $subQuery) => (
+                    $subQuery
+                        ->whereNotIn('park_id', $parks)
+                ))
+        ));
+    }
 
-        if (!in_array($column, ['stock_quantity', 'out_of_order_quantity'], true)) {
-            return parent::scopeCustomOrderBy($query, $column, $direction);
+    #[\Override]
+    protected function scopeOrderBy(
+        Builder $query,
+        mixed $column,
+        \SortDirection|string $direction = \SortDirection::Ascending,
+    ): Builder {
+        $customOrderByColumns = [
+            'stock_quantity',
+            'out_of_order_quantity',
+        ];
+        if (!in_array($column, $customOrderByColumns, true)) {
+            return parent::scopeOrderBy($query, $column, $direction);
         }
+        $direction = match (true) {
+            $direction instanceof \SortDirection => match ($direction) {
+                \SortDirection::Ascending => 'asc',
+                \SortDirection::Descending => 'desc',
+            },
+            strtolower($direction) === 'asc' => 'asc',
+            strtolower($direction) === 'desc' => 'desc',
+            default => throw new \InvalidArgumentException("Invalid order direction."),
+        };
 
         if ($column === 'stock_quantity') {
             return $query
@@ -1015,7 +1119,7 @@ final class Material extends BaseModel implements Serializable
         return $query;
     }
 
-    public function scopePrepareSerialize(Builder $query, string $format = self::SERIALIZE_DEFAULT): Builder
+    protected function scopePrepareSerialize(Builder $query, string $format = self::SERIALIZE_DEFAULT): Builder
     {
         $query->with([
             'tags',
@@ -1032,6 +1136,7 @@ final class Material extends BaseModel implements Serializable
             self::SERIALIZE_WITH_CONTEXT,
             self::SERIALIZE_WITH_CONTEXT_EXCERPT,
             self::SERIALIZE_PUBLIC,
+            self::SERIALIZE_PUBLIC_WITH_AVAILABILITY,
         ];
         if (in_array($format, $contextualFormats, true)) {
             $query->with([
@@ -1084,61 +1189,59 @@ final class Material extends BaseModel implements Serializable
             $context instanceof Event => (
                 $context->mobilization_period
             ),
-            default => $context !== null ? new Period($context) : null,
+            default => (
+                $context !== null
+                    ? new Period($context)
+                    : new Period('now', 'now +1 minute')
+            ),
         };
 
-        $otherBorrowings = new Collection();
-        if ($period !== null) {
-            $otherBorrowingProcessor = static fn (Event $borrowing) => [
-                'period' => new Period($borrowing->getStartDate(), $borrowing->getEndDate()),
-                'materials' => $borrowing->materials->reduce(
-                    static function ($acc, $borrowingMaterial) {
-                        $acc[$borrowingMaterial->material_id] = [
-                            'quantity' => $borrowingMaterial->quantity,
-                        ];
-                        return $acc;
-                    },
-                    [],
-                ),
-            ];
+        $otherBorrowingProcessor = static fn (Event $borrowing): array => [
+            'period' => new Period($borrowing->getStartDate(), $borrowing->getEndDate()),
+            'materials' => $borrowing->materials->reduce(
+                static function ($acc, $borrowingMaterial) {
+                    $acc[$borrowingMaterial->material_id] = [
+                        'quantity' => $borrowingMaterial->quantity,
+                    ];
+                    return $acc;
+                },
+                [],
+            ),
+        ];
 
-            $otherBorrowings = (new Collection())
-                // - Événements.
-                ->concat(
-                    Event::inPeriod($period, withOverdue: true)
-                        ->with([
-                            'materials' => [
-                                'material',
-                            ],
-                        ])
-                        ->when(
-                            $context instanceof Event && $context->exists,
-                            static function (Builder $query) use ($context) {
-                                /** @var Event $context */
-                                $query->where('id', '!=', $context->id);
-                            },
-                        )
-                        ->chunkMap($otherBorrowingProcessor, 500),
-                );
+        $otherBorrowings = (new Collection())
+            // - Événements.
+            ->concat(
+                Event::inPeriod($period, withOverdue: true)
+                    ->with([
+                        'materials' => [
+                            'material',
+                        ],
+                    ])
+                    ->when(
+                        $context instanceof Event && $context->exists,
+                        static function (Builder $query) use ($context) {
+                            /** @var Event $context */
+                            $query->where('id', '!=', $context->id);
+                        },
+                    )
+                    ->chunkMap($otherBorrowingProcessor, 500),
+            );
 
-                /** @var CoreCollection<array-key, array> $otherBorrowings */
-            $otherBorrowings = $otherBorrowings
-                ->sortBy(static fn ($otherBorrowing) => (
-                    $otherBorrowing['period']->getStartDate()
-                ))
-                ->values();
-        }
+        /** @var CoreCollection<array-key, array> $otherBorrowings */
+        $otherBorrowings = $otherBorrowings
+            ->sortBy(static fn ($otherBorrowing) => (
+                $otherBorrowing['period']->getStartDate()
+            ))
+            ->values();
 
         // - Groupe les bookings concurrents par périodes pour pouvoir
         //   ensuite récupérer les périodes de sortie des matériels.
         $otherBorrowingsByPeriods = $otherBorrowings
-            ->reduce(
-                static fn ($dates, $otherBorrowing) => $dates->push(
-                    $otherBorrowing['period']->getStartDate()->format('Y-m-d H:i:s'),
-                    $otherBorrowing['period']->getEndDate()?->format('Y-m-d H:i:s'),
-                ),
-                new CoreCollection(),
-            )
+            ->flatMap(static fn ($otherBorrowing) => [
+                $otherBorrowing['period']->getStartDate()->format('Y-m-d H:i:s'),
+                $otherBorrowing['period']->getEndDate()?->format('Y-m-d H:i:s'),
+            ])
             ->unique()
             ->sort(static function ($a, $b) {
                 if ($a === $b) {
@@ -1147,7 +1250,7 @@ final class Material extends BaseModel implements Serializable
                 if ($a === null || $b === null) {
                     return $a === null ? 1 : -1;
                 }
-                return strtotime($a) < strtotime($b) ? -1 : 1;
+                return CarbonImmutable::parse($a) <=> CarbonImmutable::parse($b);
             })
             ->values()
             ->sliding(2)
@@ -1168,17 +1271,29 @@ final class Material extends BaseModel implements Serializable
             /** @var Event $otherBorrowing */
             foreach ($otherBorrowingsPeriod as $otherBorrowing) {
                 foreach ($otherBorrowing['materials'] as $materialId => $material) {
-                    $quantity = $material['quantity'];
+                    $quantity = max(0, $material['quantity']);
+                    $fuzzyQuantity = $quantity;
 
-                    // - Si le matériel était déjà présent dans une autre période.
-                    $existingUsage = $materialsUsage->get($materialId);
-                    $quantities = $existingUsage['quantities'] ?? [];
-                    if ($existingUsage !== null) {
-                        $quantity += $quantities[$periodIndex] ?? 0;
+                    $existingUsage = $materialsUsage->get($materialId, [
+                        'fuzzyQuantities' => [],
+                        'quantities' => [],
+                    ]);
+
+                    // - Quantité
+                    $quantities = $existingUsage['quantities'];
+                    $quantities[$periodIndex] = ($quantities[$periodIndex] ?? 0) + $quantity;
+
+                    // - Quantité "floue".
+                    $fuzzyQuantities = $existingUsage['fuzzyQuantities'];
+                    if ($fuzzyQuantity > 0) {
+                        $fuzzyQuantities[$periodIndex][] = [
+                            'fuzzyQuantity' => $fuzzyQuantity,
+                        ];
                     }
 
                     $materialsUsage->put($materialId, [
-                        'quantities' => array_replace($quantities, [$periodIndex => $quantity]),
+                        'fuzzyQuantities' => $fuzzyQuantities,
+                        'quantities' => $quantities,
                     ]);
                 }
             }
@@ -1191,16 +1306,30 @@ final class Material extends BaseModel implements Serializable
             ->chunk(500)
             ->flatMap(static fn (Collection|LazyCollection $chunk) => (
                 (new Collection($chunk))
-                    ->map(static function ($material) use ($materialsUsage) {
+                    ->map(static function ($material) use (
+                        $materialsUsage,
+                    ) {
+                        /** @var Material $material */
                         $material = clone $material;
                         $materialUsage = $materialsUsage->get($material->id, [
+                            'fuzzyQuantities' => [],
                             'quantities' => [0],
                         ]);
 
                         $usedCount = max($materialUsage['quantities']);
-                        // phpcs:ignore Generic.Files.LineLength
                         $availableQuantity = (int) $material->stock_quantity - (int) $material->out_of_order_quantity;
-                        $material->available_quantity = max($availableQuantity - $usedCount, 0);
+                        $availableQuantity = max($availableQuantity - $usedCount, 0);
+
+                        $material->available_quantity = $availableQuantity;
+                        $material->global_available_quantity = $availableQuantity;
+                        $material->uncertain_quantity = 0;
+                        $material->parks_quantity = $material->park_id === null ? [] : [
+                            [
+                                'id' => $material->park_id,
+                                'available' => $availableQuantity,
+                                'uncertain' => 0,
+                            ],
+                        ];
 
                         return $material;
                     })
@@ -1224,6 +1353,7 @@ final class Material extends BaseModel implements Serializable
             self::SERIALIZE_WITH_CONTEXT,
             self::SERIALIZE_WITH_CONTEXT_EXCERPT,
             self::SERIALIZE_PUBLIC,
+            self::SERIALIZE_PUBLIC_WITH_AVAILABILITY,
         ];
         if (in_array($format, $formatsWithContext, true) && $this->context === null) {
             throw new \LogicException(
@@ -1241,28 +1371,54 @@ final class Material extends BaseModel implements Serializable
                 case self::SERIALIZE_WITH_CONTEXT:
                     $material->append([
                         'available_quantity',
-                        'is_deleted',
+                        'uncertain_quantity',
+                        'parks_quantity',
+                        'is_trashed',
                     ]);
                     break;
 
                 case self::SERIALIZE_WITH_CONTEXT_EXCERPT:
-                    $material->append(['is_deleted']);
+                    $material->append(['is_trashed']);
                     break;
 
-                case self::SERIALIZE_PUBLIC:
+                case self::SERIALIZE_PUBLIC_WITH_AVAILABILITY:
                     $material->append(['available_quantity']);
                     break;
 
                 case self::SERIALIZE_DETAILS:
-                    $material->append(['available_quantity']);
+                    $material->append([
+                        'available_quantity',
+                        'uncertain_quantity',
+                        'parks_quantity',
+                    ]);
                     break;
             }
         });
 
         $data = $material->attributesForSerialization();
+        if ($format === self::SERIALIZE_SUMMARY) {
+            return Arr::only($data, ['id', 'name', 'reference']);
+        }
+
+        unset($data['referent_technician_id']);
+
         if (in_array($format, $formatsWithContext, true)) {
             $data['degressive_rate'] = $material->degressive_rate_context;
             $data['rental_price_period'] = $material->rental_price_context;
+        }
+
+        // - Format avec quantités disponibles complexes, le cas échéant.
+        $formatsWithFullAvailability = [
+            self::SERIALIZE_WITH_AVAILABILITY,
+            self::SERIALIZE_WITH_CONTEXT,
+            self::SERIALIZE_DETAILS,
+        ];
+        $hasScopedAvailability = $material->available_quantity !== $material->global_available_quantity;
+        if (in_array($format, $formatsWithFullAvailability, true) && $hasScopedAvailability) {
+            $data['available_quantity'] = [
+                'global' => $material->global_available_quantity,
+                'scoped' => $material->available_quantity,
+            ];
         }
 
         if ($format === self::SERIALIZE_DETAILS) {
@@ -1283,7 +1439,7 @@ final class Material extends BaseModel implements Serializable
             }
         }
 
-        if ($format === self::SERIALIZE_PUBLIC) {
+        if ($format === self::SERIALIZE_PUBLIC || $format === self::SERIALIZE_PUBLIC_WITH_AVAILABILITY) {
             return Arr::only($data, [
                 'id',
                 'name',

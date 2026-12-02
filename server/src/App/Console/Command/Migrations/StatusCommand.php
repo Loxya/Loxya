@@ -12,6 +12,7 @@ final class StatusCommand extends CoreStatusCommand
 {
     use ConfigurationTrait;
 
+    #[\Override]
     protected function configure(): void
     {
         /* phpcs:disable Generic.Files.LineLength.TooLong */

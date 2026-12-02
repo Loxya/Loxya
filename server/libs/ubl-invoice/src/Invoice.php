@@ -15,213 +15,157 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class Invoice implements XmlSerializable, XmlDeserializable
 {
-    public $xmlTagName = "Invoice";
+    public string $xmlTagName = "Invoice";
 
-    private $UBLVersionID = "2.1";
+    protected int $invoiceTypeCode = InvoiceTypeCode::INVOICE;
 
-    private $customizationID = "1.0";
+    private ?string $UBLVersionID = "2.1";
 
-    private $profileID;
+    private ?string $customizationID = "1.0";
 
-    private $id;
+    private ?string $profileID = null;
 
-    private $copyIndicator;
+    private ?string $id = null;
 
-    private $issueDate;
+    private ?bool $copyIndicator = null;
+
+    private ?\DateTime $issueDate = null;
 
     private ?DateTime $issueTime;
-
-    protected $invoiceTypeCode = InvoiceTypeCode::INVOICE;
 
     /** @var string[] */
     private array $notes = [];
 
-    private $taxPointDate;
+    private ?\DateTime $taxPointDate = null;
 
-    private $dueDate;
+    private ?\DateTime $dueDate = null;
 
-    private $paymentTerms;
+    private ?PaymentTerms $paymentTerms = null;
 
-    private $accountingSupplierParty;
+    private ?AccountingParty $accountingSupplierParty = null;
 
-    private $accountingCustomerParty;
+    private ?AccountingParty $accountingCustomerParty = null;
 
-    private $accountingCustomerPartyContact;
+    private ?Contact $accountingCustomerPartyContact = null;
 
-    private $payeeParty;
+    private ?PayeeParty $payeeParty = null;
 
     /** @var PaymentMeans[] $paymentMeans */
-    private $paymentMeans;
+    private ?array $paymentMeans = null;
 
-    private $taxTotal;
+    private ?TaxTotal $taxTotal = null;
 
-    private $legalMonetaryTotal;
+    private ?LegalMonetaryTotal $legalMonetaryTotal = null;
 
     /** @var InvoiceLine[] $invoiceLines */
     protected $invoiceLines;
 
-    private $allowanceCharges;
+    private ?array $allowanceCharges = null;
 
-    private $additionalDocumentReferences = [];
+    /** @var AdditionalDocumentReference[] */
+    private array $additionalDocumentReferences = [];
 
-    private $projectReference;
+    private ?ProjectReference $projectReference = null;
 
-    private $documentCurrencyCode = "EUR";
+    private ?string $documentCurrencyCode = "EUR";
 
-    private $taxCurrencyCode;
+    private ?string $taxCurrencyCode = null;
 
-    private $buyerReference;
+    private ?string $buyerReference = null;
 
-    private $accountingCostCode;
+    private ?string $accountingCostCode = null;
 
-    private $invoicePeriod;
+    private ?InvoicePeriod $invoicePeriod = null;
 
     /** @var BillingReference[] */
     private array $billingReferences = [];
 
-    private $delivery;
+    private ?Delivery $delivery = null;
 
-    private $orderReference;
+    private ?OrderReference $orderReference = null;
 
-    private $contractDocumentReference;
+    private ?ContractDocumentReference $contractDocumentReference = null;
 
-    private $despatchDocumentReference;
+    private ?DespatchDocumentReference $despatchDocumentReference = null;
 
-    private $receiptDocumentReference;
+    private ?ReceiptDocumentReference $receiptDocumentReference = null;
 
-    private $originatorDocumentReference;
+    private ?OriginatorDocumentReference $originatorDocumentReference = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getUBLVersionId(): ?string
     {
         return $this->UBLVersionID;
     }
 
-    /**
-     * @param string $UBLVersionID
-     *                             eg. '2.0', '2.1', '2.2', ...
-     *
-     * @return static
-     */
-    public function setUBLVersionId(?string $UBLVersionID)
+    public function setUBLVersionId(?string $UBLVersionID): static
     {
         $this->UBLVersionID = $UBLVersionID;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string|null $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getCustomizationId(): ?string
     {
         return $this->customizationID;
     }
 
-    /**
-     * @param string|null $customizationID
-     *
-     * @return static
-     */
-    public function setCustomizationId(?string $customizationID)
+    public function setCustomizationId(?string $customizationID): static
     {
         $this->customizationID = $customizationID;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getProfileId(): ?string
     {
         return $this->profileID;
     }
 
-    /**
-     * @param string|null $profileID
-     *
-     * @return static
-     */
-    public function setProfileId(?string $profileID)
+    public function setProfileId(?string $profileID): static
     {
         $this->profileID = $profileID;
         return $this;
     }
 
-    /**
-     * @return bool
-     */
     public function isCopyIndicator(): bool
     {
         return $this->copyIndicator;
     }
 
-    /**
-     * @param bool $copyIndicator
-     *
-     * @return static
-     */
-    public function setCopyIndicator(bool $copyIndicator)
+    public function setCopyIndicator(bool $copyIndicator): static
     {
         $this->copyIndicator = $copyIndicator;
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getIssueDate(): ?DateTime
     {
         return $this->issueDate;
     }
 
-    /**
-     * @param DateTime $issueDate
-     *
-     * @return static
-     */
-    public function setIssueDate(?DateTime $issueDate)
+    public function setIssueDate(?DateTime $issueDate): static
     {
         $this->issueDate = $issueDate;
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getIssueTime(): ?DateTime
     {
         return $this->issueTime ?? null;
     }
 
-    /**
-     * @param DateTime $issueTime
-     *
-     * @return static
-     */
     public function setIssueTime(?DateTime $issueTime = null): static
     {
         $this->issueTime = $issueTime;
@@ -229,78 +173,45 @@ class Invoice implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getDueDate(): ?DateTime
     {
         return $this->dueDate;
     }
 
-    /**
-     * @param DateTime|null $dueDate
-     *
-     * @return static
-     */
-    public function setDueDate(?DateTime $dueDate)
+    public function setDueDate(?DateTime $dueDate): static
     {
         $this->dueDate = $dueDate;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getDocumentCurrencyCode(): ?string
     {
         return $this->documentCurrencyCode;
     }
 
-    /**
-     * @param string|null $currencyCode
-     *
-     * @return static
-     */
-    public function setDocumentCurrencyCode(?string $currencyCode = "EUR")
+    public function setDocumentCurrencyCode(?string $currencyCode = "EUR"): static
     {
         $this->documentCurrencyCode = $currencyCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getTaxCurrencyCode(): ?string
     {
         return $this->taxCurrencyCode;
     }
 
-    /**
-     * @param string|null $currencyCode
-     *
-     * @return static
-     */
-    public function setTaxCurrencyCode(?string $currencyCode)
+    public function setTaxCurrencyCode(?string $currencyCode): static
     {
         $this->taxCurrencyCode = $currencyCode;
         return $this;
     }
 
-    /**
-     * @return int
-     */
     public function getInvoiceTypeCode(): ?int
     {
         return $this->invoiceTypeCode;
     }
 
-    /**
-     * @param int $invoiceTypeCode
-     *                             See also: src/InvoiceTypeCode.php
-     *
-     * @return static
-     */
-    public function setInvoiceTypeCode(?int $invoiceTypeCode)
+    public function setInvoiceTypeCode(?int $invoiceTypeCode): static
     {
         $this->invoiceTypeCode = $invoiceTypeCode;
         return $this;
@@ -316,21 +227,14 @@ class Invoice implements XmlSerializable, XmlDeserializable
 
     /**
      * Replace any existing notes with the given single note.
-     *
-     * @param ?string $note
-     *
-     * @return static
      */
-    public function setNote(?string $note)
+    public function setNote(?string $note): static
     {
         $this->notes = $note !== null ? [$note] : [];
         return $this;
     }
 
-    /**
-     * @return static
-     */
-    public function addNote(string $note, ?string $subjectCode = null)
+    public function addNote(string $note, ?string $subjectCode = null): static
     {
         $this->notes[] = $subjectCode !== null
             ? sprintf('#%s#%s', $subjectCode, $note)
@@ -338,97 +242,57 @@ class Invoice implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getTaxPointDate(): ?DateTime
     {
         return $this->taxPointDate;
     }
 
-    /**
-     * @param DateTime|null $taxPointDate
-     *
-     * @return static
-     */
-    public function setTaxPointDate(?DateTime $taxPointDate)
+    public function setTaxPointDate(?DateTime $taxPointDate): static
     {
         $this->taxPointDate = $taxPointDate;
         return $this;
     }
 
-    /**
-     * @return PaymentTerms
-     */
     public function getPaymentTerms(): ?PaymentTerms
     {
         return $this->paymentTerms;
     }
 
-    /**
-     * @param ?PaymentTerms $paymentTerms
-     *
-     * @return static
-     */
-    public function setPaymentTerms(?PaymentTerms $paymentTerms)
+    public function setPaymentTerms(?PaymentTerms $paymentTerms): static
     {
         $this->paymentTerms = $paymentTerms;
         return $this;
     }
 
-    /**
-     * @return AccountingParty
-     */
     public function getAccountingSupplierParty(): ?AccountingParty
     {
         return $this->accountingSupplierParty;
     }
 
-    /**
-     * @param AccountingParty $accountingSupplierParty
-     *
-     * @return static
-     */
     public function setAccountingSupplierParty(
         AccountingParty $accountingSupplierParty,
-    ) {
+    ): static {
         $this->accountingSupplierParty = $accountingSupplierParty;
         return $this;
     }
 
-    /**
-     * @return AccountingParty
-     */
     public function getAccountingCustomerParty(): ?AccountingParty
     {
         return $this->accountingCustomerParty;
     }
 
-    /**
-     * @param AccountingParty $accountingCustomerParty
-     *
-     * @return static
-     */
     public function setAccountingCustomerParty(
         AccountingParty $accountingCustomerParty,
-    ) {
+    ): static {
         $this->accountingCustomerParty = $accountingCustomerParty;
         return $this;
     }
 
-    /**
-     * @return ?Contact
-     */
     public function getAccountingCustomerPartyContact(): ?Contact
     {
         return $this->accountingCustomerPartyContact;
     }
 
-    /**
-     * @param Contact $accountingCustomerPartyContact
-     *
-     * @return Invoice
-     */
     public function setAccountingCustomerPartyContact(
         Contact $accountingCustomerPartyContact,
     ): Invoice {
@@ -436,20 +300,12 @@ class Invoice implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return PayeeParty
-     */
     public function getPayeeParty(): ?PayeeParty
     {
         return $this->payeeParty;
     }
 
-    /**
-     * @param PayeeParty $payeeParty
-     *
-     * @return static
-     */
-    public function setPayeeParty(?PayeeParty $payeeParty)
+    public function setPayeeParty(?PayeeParty $payeeParty): static
     {
         $this->payeeParty = $payeeParty;
         return $this;
@@ -468,47 +324,31 @@ class Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setPaymentMeans(array $paymentMeans)
+    public function setPaymentMeans(array $paymentMeans): static
     {
         $this->paymentMeans = $paymentMeans;
         return $this;
     }
 
-    /**
-     * @return TaxTotal
-     */
     public function getTaxTotal(): ?TaxTotal
     {
         return $this->taxTotal;
     }
 
-    /**
-     * @param TaxTotal $taxTotal
-     *
-     * @return static
-     */
-    public function setTaxTotal(TaxTotal $taxTotal)
+    public function setTaxTotal(TaxTotal $taxTotal): static
     {
         $this->taxTotal = $taxTotal;
         return $this;
     }
 
-    /**
-     * @return LegalMonetaryTotal
-     */
     public function getLegalMonetaryTotal(): ?LegalMonetaryTotal
     {
         return $this->legalMonetaryTotal;
     }
 
-    /**
-     * @param LegalMonetaryTotal $legalMonetaryTotal
-     *
-     * @return static
-     */
     public function setLegalMonetaryTotal(
         LegalMonetaryTotal $legalMonetaryTotal,
-    ) {
+    ): static {
         $this->legalMonetaryTotal = $legalMonetaryTotal;
         return $this;
     }
@@ -526,7 +366,7 @@ class Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setInvoiceLines(array $invoiceLines)
+    public function setInvoiceLines(array $invoiceLines): static
     {
         $this->invoiceLines = $invoiceLines;
         return $this;
@@ -545,7 +385,7 @@ class Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setAllowanceCharges(array $allowanceCharges)
+    public function setAllowanceCharges(array $allowanceCharges): static
     {
         $this->allowanceCharges = $allowanceCharges;
         return $this;
@@ -562,21 +402,16 @@ class Invoice implements XmlSerializable, XmlDeserializable
     }
 
     /**
-     * @return array<AdditionalDocumentReference>
+     * @return AdditionalDocumentReference[]
      */
     public function getAdditionalDocumentReferences(): array
     {
         return $this->additionalDocumentReferences ?? [];
     }
 
-    /**
-     * @param AdditionalDocumentReference $additionalDocumentReference
-     *
-     * @return static
-     */
     public function setAdditionalDocumentReference(
         AdditionalDocumentReference $additionalDocumentReference,
-    ) {
+    ): static {
         $this->additionalDocumentReferences = [$additionalDocumentReference];
         return $this;
     }
@@ -588,28 +423,18 @@ class Invoice implements XmlSerializable, XmlDeserializable
      */
     public function setAdditionalDocumentReferences(
         array $additionalDocumentReference,
-    ) {
+    ): static {
         $this->additionalDocumentReferences = $additionalDocumentReference;
         return $this;
     }
 
-    /**
-     * @param AdditionalDocumentReference $additionalDocumentReference
-     *
-     * @return static
-     */
     public function addAdditionalDocumentReference(
         AdditionalDocumentReference $additionalDocumentReference,
-    ) {
+    ): static {
         $this->additionalDocumentReferences[] = $additionalDocumentReference;
         return $this;
     }
 
-    /**
-     * @param ProjectReference $projectReference
-     *
-     * @return Invoice
-     */
     public function setProjectReference(
         ProjectReference $projectReference,
     ): Invoice {
@@ -617,66 +442,39 @@ class Invoice implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return ProjectReference projectReference
-     */
     public function getProjectReference(): ?ProjectReference
     {
         return $this->projectReference;
     }
 
-    /**
-     * @param string $buyerReference
-     *
-     * @return static
-     */
-    public function setBuyerReference(?string $buyerReference)
+    public function setBuyerReference(?string $buyerReference): static
     {
         $this->buyerReference = $buyerReference;
         return $this;
     }
 
-    /**
-     * @return string buyerReference
-     */
     public function getBuyerReference(): ?string
     {
         return $this->buyerReference;
     }
 
-    /**
-     * @return string|null
-     */
     public function getAccountingCostCode(): ?string
     {
         return $this->accountingCostCode;
     }
 
-    /**
-     * @param string|null $accountingCostCode
-     *
-     * @return static
-     */
-    public function setAccountingCostCode(?string $accountingCostCode)
+    public function setAccountingCostCode(?string $accountingCostCode): static
     {
         $this->accountingCostCode = $accountingCostCode;
         return $this;
     }
 
-    /**
-     * @return InvoicePeriod|null
-     */
     public function getInvoicePeriod(): ?InvoicePeriod
     {
         return $this->invoicePeriod;
     }
 
-    /**
-     * @param InvoicePeriod $invoicePeriod
-     *
-     * @return static
-     */
-    public function setInvoicePeriod(?InvoicePeriod $invoicePeriod)
+    public function setInvoicePeriod(?InvoicePeriod $invoicePeriod): static
     {
         $this->invoicePeriod = $invoicePeriod;
         return $this;
@@ -699,7 +497,7 @@ class Invoice implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setBillingReferences(array $billingReferences)
+    public function setBillingReferences(array $billingReferences): static
     {
         $this->billingReferences = array_values($billingReferences);
         return $this;
@@ -707,129 +505,79 @@ class Invoice implements XmlSerializable, XmlDeserializable
 
     /**
      * Add a reference to an invoice that is being credited.
-     *
-     * @return static
      */
-    public function addBillingReference(BillingReference $billingReference)
+    public function addBillingReference(BillingReference $billingReference): static
     {
         $this->billingReferences[] = $billingReference;
         return $this;
     }
 
-    /**
-     * @return Delivery
-     */
     public function getDelivery(): ?Delivery
     {
         return $this->delivery;
     }
 
-    /**
-     * @param Delivery $delivery
-     *
-     * @return static
-     */
-    public function setDelivery(?Delivery $delivery)
+    public function setDelivery(?Delivery $delivery): static
     {
         $this->delivery = $delivery;
         return $this;
     }
 
-    /**
-     * @return OrderReference
-     */
     public function getOrderReference(): ?OrderReference
     {
         return $this->orderReference;
     }
 
-    /**
-     * @param OrderReference $orderReference
-     *
-     * @return static
-     */
-    public function setOrderReference(?OrderReference $orderReference)
+    public function setOrderReference(?OrderReference $orderReference): static
     {
         $this->orderReference = $orderReference;
         return $this;
     }
 
-    /**
-     * @return ContractDocumentReference
-     */
     public function getContractDocumentReference(): ?ContractDocumentReference
     {
         return $this->contractDocumentReference;
     }
 
-    /**
-     * @param ContractDocumentReference $contractDocumentReference
-     *
-     * @return static
-     */
     public function setContractDocumentReference(
         ?ContractDocumentReference $contractDocumentReference,
-    ) {
+    ): static {
         $this->contractDocumentReference = $contractDocumentReference;
         return $this;
     }
 
-    /**
-     * @return DespatchDocumentReference
-     */
     public function getDespatchDocumentReference(): ?DespatchDocumentReference
     {
         return $this->despatchDocumentReference;
     }
 
-    /**
-     * @param DespatchDocumentReference $despatchDocumentReference
-     *
-     * @return static
-     */
     public function setDespatchDocumentReference(
         ?DespatchDocumentReference $despatchDocumentReference,
-    ) {
+    ): static {
         $this->despatchDocumentReference = $despatchDocumentReference;
         return $this;
     }
 
-    /**
-     * @return ReceiptDocumentReference
-     */
     public function getReceiptDocumentReference(): ?ReceiptDocumentReference
     {
         return $this->receiptDocumentReference;
     }
 
-    /**
-     * @param ReceiptDocumentReference $receiptDocumentReference
-     *
-     * @return static
-     */
     public function setReceiptDocumentReference(
         ?ReceiptDocumentReference $receiptDocumentReference,
-    ) {
+    ): static {
         $this->receiptDocumentReference = $receiptDocumentReference;
         return $this;
     }
 
-    /**
-     * @return OriginatorDocumentReference
-     */
     public function getOriginatorDocumentReference(): ?OriginatorDocumentReference
     {
         return $this->originatorDocumentReference;
     }
 
-    /**
-     * @param OriginatorDocumentReference $originatorDocumentReference
-     *
-     * @return static
-     */
     public function setOriginatorDocumentReference(
         ?OriginatorDocumentReference $originatorDocumentReference,
-    ) {
+    ): static {
         $this->originatorDocumentReference = $originatorDocumentReference;
         return $this;
     }
@@ -837,11 +585,9 @@ class Invoice implements XmlSerializable, XmlDeserializable
     /**
      * The validate function that is called during xml writing to valid the data of the object.
      *
-     * @return void
-     *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->id === null) {
             throw new InvalidArgumentException("Missing invoice id");
@@ -882,10 +628,6 @@ class Invoice implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -1008,13 +750,11 @@ class Invoice implements XmlSerializable, XmlDeserializable
             ]);
         }
 
-        if (!empty($this->additionalDocumentReferences)) {
-            foreach ($this->additionalDocumentReferences as $additionalDocumentReference) {
-                $writer->write([
-                    Schema::CAC .
-                    "AdditionalDocumentReference" => $additionalDocumentReference,
-                ]);
-            }
+        foreach ($this->additionalDocumentReferences as $additionalDocumentReference) {
+            $writer->write([
+                Schema::CAC .
+                "AdditionalDocumentReference" => $additionalDocumentReference,
+            ]);
         }
 
         if ($this->originatorDocumentReference !== null) {
@@ -1092,19 +832,15 @@ class Invoice implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
 
         return static::deserializedTag($mixedContent);
     }
 
-    protected static function deserializedTag(array $mixedContent)
+    protected static function deserializedTag(array $mixedContent): static
     {
         $collection = new ArrayCollection($mixedContent);
 

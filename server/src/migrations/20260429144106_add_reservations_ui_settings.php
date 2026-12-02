@@ -6,7 +6,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class AddReservationsUiSettings extends AbstractMigration
 {
-    private function getData()
+    private function getData(): array
     {
         return [
             [
@@ -35,7 +35,7 @@ final class AddReservationsUiSettings extends AbstractMigration
         foreach (array_column(self::getData(), 'key') as $key) {
             $qb = $this->getDeleteBuilder();
             $qb
-                ->delete(sprintf('%ssettings', $prefix))
+                ->delete($prefix . 'settings')
                 ->where(compact('key'))
                 ->execute();
         }

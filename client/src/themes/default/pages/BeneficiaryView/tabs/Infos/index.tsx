@@ -1,6 +1,7 @@
 import './index.scss';
 import { defineComponent } from 'vue';
 import { Group } from '@/stores/api/groups';
+import formatCompanyIdentifier from '@/utils/formatCompanyIdentifier';
 import Button from '@/themes/default/components/Button';
 import NextBookings from './NextBookings';
 
@@ -63,6 +64,10 @@ const BeneficiaryViewInfos = defineComponent({
             user,
             company,
         } = beneficiary;
+
+        const companyIdentifier = company !== null
+            ? formatCompanyIdentifier(__, company)
+            : null;
 
         return (
             <div class="BeneficiaryViewInfos">
@@ -190,9 +195,9 @@ const BeneficiaryViewInfos = defineComponent({
                                     <span class="BeneficiaryViewInfos__company__name__legal">
                                         {company.legal_name}
                                     </span>
-                                    {(company.registration_id ?? '').length > 0 && (
+                                    {companyIdentifier !== null && (
                                         <span class="BeneficiaryViewInfos__company__name__registration-id">
-                                            {company.registration_id}
+                                            {companyIdentifier}
                                         </span>
                                     )}
                                 </h4>

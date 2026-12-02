@@ -11,12 +11,15 @@ use Loxya\Console\App as CliApp;
 use Loxya\Kernel;
 use Loxya\Models\Enums\Group;
 use Loxya\Models\User;
+use Loxya\Services\Cloud;
+use Loxya\Services\Cloud\Exceptions\UnavailableException;
 use Loxya\Services\I18n;
 use Loxya\Support\Addressing\AddressField;
 use Loxya\Support\Arr;
 use Loxya\Support\Country;
 use Loxya\Support\Data\LegalType\LegalTypeFactory;
 use Loxya\Support\Data\LegalType\LegalTypeInterface;
+use Loxya\Support\Install;
 use Loxya\Support\Invoicing\PaymentMethod;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeFactory;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
@@ -103,14 +106,29 @@ final class InstallCommand extends Command
         //
 
         $isUpdate = Config::customConfigExists();
+
+        // - Un secret de scellement neuf rendrait invérifiable tout ce qui a
+        //   été scellé avec le précédent : il ne peut donc pas être remplacé ici.
+        if ($isUpdate && Install::hasLostIntegritySecret()) {
+            $output->writeln(vsprintf("<error>%s</error>", [
+                "Le secret de scellement est absent alors que des données scellées " .
+                "existent.",
+            ]));
+            $output->writeln(vsprintf("<comment>%s</comment>", [
+                "Restaurez le fichier `settings.json` depuis vos sauvegardes avant de " .
+                "poursuivre.",
+            ]));
+            return Command::FAILURE;
+        }
+
         $savedConfig = self::getSavedConfig();
         $getSavedValue = static fn (string $key, ?bool $useDefault = true): mixed => (
             Arr::get($savedConfig, $key, $useDefault ? Config::getDefault($key) : null)
         );
 
-        $defaultSecretToken = $getSavedValue('JWTSecret', false) ?? (
-            md5(uniqid('Loxya', true))
-        );
+        // - Génération des secrets (ou récupération des valeurs existantes).
+        $defaultSecretToken = $getSavedValue('JWTSecret', false) ?? Str::random(64);
+        $integritySecret = $getSavedValue('integritySecret', false) ?? Str::random(64);
 
         //
         // - Formulaire
@@ -195,6 +213,101 @@ final class InstallCommand extends Command
                 },
                 name: '__changeWizardLanguage',
                 ignoreWhenReverting: true,
+            )
+
+            // - Abonnement Loxya Cloud.
+            ->add(
+                static fn (array $responses, bool|null $previousResponse) => confirm(
+                    label: $__('has-subscription.label'),
+                    hint: $__('has-subscription.hint'),
+                    yes: $__('global.yes'),
+                    no: $__('global.no'),
+                    default: (
+                        $previousResponse
+                            ?? ($getSavedValue('cloud.key', false) !== null)
+                    ),
+                ),
+                name: 'hasSubscription',
+            )
+            ->add(
+                static function (array $responses, array|null $previousResponses) use ($__, $getSavedValue) {
+                    // - Répondre par la négative oublie les identifiants
+                    //   qui auraient été enregistrés précédemment.
+                    if (!$responses['hasSubscription']) {
+                        return ['key' => null, 'secret' => null];
+                    }
+
+                    $savedSecret = (string) $getSavedValue('cloud.secret', false);
+                    $doPrompt = static fn ($previousResponses) => (
+                        form()
+                            // - Clé Loxya Cloud.
+                            ->text(
+                                name: 'key',
+                                label: $__('fields.cloud.key.label'),
+                                hint: $__('fields.cloud.key.hint'),
+                                required: $__('global.mandatory-field'),
+                                default: (string) (
+                                    $previousResponses['key']
+                                        ?? (string) $getSavedValue('cloud.key', false)
+                                ),
+                                transform: static fn (string $value) => trim($value),
+                                validate: static fn (string $value) => (
+                                    V::notEmpty()->diagnose($value)
+                                ),
+                            )
+
+                            // - Clé secrète Loxya Cloud liée.
+                            ->password(
+                                name: 'secret',
+                                label: $__('fields.cloud.secret.label'),
+                                placeholder: (
+                                    $savedSecret !== ''
+                                        ? $__('fields.cloud.secret.update.placeholder')
+                                        : ''
+                                ),
+                                hint: (
+                                    $savedSecret !== ''
+                                        ? $__('fields.cloud.secret.update.hint')
+                                        : $__('fields.cloud.secret.hint')
+                                ),
+                                required: $savedSecret !== '' ? false : $__('global.mandatory-field'),
+                                transform: static fn (string $value) => (
+                                    $savedSecret !== '' && empty($value)
+                                        ? (string) $savedSecret
+                                        : trim($value)
+                                ),
+                                validate: static fn (string $value) => (
+                                    V::notEmpty()->diagnose($value)
+                                ),
+                            )
+                            ->submit()
+                    );
+                    $previousResponses ??= [];
+                    while (1 === 1) {
+                        $data = $doPrompt($previousResponses);
+                        $previousResponses = $data;
+
+                        try {
+                            $isValid = spin(
+                                callback: static fn () => (
+                                    Cloud::checkCredentials($data['key'], $data['secret'])
+                                ),
+                                message: $__('statuses.checking-cloud-credentials'),
+                            );
+                        } catch (UnavailableException) {
+                            error($__('fields.cloud.errors.unreachable'));
+                            continue;
+                        }
+
+                        if (!$isValid) {
+                            error($__('fields.cloud.errors.bad-credentials'));
+                            continue;
+                        }
+
+                        return $data;
+                    }
+                },
+                name: 'cloud',
             )
 
             // - Mode de facturation / d'utilisation.
@@ -346,8 +459,6 @@ final class InstallCommand extends Command
                                 if (empty($rawValue) && !$isMandatory) {
                                     return null;
                                 }
-
-                                $country = new Country($responses['country']);
                                 return $country->normalizeCompanyIdentifier($rawValue);
                             },
                             name: 'registrationId',
@@ -1160,6 +1271,29 @@ final class InstallCommand extends Command
                             },
                             name: 'paymentMethods.transfer.bic',
                         )
+                        // - Nom de la banque (pour le paiement par virement).
+                        ->addIf(
+                            static fn (array $subResponses) => (
+                                in_array(PaymentMethod::TRANSFER->value, $subResponses['paymentMethods'], true)
+                            ),
+                            // phpcs:ignore Generic.Files.LineLength.TooLong
+                            static function (array $subResponses, string|null $previousResponse) use ($__, $currentPaymentMethods) {
+                                $rawValue = text(
+                                    label: $__('fields.invoices.payment-methods.options.transfer.details.bank.label'),
+                                    hint: $__('fields.invoices.payment-methods.options.transfer.details.bank.hint'),
+                                    default: (
+                                        $previousResponse
+                                            ?? (string) Arr::get($currentPaymentMethods, 'transfer.bank')
+                                    ),
+                                    transform: static fn (string $value) => trim($value),
+                                    validate: static fn (string $value) => (
+                                        V::length(null, 100)->diagnose($value)
+                                    ),
+                                );
+                                return !empty($rawValue) ? $rawValue : null;
+                            },
+                            name: 'paymentMethods.transfer.bank',
+                        )
                         // - Nom du titulaire du compte (pour le paiement par virement).
                         ->addIf(
                             static fn (array $subResponses) => (
@@ -1206,6 +1340,9 @@ final class InstallCommand extends Command
                         if (!empty($data['paymentMethods.transfer.bic'] ?? null)) {
                             $details['bic'] = $data['paymentMethods.transfer.bic'];
                         }
+                        if (!empty($data['paymentMethods.transfer.bank'] ?? null)) {
+                            $details['bank'] = $data['paymentMethods.transfer.bank'];
+                        }
                         if (!empty($data['paymentMethods.transfer.holder'] ?? null)) {
                             $details['holder'] = $data['paymentMethods.transfer.holder'];
                         }
@@ -1230,7 +1367,7 @@ final class InstallCommand extends Command
                 name: '__heading',
             )
 
-            // - Politique de retour des événements et réservations.
+            // - Politique de retour des événements.
             ->add(
                 static function (array $responses, ReturnPolicy|null $previousResponse) use ($__, $getSavedValue) {
                     $rawValue = select(
@@ -1274,7 +1411,7 @@ final class InstallCommand extends Command
                             V::create()
                                 ->notEmpty()
                                 ->alnum()
-                                ->length(12)
+                                ->length(32)
                                 ->diagnose($value)
                         ),
                     )
@@ -1343,14 +1480,18 @@ final class InstallCommand extends Command
         );
 
         unset(
+            $responses['hasSubscription'],
             $responses['shouldConfigureAdvanced'],
             $responses['__changeWizardLanguage'],
             $responses['__heading'],
         );
 
-        // - Vu qu'on ne redemande pas le JWT Secret s'il existait déjà
-        //   dans la config., on le met manuellement.
+        // - Vu qu'on ne redemande pas le JWT Secret s'il existait
+        //   déjà dans la config., on le met manuellement.
         $responses['JWTSecret'] ??= $defaultSecretToken;
+
+        // - La clé de scellement n'est, elle, jamais demandée.
+        $responses['integritySecret'] = $integritySecret;
 
         // - Champs qui doivent être des integers.
         foreach (['sessionExpireHours', 'maxItemsPerPage'] as $intField) {
@@ -1551,7 +1692,7 @@ final class InstallCommand extends Command
         $__ = $this->translateFactory();
 
         $title = $__('installation-wizard');
-        $version = Str::chopEnd(Config::getVersion(), '-premium');
+        $version = Config::getVersionNumber();
 
         $terminalSize = (new Terminal())->getWidth();
         $terminalSizeEven = $terminalSize % 2 !== 0
@@ -1566,7 +1707,7 @@ final class InstallCommand extends Command
             '███████╗╚██████╔╝██╔╝ ██╗   ██║   ██║  ██║',
             '╚══════╝ ╚═════╝ ╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝',
         ];
-        $headerArtLength = max(array_map('mb_strlen', $headerArt));
+        $headerArtLength = max(array_map(mb_strlen(...), $headerArt));
         if ($terminalSize > $headerArtLength) {
             $headerUseColumns = min($terminalSizeEven, 64);
 
@@ -1588,7 +1729,7 @@ final class InstallCommand extends Command
         }
 
         $headerParts = [sprintf("Loxya %s", $version), $title];
-        $headerMinLength = max(array_map('mb_strlen', $headerParts));
+        $headerMinLength = max(array_map(mb_strlen(...), $headerParts));
         $headerUseLength = max($headerMinLength, $terminalSizeEven);
 
         $header = implode("\n", array_map(

@@ -6,7 +6,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class FixCreatedAtColumns extends AbstractMigration
 {
-    private const TABLES = [
+    private const array TABLES = [
         'attributes' => [
             'wasNullable' => true,
             'hasUpdatedAt' => true,
@@ -112,7 +112,7 @@ final class FixCreatedAtColumns extends AbstractMigration
                 $qb = $this->getUpdateBuilder();
                 $qb
                     ->update($prefix . $tableName)
-                    ->set('created_at', $qb->newExpr('updated_at'))
+                    ->set('created_at', $qb->expr('updated_at'))
                     ->whereNull('created_at')
                     ->execute();
             }
@@ -121,7 +121,7 @@ final class FixCreatedAtColumns extends AbstractMigration
             $qb = $this->getUpdateBuilder();
             $qb
                 ->update($prefix . $tableName)
-                ->set('created_at', $qb->newExpr('CURRENT_TIMESTAMP'))
+                ->set('created_at', $qb->expr('CURRENT_TIMESTAMP'))
                 ->whereNull('created_at')
                 ->execute();
 

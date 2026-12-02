@@ -12,7 +12,7 @@ class ApiTooManyRequestsException extends ApiException
     protected int $statusCode = StatusCode::STATUS_TOO_MANY_REQUESTS;
     protected $message = 'Too Many Requests.';
 
-    private const METADATA_RETRY_AT = 'retryAt';
+    private const string METADATA_RETRY_AT = 'retryAt';
 
     public function __construct(ApiErrorCode $code, ?string $message = null, ?CarbonInterface $retryAt = null)
     {

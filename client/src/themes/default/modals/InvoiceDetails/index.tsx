@@ -1,25 +1,40 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
+import config from '@/globals/config';
 import DateTime from '@/utils/datetime';
 import { confirm } from '@/utils/alert';
+import isTruthy from '@/utils/isTruthy';
 import { Group } from '@/stores/api/groups';
 import { defineComponent, markRaw } from 'vue';
 import formatAmount from '@/utils/formatAmount';
 import TaxRegime from '@/utils/invoicing/tax-regime';
+import { RequestError } from '@/globals/requester';
+import { ApiErrorCode } from '@/stores/api/@codes';
+import ReportingMode from '@/utils/invoicing/reporting-mode';
 import BillingFormat from '@/stores/api/@enums/billing-format';
+import ReportingChannel from '@/utils/invoicing/reporting-channel';
 import apiInvoices, { InvoiceStatus } from '@/stores/api/invoices';
 import CriticalError from '@/themes/default/components/CriticalError';
+import InvoiceReportingStatus from '@/utils/invoicing/reporting-status';
 import StatusBadge from '@/themes/default/components/BadgeStatus/Invoice';
 import EstimateStatusBadge from '@/themes/default/components/BadgeStatus/Estimate';
+import PaymentFailureStatus from '@/utils/invoicing/payment-failure-status';
+import InvoiceTransmissionMode from '@/globals/config/@enums/invoice-transmission-mode';
 import BadgeSelect, { Type as BadgeType } from '@/themes/default/components/BadgeSelect';
+import Alert, { Type as AlertType } from '@/themes/default/components/Alert';
 import ButtonDropdown from '@/themes/default/components/ButtonDropdown';
+import ReportingPreview from './components/ReportingPreview';
 import Dropdown from '@/themes/default/components/Dropdown';
 import Loading from '@/themes/default/components/Loading';
 import Button from '@/themes/default/components/Button';
+import Badge from '@/themes/default/components/Badge';
 import Pdf from '@/themes/default/components/Pdf';
+import Ad from '@/themes/default/components/Ad';
 
 // - Modales
 import AddPaymentModal from './modals/AddPayment';
+import PaymentDetailsModal from './modals/PaymentDetails';
+import InvoiceReportingModal from './modals/InvoiceReporting';
 
 import type { ComponentRef, PropType, Raw } from 'vue';
 import type { EstimateExcerpt } from '@/stores/api/estimates';
@@ -29,6 +44,7 @@ import type {
     InvoiceExcerpt,
     InvoiceDetails,
     InvoicePayment,
+    InvoiceReporting,
 } from '@/stores/api/invoices';
 
 type Props = {
@@ -44,11 +60,12 @@ type Props = {
     onUpdated?(invoice: InvoiceDetails): void,
 
     /**
-     * Fonction appelée lorsqu'un avoir a été créé depuis cette facture.
+     * Fonction appelée lorsqu'un document d'annulation a été créé depuis ce
+     * document (un avoir pour une facture, une facture interne pour un avoir).
      *
-     * @param creditNote - L'avoir créé.
+     * @param cancellation - Le document d'annulation créé.
      */
-    onCreditNoteCreated?(creditNote: InvoiceDetails): void,
+    onCancellationCreated?(cancellation: InvoiceDetails): void,
 
     /**
      * Fonction appelée lorsqu'il y a eu des changements.
@@ -77,6 +94,7 @@ type Props = {
 
 type InstanceProperties = {
     nowTimer: ReturnType<typeof setInterval> | undefined,
+    refreshTimer: ReturnType<typeof setInterval> | undefined,
 };
 
 type Data = {
@@ -86,8 +104,11 @@ type Data = {
     hasCriticalError: boolean,
     isFetched: boolean,
     isDeleting: boolean,
+    isReporting: boolean,
+    isCancelling: boolean,
     isPreviewReady: boolean,
     isFinalizing: boolean,
+    isRefreshing: boolean,
 };
 
 /** Modale de détails d'une facture. */
@@ -106,8 +127,8 @@ const InvoiceDetailsModal = defineComponent({
             type: Function as PropType<Props['onUpdated']>,
             default: undefined,
         },
-        onCreditNoteCreated: {
-            type: Function as PropType<Props['onCreditNoteCreated']>,
+        onCancellationCreated: {
+            type: Function as PropType<Props['onCancellationCreated']>,
             default: undefined,
         },
         onChange: {
@@ -130,18 +151,26 @@ const InvoiceDetailsModal = defineComponent({
     emits: ['close'],
     setup: (): InstanceProperties => ({
         nowTimer: undefined,
+        refreshTimer: undefined,
     }),
     data: (): Data => ({
         invoice: null,
         newStatus: null,
         isFetched: false,
         isDeleting: false,
+        isReporting: false,
+        isCancelling: false,
         isPreviewReady: false,
         isFinalizing: false,
+        isRefreshing: false,
         hasCriticalError: false,
         now: markRaw(DateTime.now()),
     }),
     computed: {
+        isElectronicInvoicingEnabled(): boolean {
+            return config.features.eInvoicing;
+        },
+
         isTeamMember(): boolean {
             return this.$store.getters['auth/is']([
                 Group.ADMINISTRATION,
@@ -173,6 +202,18 @@ const InvoiceDetailsModal = defineComponent({
                 return false;
             }
             return this.invoice.status === InvoiceStatus.OBSOLETE;
+        },
+
+        isOutdated(): boolean {
+            if (!this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            const statuses = [
+                InvoiceStatus.OBSOLETE,
+                InvoiceStatus.CANCELLED,
+            ];
+            return statuses.includes(this.invoice.status);
         },
 
         isDeletable(): boolean {
@@ -207,6 +248,18 @@ const InvoiceDetailsModal = defineComponent({
             return false;
         },
 
+        awaitsIdentityVerification(): boolean {
+            const { invoice } = this;
+            if (invoice === null || !this.hasReporting || invoice.is_reported) {
+                return false;
+            }
+
+            // - Loxya ne transmet rien au nom d'une organisation dont l'identité
+            //   n'est pas vérifiée : avec un abonnement actif, la transmission de
+            //   cette facture attend donc cette vérification.
+            return config.hasSubscription && !config.organization.isAuthenticated;
+        },
+
         isStatusEditable(): boolean {
             if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
                 return false;
@@ -218,11 +271,37 @@ const InvoiceDetailsModal = defineComponent({
                 return false;
             }
 
+            // - Le statut d'une facture annulée, payée, en anomalie
+            //   ou interne n'est pas/plus modifiable manuellement.
             const fixedStatuses = [
                 InvoiceStatus.CANCELLED,
+                InvoiceStatus.INTERNAL,
                 InvoiceStatus.PAID,
+                InvoiceStatus.REPORTING_ERROR,
+                InvoiceStatus.REPORTING_STALLED,
+                InvoiceStatus.REPORTING_UNDELIVERED,
+                InvoiceStatus.DISPUTED,
+                InvoiceStatus.REFUSED,
             ];
-            return !fixedStatuses.includes(this.invoice.status);
+            if (fixedStatuses.includes(this.invoice.status)) {
+                return false;
+            }
+
+            // - Une facture qui attend la vérification d'identité ne peut pas être
+            //   transmise, et c'est la seule transition qu'elle aurait : son statut
+            //   n'est donc pas modifiable, sauf si un règlement reste possible.
+            if (this.awaitsIdentityVerification && !this.canRecordPayments) {
+                return false;
+            }
+
+            // - Une facture transmise en e-invoicing voit son statut piloté par la plateforme.
+            //   (l'e-reporting, lui, ne transmet que les données donc reste modifiable)
+            const { reporting } = this;
+            if (reporting !== null && reporting.mode !== ReportingMode.EREPORTING) {
+                return this.canRecordPayments;
+            }
+
+            return true;
         },
 
         isRefundContext(): boolean {
@@ -259,8 +338,8 @@ const InvoiceDetailsModal = defineComponent({
             const { invoice } = this;
             if (invoice.format === BillingFormat.V1 || invoice.format === BillingFormat.V2) {
                 return invoice.total_taxes.reduce(
-                    (acc, tax) => acc.plus(tax.total),
-                    new Decimal(0),
+                    (carry, tax) => carry.plus(tax.total),
+                    Decimal.zero(),
                 );
             }
 
@@ -269,7 +348,7 @@ const InvoiceDetailsModal = defineComponent({
             );
 
             if (globalTaxRegime !== null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return totalTaxes!.reduce(
@@ -279,7 +358,7 @@ const InvoiceDetailsModal = defineComponent({
                     }
                     return total.plus(tax.total);
                 },
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
 
@@ -308,11 +387,256 @@ const InvoiceDetailsModal = defineComponent({
             return this.invoice.parent_invoice;
         },
 
-        childInvoice(): InvoiceExcerpt | null {
+        childInvoices(): InvoiceExcerpt[] {
+            if (!this.isFetched || this.invoice === null) {
+                return [];
+            }
+            return this.invoice.child_invoices;
+        },
+
+        hasReporting(): boolean {
+            if (!this.isFetched || this.invoice === null) {
+                return false;
+            }
+            return this.invoice.has_reporting;
+        },
+
+        hasPayments(): boolean {
+            if (!this.isFetched || this.invoice === null) {
+                return false;
+            }
+            return this.invoice.payments.length > 0;
+        },
+
+        reporting(): InvoiceReporting | null {
             if (!this.isFetched || this.invoice === null) {
                 return null;
             }
-            return this.invoice.child_invoice;
+            return this.invoice.reporting;
+        },
+
+        isInvoiceUnreported(): boolean {
+            if (!this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            // - Une facture soumise au reporting mais non encore transmise n'est
+            //   signalée qu'une fois finalisée (un brouillon n'a pas à l'être).
+            if (!this.hasReporting || this.isDraft || this.isObsolete) {
+                return false;
+            }
+
+            // - Une facture annulée ne part plus : c'est son avoir qui porte
+            //   l'annulation, et la transmettre après coup laisserait le réseau avec
+            //   une facture dont l'annulation n'aurait pas été transmise.
+            if (this.invoice.is_cancelled) {
+                return false;
+            }
+
+            return !this.invoice.is_reported;
+        },
+
+        unreportedPaymentsCount(): number {
+            if (!this.hasReporting || this.invoice === null) {
+                return 0;
+            }
+
+            return this.invoice.payments.reduce(
+                (total: number, payment: InvoicePayment) => (
+                    total + (this.isPaymentUnreported(payment) ? 1 : 0)
+                ),
+                0,
+            );
+        },
+
+        hasUnreportedPayments(): boolean {
+            return this.unreportedPaymentsCount > 0;
+        },
+
+        hasFailedPayments(): boolean {
+            if (!this.hasReporting || this.invoice === null) {
+                return false;
+            }
+
+            return this.invoice.payments.some(
+                (payment: InvoicePayment) => payment.is_failed,
+            );
+        },
+
+        isTransmissionRejected(): boolean {
+            const { reporting } = this;
+            if (reporting === null || reporting.mode !== ReportingMode.EINVOICING) {
+                return false;
+            }
+
+            const statuses = [
+                InvoiceReportingStatus.REJECTED,
+                InvoiceReportingStatus.UNACCEPTABLE,
+            ];
+            return (
+                reporting.status !== null &&
+                statuses.includes(reporting.status)
+            );
+        },
+
+        isTransmissionUndelivered(): boolean {
+            return this.invoice?.status === InvoiceStatus.REPORTING_UNDELIVERED;
+        },
+
+        isTransmissionStalled(): boolean {
+            return this.invoice?.status === InvoiceStatus.REPORTING_STALLED;
+        },
+
+        isTransmissionRefused(): boolean {
+            const { reporting } = this;
+            if (reporting === null || reporting.mode !== ReportingMode.EINVOICING) {
+                return false;
+            }
+            return reporting.status === InvoiceReportingStatus.REFUSED;
+        },
+
+        isTransmissionDisputed(): boolean {
+            const { reporting } = this;
+            if (reporting === null || reporting.mode !== ReportingMode.EINVOICING) {
+                return false;
+            }
+
+            const statuses = [
+                InvoiceReportingStatus.PARTIALLY_APPROVED,
+                InvoiceReportingStatus.DISPUTED,
+                InvoiceReportingStatus.SUSPENDED,
+            ];
+            return (
+                reporting.status !== null &&
+                statuses.includes(reporting.status)
+            );
+        },
+
+        canReport(): boolean {
+            if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Loxya ne transmet qu'avec un abonnement actif ET une identité
+            //   vérifiée. Dès que l'un manque, on ne propose pas de (re)transmission :
+            //   la facture et les paiements sont marqués transmis manuellement.
+            const canTransmit = config.hasSubscription && config.organization.isAuthenticated;
+            if (!canTransmit || !this.hasReporting) {
+                return false;
+            }
+
+            // - La transmission peut être déclenchée pour une facture pas encore
+            //   transmise, ou pour un paiement devant être reporté et qui ne l'a
+            //   pas été (un refus métier, lui, se résout par un avoir).
+            return this.isInvoiceUnreported || this.hasUnreportedPayments;
+        },
+
+        canMarkReported(): boolean {
+            if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Si la facture n'est pas soumise à reporting, on ne peut pas la marquer.
+            if (!this.hasReporting) {
+                return false;
+            }
+
+            // - Le marquage manuel peut être spécifié pour une facture pas encore
+            //   transmise, ou pour un paiement devant être reporté et qui ne l'a
+            //   pas été (un refus métier, lui, se résout par un avoir).
+            return this.isInvoiceUnreported || this.hasUnreportedPayments;
+        },
+
+        canMarkDelivered(): boolean {
+            if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Une facture annulée a été remplacée par son avoir : il n'y a plus de
+            //   document à remettre. Et déjà remise, il n'y a plus rien à déclarer.
+            const { invoice } = this;
+            if (invoice.is_cancelled || invoice.is_delivered) {
+                return false;
+            }
+
+            return this.isTransmissionUndelivered;
+        },
+
+        suggestsCloudSubscription(): boolean {
+            if (!this.isElectronicInvoicingEnabled || !this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            // - Un brouillon obsolète ne pourra jamais être finalisé.
+            if (this.isObsolete) {
+                return false;
+            }
+
+            // - Facture (ou brouillon) assujettie au reporting mais sans abonnement
+            //   actif : On informe qu'un abonnement Loxya Cloud permettrait la
+            //   transmission automatique des factures et paiements.
+            return (
+                this.invoice.is_reportable &&
+                !this.invoice.has_reporting &&
+                !config.hasSubscription
+            );
+        },
+
+        isTransmissionAwaitingIdentity(): boolean {
+            if (!this.isElectronicInvoicingEnabled || !this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            // - Un brouillon obsolète ne pourra jamais être finalisé.
+            if (this.isObsolete) {
+                return false;
+            }
+
+            // - Facture soumise à la transmission, dont il reste quelque chose à
+            //   transmettre, mais dont l'organisation n'a pas fait vérifier son
+            //   identité : le réseau n'accepte rien en son nom tant que c'est le cas.
+            return (
+                this.invoice.has_reporting &&
+                config.hasSubscription &&
+                !config.organization.isAuthenticated &&
+                (this.isInvoiceUnreported || this.hasUnreportedPayments)
+            );
+        },
+
+        isManuallyReportable(): boolean {
+            if (!this.isElectronicInvoicingEnabled || !this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            // - Ne concerne que les factures finalisées.
+            if (this.isDraft || this.isObsolete) {
+                return false;
+            }
+
+            // - Un avoir interne n'a rien à transmettre, par construction :
+            //   sa facture d'origine n'est elle-même jamais partie.
+            if (this.invoice.is_internal) {
+                return false;
+            }
+
+            // - Facture dont une transmission est due, mais que Loxya n'assure pas :
+            //   elle reste à la charge de l'organisation.
+            return this.invoice.is_reportable && !this.invoice.has_reporting;
+        },
+
+        isUnreportable(): boolean {
+            if (!this.isElectronicInvoicingEnabled || !this.isFetched || this.invoice === null) {
+                return false;
+            }
+
+            // - Un brouillon obsolète ne pourra jamais être finalisé.
+            if (this.isObsolete) {
+                return false;
+            }
+
+            // - Facture relevant de la réforme sans entrer dans le champ du
+            //   reporting : Aucune transmission n'est attendue pour elle.
+            return this.invoice.is_unreportable;
         },
 
         prepaymentInvoices(): InvoiceExcerpt[] {
@@ -326,14 +650,18 @@ const InvoiceDetailsModal = defineComponent({
         },
 
         statusOptions(): Options<InvoiceStatus> {
-            const hasPayments = (this.invoice?.payments.length ?? 0) > 0;
             const {
                 __,
-                invoice,
                 status,
+                invoice,
+                reporting,
+                hasPayments,
+                hasReporting,
                 isCreditNote,
                 isRefundContext,
                 canRecordPayments,
+                awaitsIdentityVerification,
+                isElectronicInvoicingEnabled,
             } = this;
             const ___ = (_status: string): string => (
                 isCreditNote
@@ -341,20 +669,51 @@ const InvoiceDetailsModal = defineComponent({
                     : __(`global.invoice-status.${_status}`)
             );
 
+            // - Les statuts propres à la facturation électronique ne sont listés que
+            //   si celle-ci est active, ou que la facture y est déjà soumise.
+            const showReportingStatuses = isElectronicInvoicingEnabled || hasReporting;
+
+            // - Statut piloté par la plateforme (e-invoicing) ou déduit d'une
+            //   déclaration hors Loxya : Non modifiable manuellement.
+            const isReportingPiloted = (
+                reporting !== null && reporting.mode !== ReportingMode.EREPORTING
+            );
+
             return [
                 {
                     label: ___('pending'),
                     value: InvoiceStatus.PENDING,
                     type: BadgeType.WARNING,
-                    selectable: !hasPayments,
+                    selectable: !hasPayments && !isReportingPiloted,
                 },
                 {
                     label: ___('sent'),
                     value: InvoiceStatus.SENT,
                     type: BadgeType.INFO,
-                    selectable: !hasPayments && (
+                    selectable: (
+                        !hasPayments &&
+                        !isReportingPiloted &&
+                        !awaitsIdentityVerification &&
                         status !== InvoiceStatus.OVERDUE
                     ),
+                },
+                showReportingStatuses && {
+                    label: ___('made-available'),
+                    value: InvoiceStatus.MADE_AVAILABLE,
+                    type: BadgeType.INFO,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('accepted'),
+                    value: InvoiceStatus.ACCEPTED,
+                    type: BadgeType.INFO,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('payment-reported'),
+                    value: InvoiceStatus.PAYMENT_REPORTED,
+                    type: BadgeType.INFO,
+                    selectable: false,
                 },
                 {
                     label: ___('overdue'),
@@ -382,53 +741,132 @@ const InvoiceDetailsModal = defineComponent({
                     type: BadgeType.SUCCESS,
                     selectable: canRecordPayments,
                 },
+                showReportingStatuses && {
+                    label: ___('reporting-error'),
+                    value: InvoiceStatus.REPORTING_ERROR,
+                    type: BadgeType.DANGER,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('reporting-stalled'),
+                    value: InvoiceStatus.REPORTING_STALLED,
+                    type: BadgeType.WARNING,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('reporting-undelivered'),
+                    value: InvoiceStatus.REPORTING_UNDELIVERED,
+                    type: BadgeType.WARNING,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('disputed'),
+                    value: InvoiceStatus.DISPUTED,
+                    type: BadgeType.WARNING,
+                    selectable: false,
+                },
+                showReportingStatuses && {
+                    label: ___('refused'),
+                    value: InvoiceStatus.REFUSED,
+                    type: BadgeType.DANGER,
+                    selectable: false,
+                },
                 {
                     label: ___('cancelled'),
                     value: InvoiceStatus.CANCELLED,
                     type: BadgeType.DANGER,
                     selectable: false,
                 },
-            ];
+            ].filter(isTruthy);
         },
 
-        canCreateCreditNote(): boolean {
+        isBuyerInvoiceable(): boolean {
+            // - Un avoir est une facture : il exige les identifiants de l'acheteur.
+            return this.invoice?.buyer.is_invoiceable ?? false;
+        },
+
+        isBuyerTrashed(): boolean {
+            return this.invoice?.buyer.is_trashed ?? false;
+        },
+
+        isCancellationCreatable(): boolean {
             if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
                 return false;
             }
+            return this.invoice.is_cancellable;
+        },
+
+        hasPaymentsAwaitingInvoiceTransmission(): boolean {
+            if (!this.isFetched || this.invoice === null) {
+                return false;
+            }
+
             const { invoice } = this;
-            const { buyer } = invoice;
-
-            // - Pas d'avoir sur un brouillon.
-            if (this.isDraft || this.isObsolete) {
+            if (!invoice.has_reporting) {
                 return false;
             }
 
-            // - Pas d'avoir sur une facture "legacy".
-            if ([BillingFormat.V1, BillingFormat.V2].includes(invoice.format)) {
+            // - Un encaissement se déclare contre la transmission de sa facture, et une
+            //   facture annulée ne part plus : l'annuler avant de l'avoir transmise
+            //   rendrait la déclaration de ses encaissements impossible.
+            return invoice.payments.length > 0 && !invoice.is_reported;
+        },
+
+        canCreateCancellation(): boolean {
+            if (this.hasPaymentsAwaitingInvoiceTransmission) {
                 return false;
             }
 
-            // - Pas d'avoir pour une facture déjà annulée.
+            // - Pas d'annulation pour un bénéficiaire supprimé ou non facturable.
+            if (this.isBuyerTrashed || !this.isBuyerInvoiceable) {
+                return false;
+            }
+
+            return this.isCancellationCreatable;
+        },
+
+        canRegularizeWithCancellation(): boolean {
+            if (!this.isTransmissionRejected && !this.isTransmissionRefused) {
+                return false;
+            }
+
+            // - Un rejet ou un refus ne se rattrape pas par une nouvelle transmission :
+            //   il se régularise en annulant le document (via un avoir, ou une facture
+            //   interne pour un avoir), ce qui devient donc l'action principale (et sort
+            //   du menu des actions secondaires).
+            return this.isCancellationCreatable;
+        },
+
+        canMarkManuallyHandled(): boolean {
+            const { invoice } = this;
+            if (!this.isFetched || invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Si la facture n'est pas soumise à reporting, il n'y a rien à prendre en charge.
+            if (!this.hasReporting) {
+                return false;
+            }
+
+            // - Un document annulé n'a plus rien à signaler.
             if (invoice.is_cancelled) {
                 return false;
             }
 
-            // - Pas d'avoir si la facture est déjà un avoir ou est négative.
-            if (invoice.is_credit_note || invoice.total_with_taxes.isNegative()) {
+            // - Si le document peut être annulé, il n'y a pas à passer
+            //   par le marquage manuel qui n'est là qu'en dernier recours.
+            if (invoice.is_cancellable) {
                 return false;
             }
 
-            // - Pas d'avoir si le bénéficiaire n'est pas facturable.
-            if (buyer.is_deleted || !buyer.is_invoiceable) {
+            // - Seul un document refusé ou rejeté, dont la transmission
+            //   n'aboutira plus, peut être géré manuellement.
+            if (!this.isTransmissionRejected && !this.isTransmissionRefused) {
                 return false;
             }
 
-            // - On ne peut pas créer un avoir d'une facture d'acompte
-            //   pour lequel le devis a eu une facture finale.
-            return (
-                !invoice.is_prepayment ||
-                !invoice.parent_estimate?.has_final_invoice
-            );
+            // - Déjà géré manuellement : il n'y a rien à redéclarer.
+            return !invoice.is_manually_handled;
         },
 
         canOpenModal(): boolean {
@@ -438,25 +876,25 @@ const InvoiceDetailsModal = defineComponent({
 
         totalPaid(): Decimal {
             if (!this.isFetched || this.invoice === null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             const { payments } = this.invoice;
             if (payments.length <= 0) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return payments.reduce(
                 (total: Decimal, payment: InvoicePayment) => (
                     total.plus(payment.amount)
                 ),
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
 
         remainingAmount(): Decimal {
             if (!this.isFetched || this.invoice === null) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
             const { invoice, totalPaid } = this;
 
@@ -473,7 +911,7 @@ const InvoiceDetailsModal = defineComponent({
             // - Chaque paiement négatif est associé au premier paiement positif
             //   de même montant qui le précède et qui n'a pas déjà été lié,
             //   marquant ce dernier comme annulé.
-            const sorted = [...this.invoice.payments].sort(
+            const sorted = this.invoice.payments.toSorted(
                 (a: InvoicePayment, b: InvoicePayment) => {
                     if (a.date.isBefore(b.date)) {
                         return -1;
@@ -494,10 +932,10 @@ const InvoiceDetailsModal = defineComponent({
                     return;
                 }
 
-                const targetAmount = payment.amount.neg();
+                const targetAmount = payment.amount.negated();
                 const targetIndex = activePayments.findIndex(
                     (activePayment: InvoicePayment) => (
-                        activePayment.amount.equals(targetAmount)
+                        activePayment.amount.isEqualTo(targetAmount)
                     ),
                 );
                 if (targetIndex !== -1) {
@@ -509,7 +947,7 @@ const InvoiceDetailsModal = defineComponent({
             return cancelled;
         },
 
-        canRecordPayments(): boolean {
+        arePaymentsApplicable(): boolean {
             if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
                 return false;
             }
@@ -530,13 +968,30 @@ const InvoiceDetailsModal = defineComponent({
                 return false;
             }
 
-            // - Seules les factures envoyées acceptent des paiements.
-            const allowedStatuses: InvoiceStatus[] = [
+            // - Statuts pour lesquels des paiements sont pertinents.
+            const applicableStatuses: InvoiceStatus[] = [
                 InvoiceStatus.SENT,
                 InvoiceStatus.OVERDUE,
                 InvoiceStatus.PARTIALLY_PAID,
+                InvoiceStatus.MADE_AVAILABLE,
+                InvoiceStatus.ACCEPTED,
+                InvoiceStatus.PAYMENT_REPORTED,
+                InvoiceStatus.REPORTING_ERROR,
+                InvoiceStatus.REPORTING_STALLED,
+                InvoiceStatus.REPORTING_UNDELIVERED,
             ];
-            return allowedStatuses.includes(invoice.status);
+            return applicableStatuses.includes(invoice.status);
+        },
+
+        canRecordPayments(): boolean {
+            const { invoice } = this;
+            if (invoice === null || !this.arePaymentsApplicable) {
+                return false;
+            }
+
+            // - Pas de paiement tant que l'échec de
+            //   transmission n'est pas résolu.
+            return !invoice.has_failures;
         },
 
         canCancelPayments(): boolean {
@@ -552,6 +1007,11 @@ const InvoiceDetailsModal = defineComponent({
 
             // - Pas d'annulation sur une facture annulée.
             if (invoice.is_cancelled) {
+                return false;
+            }
+
+            // - Pas d'annulation tant qu'une anomalie de transmission n'est pas résolue.
+            if (invoice.has_failures) {
                 return false;
             }
 
@@ -577,11 +1037,17 @@ const InvoiceDetailsModal = defineComponent({
         // - Actualise le timestamp courant toutes les minutes.
         this.nowTimer = setInterval(() => { this.now = markRaw(DateTime.now()); }, 60_000);
 
+        // - Actualisation des données si besoin, toutes les 30 secondes.
+        this.refreshTimer = setInterval(() => { this.refresh(); }, 30_000);
+
         this.fetchData();
     },
     beforeDestroy() {
         if (this.nowTimer) {
             clearInterval(this.nowTimer);
+        }
+        if (this.refreshTimer) {
+            clearInterval(this.refreshTimer);
         }
     },
     methods: {
@@ -592,8 +1058,25 @@ const InvoiceDetailsModal = defineComponent({
         // ------------------------------------------------------
 
         async handleStatusChange(newStatus: InvoiceStatus) {
-            const { __, invoice, isStatusEditable, isSaving } = this;
+            const {
+                __,
+                __t,
+                invoice,
+                isSaving,
+                hasReporting,
+                statusOptions,
+                isStatusEditable,
+            } = this;
+
             if (invoice === null || !isStatusEditable || isSaving) {
+                return;
+            }
+
+            // - Un statut qui n'est pas proposé ne peut pas être demandé.
+            const isSelectable = statusOptions.some((option) => (
+                option.value === newStatus && (option.selectable ?? true)
+            ));
+            if (!isSelectable) {
                 return;
             }
 
@@ -605,6 +1088,26 @@ const InvoiceDetailsModal = defineComponent({
                 return;
             }
 
+            // - Passage en "envoyée" d'une facture soumise au reporting et pas encore transmise :
+            //   - Avec un abonnement Loxya Cloud, cela déclenche sa transmission électronique
+            //   - Sans abonnement, cela revient à la déclarer transmise manuellement.
+            //   => On demande confirmation avant de faire quoique ce soit.
+            if (newStatus === InvoiceStatus.SENT && hasReporting && !invoice.is_reported) {
+                const isConfirmed = await confirm({
+                    type: 'warning',
+                    text: ((): string => {
+                        if (!config.hasSubscription) {
+                            return __t('confirm-transmit-on-sent.without-subscription');
+                        }
+                        const _variant = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                        return __t(`confirm-transmit-on-sent.with-subscription.${_variant}`);
+                    })(),
+                });
+                if (!isConfirmed) {
+                    return;
+                }
+            }
+
             this.newStatus = newStatus;
 
             try {
@@ -614,24 +1117,45 @@ const InvoiceDetailsModal = defineComponent({
                 onUpdated?.(this.invoice);
                 onChange?.();
             } catch (error) {
-                // eslint-disable-next-line no-console
-                console.error(`Error occurred while updating an invoice status`, error);
-                this.$toasted.error(__('global.errors.unexpected-while-saving'));
+                // - Échec spécifique de la transmission électronique : le statut n'a pas
+                //   été modifié côté serveur, on se contente d'informer l'utilisateur.
+                if (error instanceof RequestError && error.code === ApiErrorCode.INVOICE_TRANSMISSION_FAILED) {
+                    this.$toasted.error(__t('reporting.errors.transmission-failed'));
+                } else {
+                    // eslint-disable-next-line no-console
+                    console.error(`Error occurred while updating an invoice status`, error);
+                    this.$toasted.error(__('global.errors.unexpected-while-saving'));
+                }
             } finally {
                 this.newStatus = null;
             }
         },
 
         async handleFinalize() {
-            const { __, invoice, canFinalize, isFinalizing } = this;
+            const { __, invoice, hasReporting, canFinalize, isFinalizing } = this;
             if (invoice === null || !canFinalize || isFinalizing) {
                 return;
             }
 
+            // - La finalisation ne déclenche une transmission immédiate qu'en mode
+            //   automatique (en manuel, la facture est enrôlée mais transmise à la main),
+            //   et à condition que Loxya puisse transmettre au nom de l'organisation.
+            const willTransmit = (
+                hasReporting &&
+                config.organization.isAuthenticated &&
+                config.invoices.transmissionMode === InvoiceTransmissionMode.AUTO
+            );
+
             const isConfirmed = await confirm({
                 type: 'warning',
-                text: __('confirm-finalize'),
-                confirmButtonText: __('actions.finalize'),
+                text: ((): string => {
+                    if (!willTransmit) {
+                        return __('confirm-finalize.without-transmission');
+                    }
+                    const _variant = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                    return __(`confirm-finalize.with-transmission.${_variant}`);
+                })(),
+                action: __('actions.finalize'),
             });
             if (!isConfirmed) {
                 return;
@@ -655,22 +1179,182 @@ const InvoiceDetailsModal = defineComponent({
             }
         },
 
+        async handleReport() {
+            const { __, __t, invoice, canReport, isReporting } = this;
+            if (invoice === null || !canReport || isReporting) {
+                return;
+            }
+
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: (() => {
+                    const _variant = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                    return __t(`confirm-report.${_variant}`);
+                })(),
+                action: (() => {
+                    const _variant = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                    return __(`actions.report.${_variant}`);
+                })(),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.report(invoice.id);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch (error) {
+                // - Échec spécifique de la transmission électronique : on informe
+                //   l'utilisateur (l'anomalie éventuelle sera reflétée par le suivi).
+                if (error instanceof RequestError && error.code === ApiErrorCode.INVOICE_TRANSMISSION_FAILED) {
+                    this.$toasted.error(__t('reporting.errors.transmission-failed'));
+                } else {
+                    // eslint-disable-next-line no-console
+                    console.error(`Error occurred while reporting an invoice`, error);
+                    this.$toasted.error(__('global.errors.unexpected-while-saving'));
+                }
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
+        async handleMarkReported() {
+            const { __, __t, invoice, canMarkReported, isReporting } = this;
+            if (invoice === null || !canMarkReported || isReporting) {
+                return;
+            }
+
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: __t('confirm-mark-reported'),
+                action: __t('actions.mark-as-reported'),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.report(invoice.id, true);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch {
+                this.$toasted.error(__('global.errors.unexpected-while-saving'));
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
+        async handleMarkDelivered() {
+            const { __, __t, invoice, canMarkDelivered, isReporting } = this;
+            if (invoice === null || !canMarkDelivered || isReporting) {
+                return;
+            }
+
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: __t('confirm-mark-delivered'),
+                action: __t('actions.mark-as-delivered'),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.markDelivered(invoice.id);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch {
+                this.$toasted.error(__('global.errors.unexpected-while-saving'));
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
+        async handleMarkManuallyHandled() {
+            const { __, __t, invoice, canMarkManuallyHandled, isReporting } = this;
+            if (invoice === null || !canMarkManuallyHandled || isReporting) {
+                return;
+            }
+
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: __t('confirm-mark-manually-handled'),
+                action: __t('actions.mark-as-manually-handled'),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.markManuallyHandled(invoice.id);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch {
+                this.$toasted.error(__('global.errors.unexpected-while-saving'));
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
         async handleSettlePayment() {
             if (this.invoice === null || !this.canRecordPayments) {
                 return;
             }
 
-            const { __, invoice, remainingAmount, isRefundContext } = this;
+            const { __, invoice, reporting, remainingAmount, isRefundContext } = this;
             const ___ = (key: string, params?: Record<string, number | string>): string => (
                 isRefundContext ? __(`refunds.${key}`, params) : __(`payments.${key}`, params)
             );
 
             const isConfirmed = await confirm({
                 type: 'warning',
-                text: ___('settle.confirm', {
-                    amount: formatAmount(remainingAmount, invoice.currency),
-                }),
-                confirmButtonText: ___('settle.label'),
+                text: ___(
+                    ((): string => {
+                        // - Encaissement non soumis au reporting.
+                        if (!invoice.has_payment_reporting) {
+                            return 'settle.confirm.default';
+                        }
+
+                        // - Facture déjà gérée hors Loxya : Le paiement suit et n'est pas
+                        //   transmis par Loxya, quel que soit l'abonnement. Prime donc
+                        //   sur l'absence d'abonnement.
+                        if (reporting?.mode === ReportingMode.MANUAL) {
+                            return 'settle.confirm.without-transmission';
+                        }
+
+                        // - Sans abonnement actif, Loxya ne peut pas transmettre :
+                        //   Le paiement sera enregistré comme transmis manuellement,
+                        //   sa transmission restant à la charge de l'utilisateur.
+                        if (!config.hasSubscription) {
+                            return 'settle.confirm.without-subscription';
+                        }
+
+                        // - Tant que l'identité de l'organisation n'est pas vérifiée,
+                        //   Loxya ne peut rien transmettre en son nom : le paiement
+                        //   restera en attente de cette vérification.
+                        if (!config.organization.isAuthenticated) {
+                            return 'settle.confirm.without-verified-identity';
+                        }
+
+                        // - Transmission automatique par Loxya.
+                        return 'settle.confirm.with-transmission';
+                    })(),
+                    { amount: formatAmount(remainingAmount, invoice.currency) },
+                ),
+                action: ___('settle.label'),
             });
             if (!isConfirmed) {
                 return;
@@ -698,44 +1382,43 @@ const InvoiceDetailsModal = defineComponent({
             }
         },
 
-        async handleCreateCreditNote() {
-            if (!this.canCreateCreditNote) {
+        async handleCreateCancellation() {
+            const { __, __t, invoice, canCreateCancellation, isCancelling } = this;
+            if (invoice === null || !canCreateCancellation || isCancelling) {
                 return;
             }
 
-            const { __ } = this;
             const isConfirmed = await confirm({
                 type: 'warning',
-                text: __('confirm-create-credit-note'),
+                text: __t('confirm-create-cancellation'),
             });
             if (!isConfirmed) {
                 return;
             }
 
+            this.isCancelling = true;
             try {
-                const creditNote = await apiInvoices.createCreditNote(this.invoice!.id);
+                const cancellation = await apiInvoices.cancel(invoice.id);
 
-                // - Actualise la facture courante.
-                await this.fetchData();
-
-                const {
-                    onChange,
-                    onRequestOpen,
-                    onCreditNoteCreated,
-                } = this.$props;
-
-                onCreditNoteCreated?.(creditNote);
+                const { onChange, onRequestOpen, onCancellationCreated } = this.$props;
+                onCancellationCreated?.(cancellation);
                 onChange?.();
 
-                // - Délègue l'ouverture de l'avoir créé au parent.
+                // - Délègue l'ouverture du document d'annulation créé au parent.
                 if (this.canOpenModal && onRequestOpen !== undefined) {
-                    onRequestOpen('invoice', creditNote.id);
+                    onRequestOpen('invoice', cancellation.id);
                     this.$emit('close');
+                    return;
                 }
+
+                // - Actualise le document courant.
+                await this.fetchData();
             } catch (error) {
                 // eslint-disable-next-line no-console
-                console.error(`Error occurred while saving the credit note`, error);
+                console.error(`Error occurred while saving the cancellation document`, error);
                 this.$toasted.error(__('global.errors.unexpected-while-saving'));
+            } finally {
+                this.isCancelling = false;
             }
         },
 
@@ -769,9 +1452,11 @@ const InvoiceDetailsModal = defineComponent({
             this.$emit('close');
         },
 
-        handleShowChildInvoice() {
-            const { childInvoice } = this;
-            if (childInvoice === null || !this.canOpenModal) {
+        handleShowChildInvoice(id: InvoiceExcerpt['id']) {
+            const childInvoice = this.childInvoices.find(
+                (_childInvoice: InvoiceExcerpt) => _childInvoice.id === id,
+            );
+            if (childInvoice === undefined || !this.canOpenModal) {
                 return;
             }
 
@@ -807,7 +1492,7 @@ const InvoiceDetailsModal = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-delete'),
-                confirmButtonText: __('global.yes-delete'),
+                action: __('global.yes-delete'),
             });
             if (!isConfirmed) {
                 return;
@@ -859,6 +1544,83 @@ const InvoiceDetailsModal = defineComponent({
             onChange?.();
         },
 
+        async handleReportPayment(payment: InvoicePayment) {
+            const { __, __t, invoice, isReporting } = this;
+            const canReport = this.canReportPayment(payment);
+            if (invoice === null || !canReport || isReporting) {
+                return;
+            }
+
+            // - Un rejet sur le fond se reproduira à l'identique tant que sa cause
+            //   n'a pas été corrigée : on le dit avant de laisser réessayer.
+            const isHopeless = (
+                payment.reporting?.failure?.status === PaymentFailureStatus.REJECTED
+            );
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: (
+                    !isHopeless
+                        ? __('payments.confirm-report')
+                        : __('payments.confirm-report-rejected')
+                ),
+                action: __('payments.reporting.actions.report'),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.reportPayment(invoice.id, payment.id);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch (error) {
+                // - Échec spécifique de la transmission électronique : le motif de
+                //   l'échec précédent reste consultable sur le paiement.
+                if (error instanceof RequestError && error.code === ApiErrorCode.INVOICE_TRANSMISSION_FAILED) {
+                    this.$toasted.error(__t('reporting.errors.transmission-failed'));
+                } else {
+                    // eslint-disable-next-line no-console
+                    console.error(`Error occurred while reporting an invoice payment`, error);
+                    this.$toasted.error(__('global.errors.unexpected-while-saving'));
+                }
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
+        async handleMarkPaymentReported(payment: InvoicePayment) {
+            const { __, invoice, isReporting } = this;
+            const canMarkReported = this.canMarkPaymentReported(payment);
+            if (invoice === null || !canMarkReported || isReporting) {
+                return;
+            }
+
+            const isConfirmed = await confirm({
+                type: 'warning',
+                text: __('payments.confirm-mark-reported'),
+                action: __('payments.reporting.actions.mark-as-reported'),
+            });
+            if (!isConfirmed) {
+                return;
+            }
+
+            this.isReporting = true;
+            try {
+                this.invoice = await apiInvoices.reportPayment(invoice.id, payment.id, true);
+
+                const { onUpdated, onChange } = this.$props;
+                onUpdated?.(this.invoice);
+                onChange?.();
+            } catch {
+                this.$toasted.error(__('global.errors.unexpected-while-saving'));
+            } finally {
+                this.isReporting = false;
+            }
+        },
+
         async handleCancelPayment(id: InvoicePayment['id']) {
             if (this.invoice === null || !this.canCancelPayments) {
                 return;
@@ -879,7 +1641,7 @@ const InvoiceDetailsModal = defineComponent({
             const isConfirmed = await confirm({
                 type: 'warning',
                 text: ___('cancel.confirm'),
-                confirmButtonText: ___('cancel.label'),
+                action: ___('cancel.label'),
             });
             if (!isConfirmed) {
                 return;
@@ -887,7 +1649,7 @@ const InvoiceDetailsModal = defineComponent({
 
             try {
                 await apiInvoices.addPayment(this.invoice.id, {
-                    amount: payment.amount.neg(),
+                    amount: payment.amount.negated(),
                 });
 
                 // - Actualise la facture courante.
@@ -903,11 +1665,86 @@ const InvoiceDetailsModal = defineComponent({
             }
         },
 
+        async handleShowReportingHistory() {
+            const { invoice, reporting } = this;
+            if (invoice === null || !this.hasReporting) {
+                return;
+            }
+
+            // - Seule la facturation électronique (e-invoicing) possède un suivi
+            //   de statuts, l'e-reporting ne fait que transmettre les données.
+            if (reporting === null || reporting.mode !== ReportingMode.EINVOICING) {
+                return;
+            }
+
+            await this.$modal.show(InvoiceReportingModal, { invoice });
+        },
+
+        async handleShowPaymentDetails(payment: InvoicePayment) {
+            const { invoice } = this;
+            if (invoice === null) {
+                return;
+            }
+
+            await this.$modal.show(PaymentDetailsModal, { payment, invoice });
+        },
+
         // ------------------------------------------------------
         // -
         // -    Méthodes internes
         // -
         // ------------------------------------------------------
+
+        isPaymentUnreported(payment: InvoicePayment): boolean {
+            if (!this.hasReporting) {
+                return false;
+            }
+
+            // - Un encaissement ne se déclare qu'une fois sa facture elle-même
+            //   transmise : avant, il partira avec elle. Et si elle a été annulée
+            //   sans jamais partir, son annulation n'a rien effacé sur le réseau,
+            //   où rien n'était parti : il n'y a donc rien à y déclarer.
+            const { invoice } = this;
+            if (invoice === null || !invoice.is_reported || this.isTransmissionRejected) {
+                return false;
+            }
+
+            return payment.has_reporting && !payment.is_reported;
+        },
+
+        canReportPayment(payment: InvoicePayment): boolean {
+            if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Loxya ne transmet qu'avec un abonnement actif ET une identité
+            //   vérifiée. Dès que l'un manque, on ne propose pas de (re)transmission :
+            //   la facture et les paiements sont marqués transmis manuellement.
+            const canTransmit = config.hasSubscription && config.organization.isAuthenticated;
+            if (!canTransmit || !this.hasReporting) {
+                return false;
+            }
+
+            // - La retransmission ne peut-être déclenchée que pour
+            //   un paiement non reporté ou dont la transmission a échoué.
+            return this.isPaymentUnreported(payment);
+        },
+
+        canMarkPaymentReported(payment: InvoicePayment): boolean {
+            if (!this.isFetched || this.invoice === null || !this.isTeamMember) {
+                return false;
+            }
+
+            // - Si la facture n'est pas soumise à reporting,
+            //   on ne peut pas marquer le paiement.
+            if (!this.hasReporting) {
+                return false;
+            }
+
+            // - Le marquage manuel ne peut-être spécifié que pour
+            //   un paiement non reporté ou dont la transmission a échoué.
+            return this.isPaymentUnreported(payment);
+        },
 
         canCancelPayment(payment: InvoicePayment): boolean {
             if (!this.canCancelPayments) {
@@ -929,7 +1766,7 @@ const InvoiceDetailsModal = defineComponent({
             // - On ne peut pas annuler un paiement dont le montant excède
             //   ce qui reste à annuler (cas où le paiement a été partiellement
             //   annulé par une annulation manuelle d'un autre montant).
-            return this.totalPaid.greaterThanOrEqualTo(payment.amount);
+            return this.totalPaid.isGreaterThanOrEqualTo(payment.amount);
         },
 
         async fetchData() {
@@ -943,22 +1780,68 @@ const InvoiceDetailsModal = defineComponent({
             }
         },
 
-        __(key: string, params?: Record<string, number | string>, count?: number): string {
+        async refresh() {
+            const { invoice, isRefreshing } = this;
+            if (invoice === null || isRefreshing) {
+                return;
+            }
+
+            // - Seule une transmission confiée à Loxya Cloud évolue d'elle-même.
+            const { reporting } = invoice;
+            if (reporting === null || reporting.mode === ReportingMode.MANUAL) {
+                return;
+            }
+
+            this.isRefreshing = true;
+            try {
+                const updatedInvoice = await apiInvoices.one(invoice.id);
+
+                // - Si la facture a été remplacée entre-temps, on ne va pas plus loin.
+                if (this.invoice !== invoice) {
+                    return;
+                }
+                this.invoice = updatedInvoice;
+
+                const hasChanged = (
+                    updatedInvoice.status !== invoice.status ||
+                    updatedInvoice.has_issues !== invoice.has_issues ||
+                    updatedInvoice.has_failures !== invoice.has_failures
+                );
+                if (hasChanged) {
+                    const { onUpdated, onChange } = this.$props;
+                    onUpdated?.(updatedInvoice);
+                    onChange?.();
+                }
+            } catch {
+                // - Un échec ici n'est pas "critique".
+            } finally {
+                this.isRefreshing = false;
+            }
+        },
+
+        __(key: string, params?: Record<string, number | string> | string, count?: number): string {
             key = !key.startsWith('global.')
                 ? `modal.invoice-details.${key}`
                 : key.replace(/^global\./, '');
 
-            return this.$t(key, params, count);
+            return this.$t(key, params, count)!;
+        },
+
+        __t(key: string, params?: Record<string, number | string> | string, count?: number): string {
+            const documentType = this.isCreditNote ? 'credit-note' : 'invoice';
+            return this.__(`${key}.${documentType}`, params, count);
         },
     },
     render() {
         const {
             __,
+            __t,
             status,
             invoice,
+            reporting,
             parentEstimate,
             parentInvoice,
-            childInvoice,
+            childInvoices,
             prepaymentInvoices,
             totalTaxes,
             totalPaid,
@@ -966,31 +1849,68 @@ const InvoiceDetailsModal = defineComponent({
             isDraft,
             isFetched,
             isDeleting,
+            isCancelling,
             isObsolete,
+            isOutdated,
             isDeletable,
             isFinalizing,
+            isReporting,
+            isUnreportable,
             isCreditNote,
             isTeamMember,
             canOpenModal,
             canFinalize,
-            canCreateCreditNote,
+            isCancellationCreatable,
+            canCreateCancellation,
+            isBuyerInvoiceable,
+            isBuyerTrashed,
+            canRegularizeWithCancellation,
             canRecordPayments,
+            arePaymentsApplicable,
             canCancelPayment,
+            canReportPayment,
+            canMarkPaymentReported,
             isRefundContext,
             showDetailedTotals,
             remainingAmount,
             statusOptions,
             isStatusEditable,
             isPreviewReady,
+            hasReporting,
             hasCriticalError,
+            isInvoiceUnreported,
+            isTransmissionRejected,
+            isTransmissionStalled,
+            isTransmissionUndelivered,
+            isTransmissionRefused,
+            isTransmissionDisputed,
+            isElectronicInvoicingEnabled,
+            isTransmissionAwaitingIdentity,
+            hasPaymentsAwaitingInvoiceTransmission,
+            unreportedPaymentsCount,
+            hasFailedPayments,
+            canReport,
+            canMarkReported,
+            canMarkDelivered,
+            canMarkManuallyHandled,
+            suggestsCloudSubscription,
+            isManuallyReportable,
             handleClose,
             handleDelete,
-            handleAddPayment,
+            handleReport,
             handleFinalize,
+            handleAddPayment,
+            handleMarkReported,
             handlePreviewReady,
             handleStatusChange,
             handleCancelPayment,
-            handleCreateCreditNote,
+            handleReportPayment,
+            handleMarkDelivered,
+            handleMarkManuallyHandled,
+            handleMarkPaymentReported,
+            handleShowPaymentDetails,
+            handleShowReportingHistory,
+            handleCreateCancellation,
             handleShowChildInvoice,
             handleShowParentInvoice,
             handleShowParentEstimate,
@@ -1028,13 +1948,26 @@ const InvoiceDetailsModal = defineComponent({
         const renderMoreActions = (): JSX.Element | null => {
             const actions = [];
 
-            if (canCreateCreditNote) {
+            if (isCancellationCreatable && !canRegularizeWithCancellation) {
                 actions.push(
                     <Button
                         type="danger"
-                        onClick={handleCreateCreditNote}
+                        disabled={!canCreateCancellation}
+                        loading={isCancelling}
+                        tooltip={(() => {
+                            if (isBuyerTrashed) {
+                                return __t('tooltips.buyer-trashed');
+                            }
+                            if (!isBuyerInvoiceable) {
+                                return __t('tooltips.buyer-not-invoiceable');
+                            }
+                            return hasPaymentsAwaitingInvoiceTransmission
+                                ? __('tooltips.transmission-required-before-cancelling')
+                                : undefined;
+                        })()}
+                        onClick={handleCreateCancellation}
                     >
-                        {__('actions.create-credit-note')}
+                        {__t('actions.create-cancellation')}
                     </Button>,
                 );
             }
@@ -1057,9 +1990,219 @@ const InvoiceDetailsModal = defineComponent({
                 : null;
         };
 
+        const renderAlerts = (): JSX.Element | null => {
+            const alerts: JSX.Element[] = [];
+
+            if (hasReporting) {
+                // - Facture ou encaissements non transmis.
+                if (isInvoiceUnreported || unreportedPaymentsCount > 0) {
+                    const awaitsIdentity = isTransmissionAwaitingIdentity && isTeamMember;
+                    if (awaitsIdentity && !invoice.has_failures) {
+                        alerts.push(
+                            <Alert type={AlertType.WARNING}>
+                                {(() => {
+                                    // - Sur une facture déjà transmise, ce sont ses seuls
+                                    //   encaissements qui attendent la vérification.
+                                    const _scope = isInvoiceUnreported ? 'default' : 'payments';
+                                    return __t(`reporting.alerts.unverified-identity.${_scope}`);
+                                })()}
+                            </Alert>,
+                        );
+                    } else {
+                        alerts.push(
+                            <Alert type={invoice.has_failures ? AlertType.ERROR : AlertType.WARNING}>
+                                {(() => {
+                                    let _variant = 'default';
+                                    if (awaitsIdentity) {
+                                        _variant = 'without-verified-identity';
+                                    } else if (canReport) {
+                                        _variant = 'with-subscription';
+                                    } else if (canMarkReported) {
+                                        _variant = 'without-subscription';
+                                    }
+
+                                    if (isInvoiceUnreported) {
+                                        if (invoice.has_failures) {
+                                            return __t(`reporting.alerts.transmission-failed.${_variant}`);
+                                        }
+
+                                        const _scope = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                                        return __t(`reporting.alerts.not-reported.${_scope}.${_variant}`);
+                                    }
+
+                                    return hasFailedPayments
+                                        ? __t(`reporting.alerts.payments-transmission-failed.${_variant}`)
+                                        : __t(`reporting.alerts.payments-not-reported.${_variant}`);
+                                })()}
+                            </Alert>,
+                        );
+                    }
+                }
+
+                // - Facture avec rejet de transmission (anomalie technique).
+                if (isTransmissionRejected && !invoice.is_cancelled && !invoice.is_manually_handled) {
+                    alerts.push(
+                        <Alert type={AlertType.ERROR}>
+                            {(() => {
+                                let _variant = 'default';
+                                if (isCancellationCreatable) {
+                                    _variant = config.hasSubscription ? 'resolvable-with-support' : 'resolvable';
+                                } else if (canMarkManuallyHandled) {
+                                    _variant = config.hasSubscription ? 'manual-with-support' : 'manual';
+                                }
+                                return __t(`reporting.alerts.rejected.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+
+                // - Facture déclarée à l'administration mais non acheminée.
+                if (isTransmissionUndelivered && !invoice.is_cancelled) {
+                    alerts.push(
+                        <Alert type={AlertType.WARNING}>
+                            {(() => {
+                                const _variant = isTeamMember ? 'member' : 'default';
+                                return __t(`reporting.alerts.undelivered.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+
+                // - Transmission restée sans réponse de la plateforme.
+                if (isTransmissionStalled) {
+                    alerts.push(
+                        <Alert type={AlertType.WARNING}>
+                            {(() => {
+                                const _variant = isTeamMember ? 'member' : 'default';
+                                return __t(`reporting.alerts.stalled.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+
+                // - Un litige / refus, lui, est masqué sur une facture annulée :
+                //   La facture corrective créée en résolution prime alors.
+                if (!invoice.is_cancelled && !invoice.is_manually_handled && (isTransmissionRefused || isTransmissionDisputed)) {
+                    alerts.push(
+                        <Alert type={isTransmissionDisputed ? AlertType.WARNING : AlertType.ERROR}>
+                            {(() => {
+                                let _variant = 'default';
+                                if (isCancellationCreatable) {
+                                    _variant = 'resolvable';
+                                } else if (canMarkManuallyHandled) {
+                                    _variant = 'manual';
+                                } else if (isTeamMember && !isTransmissionRefused) {
+                                    _variant = 'member';
+                                }
+
+                                return isTransmissionRefused
+                                    ? __t(`reporting.alerts.refused.${_variant}`)
+                                    : __t(`reporting.alerts.disputed.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+
+                // - En e-reporting, seules les données sont transmises à l'administration.
+                if (reporting !== null && reporting.mode === ReportingMode.EREPORTING) {
+                    alerts.push(
+                        <Alert type={AlertType.INFO}>
+                            {(() => {
+                                const _variant = isTeamMember ? 'member' : 'default';
+                                return __t(`reporting.alerts.data-only.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+
+                // - Transmise manuellement (hors Loxya).
+                if (reporting !== null && reporting.mode === ReportingMode.MANUAL) {
+                    alerts.push(
+                        <Alert type={AlertType.INFO}>
+                            {(() => {
+                                const _variant = isTeamMember ? 'member' : 'default';
+                                return __t(`reporting.alerts.manual.${_variant}`);
+                            })()}
+                        </Alert>,
+                    );
+                }
+            }
+
+            // - Document interne : son absence de transmission est voulue, et
+            //   pourrait sinon passer pour un oubli.
+            if (invoice.is_internal && isTeamMember && isElectronicInvoicingEnabled) {
+                alerts.push(
+                    <Alert type={AlertType.INFO}>
+                        {__t('reporting.alerts.internal')}
+                    </Alert>,
+                );
+            }
+
+            // - Facture dont Loxya n'assure pas la transmission.
+            if (isManuallyReportable && isTeamMember) {
+                alerts.push(
+                    <Alert type={AlertType.INFO}>
+                        {(() => {
+                            // - Rien ne détourne cette facture du circuit ordinaire :
+                            //   si elle n'a pas été transmise, c'est faute d'enrôlement.
+                            const { reporting_channel: channel } = invoice;
+                            if (channel === null || channel === ReportingChannel.DEFAULT) {
+                                return __t('reporting.alerts.manual-transmission.not-enrolled');
+                            }
+
+                            // - Faute de message propre à ce circuit, celui
+                            //   du cas général fait l'affaire.
+                            return (
+                                __t(`reporting.alerts.manual-transmission.${channel}`, '') ||
+                                __t(`reporting.alerts.manual-transmission.${ReportingChannel.OTHER}`)
+                            );
+                        })()}
+                    </Alert>,
+                );
+            }
+
+            // - Facture hors du champ du reporting : On explique l'absence
+            //   de transmission, qui pourrait sinon passer pour un oubli.
+            if (isUnreportable && isTeamMember) {
+                alerts.push(
+                    <Alert type={AlertType.INFO}>
+                        {__t('reporting.alerts.unreportable')}
+                    </Alert>,
+                );
+            }
+
+            return alerts.length <= 0 ? null : (
+                <div class="InvoiceDetails__alerts">
+                    {alerts}
+                </div>
+            );
+        };
+
+        const renderReporting = (): JSX.Element | null => {
+            if (!hasReporting || isDraft || isObsolete) {
+                return null;
+            }
+
+            return (
+                <section class="InvoiceDetails__reporting">
+                    <div class="InvoiceDetails__reporting__header">
+                        <h3 class="InvoiceDetails__reporting__title">
+                            {__('reporting.title')}
+                        </h3>
+                    </div>
+                    <div class="InvoiceDetails__reporting__content">
+                        <ReportingPreview
+                            invoice={invoice}
+                            onShowHistory={handleShowReportingHistory}
+                        />
+                    </div>
+                </section>
+            );
+        };
+
         const renderPayments = (): JSX.Element | null => {
             const { payments } = invoice;
-            if (!canRecordPayments && payments.length <= 0) {
+            if (!arePaymentsApplicable && payments.length <= 0) {
                 return null;
             }
 
@@ -1073,11 +2216,28 @@ const InvoiceDetailsModal = defineComponent({
                         <h3 class="InvoiceDetails__payments__header__title">
                             {___('title')}
                         </h3>
-                        {canRecordPayments && (
+                        {arePaymentsApplicable && (
                             <Button
                                 type="primary"
                                 icon="plus"
                                 size="small"
+                                disabled={!canRecordPayments}
+                                tooltip={(() => {
+                                    if (canRecordPayments) {
+                                        return undefined;
+                                    }
+
+                                    let reason: string | undefined;
+                                    if (invoice.status === InvoiceStatus.REPORTING_ERROR) {
+                                        reason = ___('readonly-reason.transmission-error');
+                                    }
+
+                                    return reason === undefined ? undefined : {
+                                        content: reason,
+                                        placement: 'top-end',
+                                        theme: 'warning',
+                                    };
+                                })()}
                                 onClick={handleAddPayment}
                             >
                                 {___('add')}
@@ -1095,45 +2255,98 @@ const InvoiceDetailsModal = defineComponent({
 
                         return (
                             <ul class="InvoiceDetails__payments__list">
-                                {payments.map((payment: InvoicePayment) => (
-                                    <li class="InvoiceDetails__payments__item" key={payment.id}>
-                                        <div class="InvoiceDetails__payments__item__primary">
-                                            <span class="InvoiceDetails__payments__item__amount">
-                                                {formatAmount(payment.amount, invoice.currency)}
-                                            </span>
-                                            <span class="InvoiceDetails__payments__item__details">
-                                                <span class="InvoiceDetails__payments__item__date">
-                                                    {payment.date.toReadable()}
+                                {payments.map((payment: InvoicePayment) => {
+                                    const _canCancelPayment = canCancelPayment(payment);
+                                    const _canReportPayment = canReportPayment(payment);
+                                    const _canMarkPaymentReported = canMarkPaymentReported(payment);
+                                    const _hasPaymentReporting = hasReporting && payment.has_reporting;
+
+                                    return (
+                                        <li class="InvoiceDetails__payments__item" key={payment.id}>
+                                            <div class="InvoiceDetails__payments__item__primary">
+                                                <span class="InvoiceDetails__payments__item__amount">
+                                                    {formatAmount(payment.amount, invoice.currency)}
                                                 </span>
-                                                {(payment.method !== null || payment.reference !== null) && (
-                                                    <ul class="InvoiceDetails__payments__item__meta">
-                                                        {payment.method !== null && (
-                                                            <li class="InvoiceDetails__payments__item__meta__part">
-                                                                {__(`global.payment-methods.${payment.method}`)}
-                                                            </li>
-                                                        )}
-                                                        {payment.reference !== null && (
-                                                            <li class="InvoiceDetails__payments__item__meta__part">
-                                                                {payment.reference}
-                                                            </li>
-                                                        )}
-                                                    </ul>
-                                                )}
-                                            </span>
-                                        </div>
-                                        {canCancelPayment(payment) && (
+                                                <span class="InvoiceDetails__payments__item__details">
+                                                    <span class="InvoiceDetails__payments__item__date">
+                                                        {payment.date.toReadable()}
+                                                    </span>
+                                                    {_hasPaymentReporting && (
+                                                        <Badge
+                                                            size="small"
+                                                            type={(() => {
+                                                                if (payment.reporting === null || payment.is_failed) {
+                                                                    return BadgeType.DANGER;
+                                                                }
+                                                                return payment.reporting.mode === ReportingMode.MANUAL
+                                                                    ? BadgeType.INFO
+                                                                    : BadgeType.SUCCESS;
+                                                            })()}
+                                                            label={(() => {
+                                                                if (payment.is_failed) {
+                                                                    return __('payments.reporting.statuses.failed');
+                                                                }
+                                                                if (payment.reporting === null) {
+                                                                    return __('payments.reporting.statuses.not-reported');
+                                                                }
+                                                                return payment.reporting.mode === ReportingMode.MANUAL
+                                                                    ? __('payments.reporting.statuses.reported-manually')
+                                                                    : __('payments.reporting.statuses.reported');
+                                                            })()}
+                                                        />
+                                                    )}
+                                                    {(payment.method !== null || payment.reference !== null) && (
+                                                        <ul class="InvoiceDetails__payments__item__meta">
+                                                            {payment.method !== null && (
+                                                                <li class="InvoiceDetails__payments__item__meta__part">
+                                                                    {__(`global.payment-methods.${payment.method}`)}
+                                                                </li>
+                                                            )}
+                                                            {payment.reference !== null && (
+                                                                <li class="InvoiceDetails__payments__item__meta__part">
+                                                                    {payment.reference}
+                                                                </li>
+                                                            )}
+                                                        </ul>
+                                                    )}
+                                                </span>
+                                            </div>
                                             <Dropdown icon="ellipsis-v" type="transparent">
                                                 <Button
-                                                    icon="ban"
-                                                    type="danger"
-                                                    onClick={() => { handleCancelPayment(payment.id); }}
+                                                    icon="eye"
+                                                    onClick={() => { handleShowPaymentDetails(payment); }}
                                                 >
-                                                    {___('cancel.label')}
+                                                    {___('details')}
                                                 </Button>
+                                                {_canReportPayment && (
+                                                    <Button
+                                                        icon="paper-plane"
+                                                        onClick={() => { handleReportPayment(payment); }}
+                                                    >
+                                                        {__('payments.reporting.actions.report')}
+                                                    </Button>
+                                                )}
+                                                {_canMarkPaymentReported && (
+                                                    <Button
+                                                        icon="clipboard-check"
+                                                        onClick={() => { handleMarkPaymentReported(payment); }}
+                                                    >
+                                                        {__('payments.reporting.actions.mark-as-reported')}
+                                                    </Button>
+                                                )}
+                                                {_canCancelPayment && (
+                                                    <Button
+                                                        icon="ban"
+                                                        type="danger"
+                                                        onClick={() => { handleCancelPayment(payment.id); }}
+                                                    >
+                                                        {___('cancel.label')}
+                                                    </Button>
+                                                )}
                                             </Dropdown>
-                                        )}
-                                    </li>
-                                ))}
+                                        </li>
+                                    );
+                                })}
                             </ul>
                         );
                     })()}
@@ -1244,7 +2457,7 @@ const InvoiceDetailsModal = defineComponent({
                             <span class="InvoiceDetails__amount__total">
                                 {(
                                     isCreditNote
-                                        ? formatAmount(invoice.total_with_taxes.neg(), invoice.currency)
+                                        ? formatAmount(invoice.total_with_taxes.negated(), invoice.currency)
                                         : formatAmount(invoice.total_with_taxes, invoice.currency)
                                 )}
                             </span>
@@ -1253,7 +2466,7 @@ const InvoiceDetailsModal = defineComponent({
                                     {__('global.including-taxes', {
                                         amount: (
                                             isCreditNote
-                                                ? formatAmount(totalTaxes!.neg(), invoice.currency)
+                                                ? formatAmount(totalTaxes!.negated(), invoice.currency)
                                                 : formatAmount(totalTaxes!, invoice.currency)
                                         ),
                                     })}
@@ -1283,6 +2496,7 @@ const InvoiceDetailsModal = defineComponent({
                             })()}
                         </div>
                     </div>
+                    {renderAlerts()}
                     <div class="InvoiceDetails__sidebar__body">
                         <div class="InvoiceDetails__infos">
                             <div class="InvoiceDetails__info">
@@ -1307,7 +2521,7 @@ const InvoiceDetailsModal = defineComponent({
                                             </span>
                                         </div>
                                     )}
-                                    {!isCreditNote && (
+                                    {(!isCreditNote && !invoice.is_internal) && (
                                         <div class="InvoiceDetails__info">
                                             <span class="InvoiceDetails__info__label">
                                                 {(
@@ -1336,6 +2550,7 @@ const InvoiceDetailsModal = defineComponent({
                                 </div>
                             )}
                         </div>
+                        {renderReporting()}
                         {parentEstimate !== null && (
                             <section class="InvoiceDetails__parent-estimate">
                                 <h3 class="InvoiceDetails__parent-estimate__title">
@@ -1375,7 +2590,10 @@ const InvoiceDetailsModal = defineComponent({
                         {parentInvoice !== null && (
                             <section class="InvoiceDetails__parent-invoice">
                                 <h3 class="InvoiceDetails__parent-invoice__title">
-                                    {__('parent-invoice.title')}
+                                    {(() => {
+                                        const _type = parentInvoice.is_credit_note ? 'credit-note' : 'invoice';
+                                        return __(`parent-invoice.title.${_type}`);
+                                    })()}
                                 </h3>
                                 <div
                                     role={canOpenModal ? 'button' : undefined}
@@ -1387,63 +2605,84 @@ const InvoiceDetailsModal = defineComponent({
                                 >
                                     <div class="InvoiceDetails__parent-invoice__content__info">
                                         <span class="InvoiceDetails__parent-invoice__content__number">
-                                            {(
-                                                parentInvoice.number === undefined
-                                                    ? __('parent-invoice.label.without-number', {
+                                            {((): string => {
+                                                const _type = parentInvoice.is_credit_note ? 'credit-note' : 'invoice';
+                                                if (parentInvoice.number === undefined) {
+                                                    return __(`parent-invoice.label.without-number.${_type}`, {
                                                         date: parentInvoice.created_at.format('L'),
                                                         hour: parentInvoice.created_at.format('HH:mm'),
-                                                    })
-                                                    : __('parent-invoice.label.with-number', {
-                                                        number: parentInvoice.number,
-                                                    })
-                                            )}
+                                                    });
+                                                }
+                                                return __(`parent-invoice.label.with-number.${_type}`, {
+                                                    number: parentInvoice.number,
+                                                });
+                                            })()}
                                         </span>
                                         <span class="InvoiceDetails__parent-invoice__content__amount">
-                                            {formatAmount(parentInvoice.total_with_taxes, parentInvoice.currency)}
+                                            {(
+                                                parentInvoice.is_credit_note
+                                                    ? formatAmount(parentInvoice.total_with_taxes.negated(), parentInvoice.currency)
+                                                    : formatAmount(parentInvoice.total_with_taxes, parentInvoice.currency)
+                                            )}
                                         </span>
                                     </div>
                                     <StatusBadge invoice={parentInvoice} />
                                 </div>
                             </section>
                         )}
-                        {childInvoice !== null && (
-                            <section class="InvoiceDetails__child-invoice">
-                                <h3 class="InvoiceDetails__child-invoice__title">
-                                    {__(`child-invoice.title.${childInvoice.is_credit_note ? 'credit-note' : 'invoice'}`)}
+                        {childInvoices.length > 0 && (
+                            <section class="InvoiceDetails__child-invoices">
+                                <h3 class="InvoiceDetails__child-invoices__title">
+                                    {(() => {
+                                        const _type = childInvoices[0].is_credit_note ? 'credit-note' : 'invoice';
+                                        return __(`child-invoice.title.${_type}`, {}, childInvoices.length);
+                                    })()}
                                 </h3>
-                                <div
-                                    role={canOpenModal ? 'button' : undefined}
-                                    class={[
-                                        'InvoiceDetails__child-invoice__content',
-                                        { 'InvoiceDetails__child-invoice__content--clickable': canOpenModal },
-                                    ]}
-                                    onClick={canOpenModal ? handleShowChildInvoice : () => {}}
-                                >
-                                    <div class="InvoiceDetails__child-invoice__content__info">
-                                        <span class="InvoiceDetails__child-invoice__content__number">
-                                            {((): string => {
-                                                const _type = childInvoice.is_credit_note ? 'credit-note' : 'invoice';
-                                                if (childInvoice.number === undefined) {
-                                                    return __(`child-invoice.label.draft.${_type}`, {
-                                                        date: childInvoice.created_at.format('L'),
-                                                        hour: childInvoice.created_at.format('HH:mm'),
-                                                    });
-                                                }
-                                                return __(`child-invoice.label.${_type}`, {
-                                                    number: childInvoice.number,
-                                                });
-                                            })()}
-                                        </span>
-                                        <span class="InvoiceDetails__child-invoice__content__amount">
-                                            {(
-                                                childInvoice.is_credit_note
-                                                    ? formatAmount(childInvoice.total_with_taxes.neg(), childInvoice.currency)
-                                                    : formatAmount(childInvoice.total_with_taxes, childInvoice.currency)
+                                <ul class="InvoiceDetails__child-invoices__list">
+                                    {childInvoices.map((childInvoice: InvoiceExcerpt) => (
+                                        <li
+                                            key={childInvoice.id}
+                                            role={canOpenModal ? 'button' : undefined}
+                                            class={[
+                                                'InvoiceDetails__child-invoices__item',
+                                                {
+                                                    'InvoiceDetails__child-invoices__item--clickable': canOpenModal,
+                                                    'InvoiceDetails__child-invoices__item--inactive': childInvoice.is_cancelled,
+                                                },
+                                            ]}
+                                            onClick={(
+                                                canOpenModal
+                                                    ? () => { handleShowChildInvoice(childInvoice.id); }
+                                                    : () => {}
                                             )}
-                                        </span>
-                                    </div>
-                                    <StatusBadge invoice={childInvoice} />
-                                </div>
+                                        >
+                                            <div class="InvoiceDetails__child-invoices__item__info">
+                                                <span class="InvoiceDetails__child-invoices__item__number">
+                                                    {((): string => {
+                                                        const _type = childInvoice.is_credit_note ? 'credit-note' : 'invoice';
+                                                        if (childInvoice.number === undefined) {
+                                                            return __(`child-invoice.label.draft.${_type}`, {
+                                                                date: childInvoice.created_at.format('L'),
+                                                                hour: childInvoice.created_at.format('HH:mm'),
+                                                            });
+                                                        }
+                                                        return __(`child-invoice.label.${_type}`, {
+                                                            number: childInvoice.number,
+                                                        });
+                                                    })()}
+                                                </span>
+                                                <span class="InvoiceDetails__child-invoices__item__amount">
+                                                    {(
+                                                        childInvoice.is_credit_note
+                                                            ? formatAmount(childInvoice.total_with_taxes.negated(), childInvoice.currency)
+                                                            : formatAmount(childInvoice.total_with_taxes, childInvoice.currency)
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <StatusBadge invoice={childInvoice} />
+                                        </li>
+                                    ))}
+                                </ul>
                             </section>
                         )}
                         {prepaymentInvoices.length > 0 && (
@@ -1484,7 +2723,7 @@ const InvoiceDetailsModal = defineComponent({
                                                 <span class="InvoiceDetails__prepayment-invoices__item__amount">
                                                     {(
                                                         prepaymentInvoice.is_credit_note
-                                                            ? formatAmount(prepaymentInvoice.total_with_taxes.neg(), prepaymentInvoice.currency)
+                                                            ? formatAmount(prepaymentInvoice.total_with_taxes.negated(), prepaymentInvoice.currency)
                                                             : formatAmount(prepaymentInvoice.total_with_taxes, prepaymentInvoice.currency)
                                                     )}
                                                 </span>
@@ -1496,63 +2735,200 @@ const InvoiceDetailsModal = defineComponent({
                             </section>
                         )}
                         {renderPayments()}
-                        <div class="InvoiceDetails__actions">
-                            <div class="InvoiceDetails__actions__main">
-                                {((): JSX.Element => {
+                        <div class="InvoiceDetails__footer">
+                            {suggestsCloudSubscription && (
+                                <Ad icon="cloud" url="https://loxya.cloud">
+                                    {(() => {
+                                        const _variant = isDraft ? 'draft' : 'published';
+                                        return __t(`reporting.cloud-ad.${_variant}`);
+                                    })()}
+                                </Ad>
+                            )}
+                            <div class="InvoiceDetails__actions">
+                                {((): JSX.Element[] => {
+                                    // - Brouillon finalisable.
                                     if (isDraft && canFinalize) {
+                                        return [
+                                            <div class="InvoiceDetails__actions__row">
+                                                <Button
+                                                    type="primary"
+                                                    icon="check"
+                                                    loading={isFinalizing}
+                                                    onClick={handleFinalize}
+                                                    class="InvoiceDetails__actions__row__button"
+                                                >
+                                                    {__('actions.finalize')}
+                                                </Button>
+                                                {renderMoreActions()}
+                                            </div>,
+                                        ];
+                                    }
+
+                                    const rows: JSX.Element[] = [];
+
+                                    // - Bouton de régularisation par annulation (avoir,
+                                    //   ou facture interne pour un avoir).
+                                    if (canRegularizeWithCancellation) {
+                                        rows.push(
+                                            <div class="InvoiceDetails__actions__row">
+                                                <Button
+                                                    type="danger"
+                                                    icon="file-alt:regular"
+                                                    class="InvoiceDetails__actions__row__button"
+                                                    disabled={!canCreateCancellation}
+                                                    loading={isCancelling}
+                                                    tooltip={(() => {
+                                                        if (isBuyerTrashed) {
+                                                            return __t('tooltips.buyer-trashed');
+                                                        }
+                                                        if (!isBuyerInvoiceable) {
+                                                            return __t('tooltips.buyer-not-invoiceable');
+                                                        }
+                                                        return hasPaymentsAwaitingInvoiceTransmission
+                                                            ? __('tooltips.transmission-required-before-cancelling')
+                                                            : undefined;
+                                                    })()}
+                                                    onClick={handleCreateCancellation}
+                                                >
+                                                    {__t('actions.create-cancellation')}
+                                                </Button>
+                                            </div>,
+                                        );
+                                    }
+
+                                    // - Bouton de reporting.
+                                    const reportButton = (() => {
+                                        if (!canReport && !canMarkReported) {
+                                            return null;
+                                        }
+
+                                        if (canReport) {
+                                            const isRetry = !isInvoiceUnreported || invoice.has_failures;
+                                            return (
+                                                <ButtonDropdown
+                                                    icon="file-import"
+                                                    type={!isRetry ? 'primary' : 'warning'}
+                                                    label={((): string => {
+                                                        if (isInvoiceUnreported) {
+                                                            const _variant = invoice.has_data_reporting_only ? 'data-only' : 'default';
+                                                            return invoice.has_failures
+                                                                ? __(`actions.retry-report.${_variant}`)
+                                                                : __(`actions.report.${_variant}`);
+                                                        }
+                                                        return __('actions.retry-report-payments', {}, unreportedPaymentsCount);
+                                                    })()}
+                                                    loading={isReporting}
+                                                    onClick={handleReport}
+                                                    class="InvoiceDetails__actions__row__button"
+                                                    actions={[
+                                                        {
+                                                            type: !isRetry ? 'primary' : 'default',
+                                                            label: __t('actions.mark-as-reported'),
+                                                            icon: 'clipboard-check',
+                                                            onClick: handleMarkReported,
+                                                        },
+                                                    ]}
+                                                />
+                                            );
+                                        }
+
                                         return (
                                             <Button
                                                 type="primary"
-                                                icon="check"
-                                                loading={isFinalizing}
-                                                onClick={handleFinalize}
-                                                class="InvoiceDetails__actions__main__button"
+                                                icon="clipboard-check"
+                                                loading={isReporting}
+                                                onClick={handleMarkReported}
+                                                class="InvoiceDetails__actions__row__button"
                                             >
-                                                {__('actions.finalize')}
+                                                {__t('actions.mark-as-reported')}
                                             </Button>
                                         );
-                                    }
-
-                                    const isOutdated = [
-                                        InvoiceStatus.OBSOLETE,
-                                        InvoiceStatus.CANCELLED,
-                                    ].includes(status!);
-
-                                    if (invoice.url.ubl !== null) {
-                                        return (
-                                            <ButtonDropdown
-                                                icon="download"
-                                                type={!isOutdated ? 'primary' : 'secondary'}
-                                                class="InvoiceDetails__actions__main__button"
-                                                label={__('global.download')}
-                                                to={invoice.url.pdf}
-                                                download
-                                                actions={[
-                                                    {
-                                                        label: __('actions.download-ubl'),
-                                                        type: !isOutdated ? 'primary' : 'secondary',
-                                                        icon: 'file-code',
-                                                        target: invoice.url.ubl,
-                                                        download: true,
-                                                    },
-                                                ]}
-                                            />
+                                    })();
+                                    if (reportButton !== null) {
+                                        rows.push(
+                                            <div class="InvoiceDetails__actions__row">
+                                                {reportButton}
+                                            </div>,
                                         );
                                     }
 
-                                    return (
-                                        <Button
-                                            type={!isOutdated ? 'primary' : 'secondary'}
-                                            icon="download"
-                                            class="InvoiceDetails__actions__main__button"
-                                            to={invoice.url.pdf}
-                                            download
-                                        >
-                                            {__('global.download')}
-                                        </Button>
-                                    );
+                                    // - Bouton de prise en charge manuelle, la transmission
+                                    //   n'ayant plus de suite et le document n'étant pas annulable.
+                                    if (canMarkManuallyHandled) {
+                                        rows.push(
+                                            <div class="InvoiceDetails__actions__row">
+                                                <Button
+                                                    type="primary"
+                                                    icon="check"
+                                                    onClick={handleMarkManuallyHandled}
+                                                    class="InvoiceDetails__actions__row__button"
+                                                >
+                                                    {__t('actions.mark-as-manually-handled')}
+                                                </Button>
+                                            </div>,
+                                        );
+                                    }
+
+                                    // - Bouton de remise du document, le réseau
+                                    //   n'étant pas parvenu à le porter au client.
+                                    if (canMarkDelivered) {
+                                        rows.push(
+                                            <div class="InvoiceDetails__actions__row">
+                                                <Button
+                                                    type="primary"
+                                                    icon="paper-plane"
+                                                    onClick={handleMarkDelivered}
+                                                    class="InvoiceDetails__actions__row__button"
+                                                >
+                                                    {__t('actions.mark-as-delivered')}
+                                                </Button>
+                                            </div>,
+                                        );
+                                    }
+
+                                    return rows.concat([
+                                        <div class="InvoiceDetails__actions__row">
+                                            {(() => {
+                                                const _type = rows.length === 0 && !isOutdated ? 'primary' : 'secondary';
+
+                                                if (invoice.url.ubl !== null) {
+                                                    return (
+                                                        <ButtonDropdown
+                                                            icon="download"
+                                                            type={_type}
+                                                            class="InvoiceDetails__actions__row__button"
+                                                            label={__('global.download')}
+                                                            to={invoice.url.pdf}
+                                                            download
+                                                            actions={[
+                                                                {
+                                                                    label: __('actions.download-ubl'),
+                                                                    type: _type,
+                                                                    icon: 'file-code',
+                                                                    target: invoice.url.ubl,
+                                                                    download: true,
+                                                                },
+                                                            ]}
+                                                        />
+                                                    );
+                                                }
+
+                                                return (
+                                                    <Button
+                                                        type={_type}
+                                                        icon="download"
+                                                        class="InvoiceDetails__actions__row__button"
+                                                        to={invoice.url.pdf}
+                                                        download
+                                                    >
+                                                        {__('global.download')}
+                                                    </Button>
+                                                );
+                                            })()}
+                                            {renderMoreActions()}
+                                        </div>,
+                                    ]);
                                 })()}
-                                {renderMoreActions()}
                             </div>
                         </div>
                     </div>

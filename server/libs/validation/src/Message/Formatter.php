@@ -16,8 +16,7 @@ final class Formatter
     /** @var callable */
     private $translator;
 
-    /** @var ParameterStringifier */
-    private $parameterStringifier;
+    private ParameterStringifier $parameterStringifier;
 
     public function __construct(callable $translator, ParameterStringifier $parameterStringifier)
     {
@@ -41,7 +40,7 @@ final class Formatter
                 }
 
                 $value = $parameters[$match[1]];
-                return !is_string($value) && !is_integer($value)
+                return !is_string($value) && !is_int($value)
                     ? $this->parameterStringifier->stringify($match[1], $value)
                     : (string) $value;
             },

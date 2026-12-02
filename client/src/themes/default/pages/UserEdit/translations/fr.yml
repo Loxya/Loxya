@@ -3,9 +3,15 @@ title-edit-simple: Modifier l'utilisateur
 title-edit: "Modifier l'utilisateur «\_{name}\_»"
 
 help-group:
-    "- L'accès «\_Administration\_» donne tous les droits, dont celui de créer d'autres utilisateurs.\n
-    - L'accès «\_Supervision\_» permet de tout faire, sauf gérer les parcs, les utilisateurs et les paramètres du logiciel.\n
-    - L'accès «\_Opération\_» permet à l'utilisateur d'effectuer la plupart des opérations courantes.\n
-    - L'accès «\_Consultation du planning général\_» permet à l'utilisateur de consulter le planning.\n"
+    administration:
+        "Le niveau d'accès «\_Administration\_» donne tous les droits, y compris celui de créer d'autres utilisateurs."
+    supervision:
+        "Le niveau d'accès «\_Supervision\_» permet de tout faire, sauf gérer les parcs, les utilisateurs et les paramètres du logiciel."
+    operation:
+        "Le niveau d'accès «\_Opération\_» permet à l'utilisateur d'effectuer la plupart des opérations courantes."
+    scheduling:
+        "Le niveau d'accès «\_Planification\_» permet à l'utilisateur de gérer les événements et réservations, ainsi que leurs inventaires de départ et de retour."
+    readonly-planning-general:
+        "Le niveau d'accès «\_Consultation du planning général\_» permet à l'utilisateur de consulter le planning."
 
 saved: Utilisateur sauvegardé.

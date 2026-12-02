@@ -1,0 +1,6 @@
+/bin/ export-ignore
+/.git* export-ignore
+/.resources/ export-ignore
+/.editorconfig export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore

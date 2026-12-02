@@ -32,6 +32,7 @@ const getDefaults = (): Settings => ({
         public: {
             enabled: false,
         },
+        keepColorWhenPast: false,
     },
     returnInventory: {
         mode: ReturnInventoryMode.START_EMPTY,
