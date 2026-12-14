@@ -34,7 +34,7 @@ const Roles = defineComponent({
     computed: {
         sortedRoles(): Role[] {
             const { roles } = this;
-            return [...roles].sort((a: Role, b: Role) => (
+            return roles.toSorted((a: Role, b: Role) => (
                 stringCompare(a.name, b.name)
             ));
         },
@@ -104,7 +104,7 @@ const Roles = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-permanently-delete'),
-                confirmButtonText: __('global.yes-permanently-delete'),
+                action: __('global.yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 this.$delete(this.processing, this.processing.indexOf(id));

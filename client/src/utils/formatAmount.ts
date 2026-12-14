@@ -1,5 +1,5 @@
 import { getLocale } from '@/globals/lang';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import config from '@/globals/config';
 
 import type Currency from '@/utils/currency';

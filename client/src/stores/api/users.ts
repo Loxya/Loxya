@@ -18,7 +18,7 @@ import type { SchemaInfer } from '@/utils/validation';
  *
  * NOTE IMPORTANTE:
  * En cas de modif., pensez à aussi mettre à jour les constantes du modèle back-end.
- * {@see {@link /server/src/App/Models/User.php}}
+ * (Voir {@link /server/src/App/Models/User.php})
  */
 export enum BookingsViewMode {
     /** Vue en calendrier (timeline) */
@@ -33,7 +33,7 @@ export enum BookingsViewMode {
  *
  * NOTE IMPORTANTE:
  * En cas de modif., pensez à aussi mettre à jour les constantes du modèle back-end.
- * {@see {@link /server/src/App/Models/User.php}}
+ * (Voir {@link /server/src/App/Models/User.php})
  */
 export enum TechniciansViewMode {
     /** Vue sous forme de timeline. */
@@ -75,7 +75,7 @@ export const UserSchema = UserSummarySchema.extend({
         (value: string | null) => value ?? '?',
     ),
     phone: z.phone().nullable(),
-    group: z.nativeEnum(Group),
+    group: z.enum(Group),
 });
 
 export const UserDetailsSchema = UserSchema.extend({
@@ -90,8 +90,8 @@ export const UserDetailsSchema = UserSchema.extend({
 
 export const UserSettingsSchema = z.strictObject({
     language: z.string(),
-    default_bookings_view: z.nativeEnum(BookingsViewMode),
-    default_technicians_view: z.nativeEnum(TechniciansViewMode),
+    default_bookings_view: z.enum(BookingsViewMode),
+    default_technicians_view: z.enum(TechniciansViewMode),
     disable_contextual_popovers: z.boolean(),
     disable_search_persistence: z.boolean(),
 });

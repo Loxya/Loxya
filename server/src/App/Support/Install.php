@@ -6,13 +6,14 @@ namespace Loxya\Support;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Loxya\Config\Config;
+use Loxya\Services\Cache;
 
 final class Install
 {
-    public const MIN_PHP_VERSION = '8.1';
-    public const MAX_PHP_VERSION = '8.3';
+    public const string MIN_PHP_VERSION = '8.3';
+    public const string MAX_PHP_VERSION = '8.5';
 
-    public const REQUIRED_PHP_EXTENSIONS = [
+    public const array REQUIRED_PHP_EXTENSIONS = [
         'bcmath',
         'curl',
         'dom',
@@ -37,6 +38,34 @@ final class Install
     public static function isConfigured(): bool
     {
         return Config::customConfigExists();
+    }
+
+    /**
+     * Indique si le secret de scellement a disparu
+     * alors que des données scellées subsistent.
+     *
+     * @return bool `true` si le secret a été perdu, `false` sinon.
+     */
+    public static function hasLostIntegritySecret(): bool
+    {
+        // - Sans configuration, l'application n'est pas
+        //   installée : aucun secret n'a donc été perdu.
+        if (!static::isConfigured() || Config::get('integritySecret') !== null) {
+            return false;
+        }
+
+        try {
+            /** @var Connection $dbConnection */
+            $dbConnection = container('database')->getConnection();
+            return $dbConnection->table('invoice_journal')->exists();
+        } catch (QueryException $e) {
+            // - Si la table est absente (`42S02`) ...
+            //   => Installation antérieure à la mise en place du scellement.
+            if ($e->getCode() === '42S02') {
+                return false;
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -147,7 +176,7 @@ final class Install
 
         // - Si cette version de l'application est déjà marquée
         //   comme migrée, on ne va pas plus loin.
-        $cache = container('cache');
+        $cache = container(Cache::class);
         $useCache = Config::getEnv() === 'production';
         $cacheEntry = $cache->getItem(sprintf('migrations.up-to-date.%s', Config::getVersionNumber()));
         if ($useCache && $cacheEntry->isHit()) {

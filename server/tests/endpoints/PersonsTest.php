@@ -154,6 +154,22 @@ final class PersonsTest extends ApiTestCase
                     "75001 Paris",
                 ]),
             ],
+            [
+                'id' => 9,
+                'user_id' => null,
+                'first_name' => 'Camille',
+                'last_name' => 'Durand',
+                'full_name' => 'Camille Durand',
+                'email' => 'camille.durand@amis-patrimoine.fr',
+                'phone' => null,
+                'street' => null,
+                'additional_street' => null,
+                'postal_code' => null,
+                'administrative_area' => null,
+                'locality' => null,
+                'country' => 'FR',
+                'address' => null,
+            ],
         ]);
     }
 
@@ -161,10 +177,11 @@ final class PersonsTest extends ApiTestCase
     {
         $this->client->get('/api/persons');
         $this->assertStatusCode(StatusCode::STATUS_OK);
-        $this->assertResponsePaginatedData(8, [
+        $this->assertResponsePaginatedData(9, [
             self::data(6),
             self::data(5),
             self::data(8),
+            self::data(9),
             self::data(7),
             self::data(3),
             self::data(1),
@@ -175,20 +192,20 @@ final class PersonsTest extends ApiTestCase
 
     public function testGetAllWithSearch(): void
     {
-        $this->client->get('/api/persons?search=jea');
+        $this->client->get('/api/persons', ['search' => 'jea']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(2, [
             self::data(1), // - Jean Fountain
             self::data(4), // - Jean Garcia
         ]);
 
-        $this->client->get('/api/persons?search=jean fou');
+        $this->client->get('/api/persons', ['search' => 'jean fou']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(1), // - Jean Fountain
         ]);
 
-        $this->client->get('/api/persons?search=garcia jean');
+        $this->client->get('/api/persons', ['search' => 'garcia jean']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(4), // - Jean Garcia
@@ -197,11 +214,11 @@ final class PersonsTest extends ApiTestCase
 
     public function testGetAllWithLimit(): void
     {
-        $this->client->get('/api/persons?limit=2');
+        $this->client->get('/api/persons', ['limit' => 2]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseHasKeyEquals('pagination.perPage', 2);
-        $this->assertResponseHasKeyEquals('pagination.total.pages', 4);
-        $this->assertResponsePaginatedData(8, [
+        $this->assertResponseHasKeyEquals('pagination.total.pages', 5);
+        $this->assertResponsePaginatedData(9, [
             self::data(6),
             self::data(5),
         ]);

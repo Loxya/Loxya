@@ -45,7 +45,7 @@ final class Cnh extends AbstractRule
         }
 
         $dv1 = $s1 % 11;
-        if ($input[9] !== ($dv1 > 9) ? 0 : $dv1) {
+        if ($input[9] !== ($dv1 > 9 ? 0 : $dv1)) {
             return false;
         }
 

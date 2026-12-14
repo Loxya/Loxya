@@ -180,7 +180,7 @@ const Inventory = defineComponent({
             if (Array.isArray(this.locked)) {
                 return this.locked.includes(InventoryLock.STATE);
             }
-            return this.locked === true;
+            return this.locked;
         },
 
         isCommentSpecificallyLocked(): boolean {

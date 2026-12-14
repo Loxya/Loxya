@@ -1,10 +1,11 @@
+import ConfigSchema from './@schema';
 import deepFreeze from 'deep-freeze-strict';
 import {
+    WeightUnit,
     BillingMode,
     ReturnPolicy,
-    WeightUnit,
+    InvoiceTransmissionMode,
 } from './@enums';
-import ConfigSchema from './@schema';
 
 import type { RawGlobalConfig, GlobalConfig } from './@types';
 
@@ -52,6 +53,8 @@ if (window.__SERVER_CONFIG__?.isSslEnabled !== undefined) {
 const defaultConfig: RawGlobalConfig = {
     baseUrl,
     isSslEnabled,
+    hasMonitoring: false,
+    hasSubscription: false,
     version: '__DEV__',
     mainCountry: 'FR',
     defaultLang: 'fr',
@@ -62,9 +65,11 @@ const defaultConfig: RawGlobalConfig = {
     },
     features: {
         technicians: true,
+        eInvoicing: true,
     },
     organization: {
         name: null,
+        isAuthenticated: false,
         isVatExempted: false,
         vatExemptionCode: null,
         vatExemptionReason: null,
@@ -75,6 +80,7 @@ const defaultConfig: RawGlobalConfig = {
     },
     invoices: {
         paymentTermDays: 15,
+        transmissionMode: InvoiceTransmissionMode.AUTO,
     },
     defaultPaginationLimit: 100,
     maxConcurrentFetches: 2,

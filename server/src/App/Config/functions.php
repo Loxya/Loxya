@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\Feature;
 use Loxya\Kernel;
+use Loxya\Services\I18n;
+use Loxya\Services\Logger;
 use Monolog\Level as LogLevel;
 use Slim\Interfaces\RouteParserInterface;
 
@@ -15,13 +17,15 @@ use Slim\Interfaces\RouteParserInterface;
  *
  * NOTE: À n'utiliser que dans les cas ou l'auto-wiring n'est pas disponible.
  *
- * @param string $id (optional) Un éventuel identifiant de service à retourner.
+ * @template T of object
  *
- * @return mixed Le conteneur lui-même si aucun identifiant n'est passé, le service lié à l'id sinon.
+ * @param class-string<T>|string|null $id (optional) Un éventuel identifiant de service à retourner.
+ *
+ * @return ($id is class-string<T> ? T : mixed) Le conteneur lui-même si aucun identifiant n'est
+ *                                              passé, le service lié à l'id sinon.
  */
 function container(?string $id = null): mixed
 {
-    /** @var Container $container */
     $container = Kernel::get()->getContainer();
     return $id ? $container->get($id) : $container;
 }
@@ -56,7 +60,7 @@ function debug($message, ...$vars): void
     }
     $parts[] = $message;
 
-    container('logger')->log(LogLevel::Debug, implode(' ', $parts));
+    container(Logger::class)->log(LogLevel::Debug, implode(' ', $parts));
 }
 
 /**
@@ -78,12 +82,14 @@ function getExecutionTime(?float $start = null): string
 /**
  * Pour utiliser une transaction de DB, qui rollback les requêtes SQL en cas d'exception.
  *
- * @param callable $callback Le code effectuant les opérations sur la base de données.
- *                           (et donc qui seront rollback en cas d'erreur)
+ * @template T
  *
- * @return mixed Le retour de la fonction de callback.
+ * @param (\Closure(): T) $callback Le code effectuant les opérations sur la base de données.
+ *                                  (et donc qui seront rollback en cas d'erreur)
+ *
+ * @return T Le retour de la fonction de callback.
  */
-function dbTransaction(callable $callback): mixed
+function dbTransaction(\Closure $callback): mixed
 {
     /** @var Connection $dbConnection */
     $dbConnection = container('database')->getConnection();
@@ -112,7 +118,7 @@ function dbTransaction(callable $callback): mixed
  */
 function __(string $key): string
 {
-    return container('i18n')->translate($key);
+    return container(I18n::class)->translate($key);
 }
 
 /**
@@ -177,19 +183,7 @@ function increaseMemory(string $limit, callable $callback): mixed
  */
 function isCli(): bool
 {
-    return strtolower(php_sapi_name()) === 'cli';
-}
-
-/**
- * Permet de savoir si on est actuellement dans un contexte
- * d'exécution de test sur un environnement d'intégration continue.
- *
- * @return bool `true` si on est en mode test sur un environnement
- *              d'intégration continue, `false` sinon.
- */
-function isCI(): bool
-{
-    return Config::getEnv() === 'test' && !empty(env('CI'));
+    return strtolower(PHP_SAPI) === 'cli';
 }
 
 /**
@@ -206,6 +200,18 @@ function isContainerized(): bool
 }
 
 /**
+ * Permet de savoir si on est actuellement dans un contexte
+ * d'exécution de test sur un environnement d'intégration continue.
+ *
+ * @return bool `true` si on est en mode test sur un environnement
+ *              d'intégration continue, `false` sinon.
+ */
+function isCI(): bool
+{
+    return Config::getEnv() === 'test' && !empty(env('CI'));
+}
+
+/**
  * Permet de savoir si une fonctionnalité est activée.
  *
  * @param Feature $feature La fonctionnalité à vérifier.
@@ -214,7 +220,15 @@ function isContainerized(): bool
  */
 function isFeatureEnabled(Feature $feature): bool
 {
-    return Config::get(sprintf('features.%s', $feature->value), true);
+    return match ($feature) {
+        Feature::EINVOICING => (
+            Config::get('features.e-invoicing') !== false &&
+            Config::getOrganizationCountry()->hasInvoiceReporting()
+        ),
+        default => (
+            Config::get(sprintf('features.%s', $feature->value), true)
+        )
+    };
 }
 
 /**

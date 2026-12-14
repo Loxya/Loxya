@@ -6,6 +6,7 @@ namespace Loxya\Support\Pdf;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use horstoeko\zugferd\ZugferdDocumentPdfMerger;
 use Loxya\Config\Config;
+use Loxya\Support\File\File;
 use Loxya\Support\Str;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Http\Response;
@@ -116,12 +117,12 @@ class HybridPdf implements PdfInterface
         return $response;
     }
 
-    public function asMailAttachment(): array
+    public function asFile(): File
     {
-        return [
-            'mimeType' => 'application/pdf',
-            'filename' => $this->getName(),
-            'content' => $this->asBinaryString(),
-        ];
+        return new File(
+            name: $this->getName(),
+            mimeType: 'application/pdf',
+            content: $this->asBinaryString(),
+        );
     }
 }

@@ -7,12 +7,10 @@ declare(strict_types=1);
 
 namespace Respect\Validation\Rules;
 
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
-use function date;
 use function is_numeric;
 use function is_scalar;
-use function sprintf;
-use function strtotime;
 
 /**
  * Validates if a year is leap.
@@ -29,17 +27,15 @@ final class LeapYear extends AbstractRule
     public function validate($input): bool
     {
         if (is_numeric($input)) {
-            $date = strtotime(sprintf('%d-02-29', (int) $input));
-
-            return (bool) date('L', (int) $date);
+            return CarbonImmutable::createFromDate((int) $input, 1, 1)->isLeapYear();
         }
 
         if (is_scalar($input)) {
-            return $this->validate((int) date('Y', (int) strtotime((string) $input)));
+            return CarbonImmutable::parse((string) $input)->isLeapYear();
         }
 
         if ($input instanceof DateTimeInterface) {
-            return $this->validate($input->format('Y'));
+            return CarbonImmutable::instance($input)->isLeapYear();
         }
 
         return false;

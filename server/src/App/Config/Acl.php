@@ -7,7 +7,7 @@ use Loxya\Models\Enums\Group;
 
 final class Acl
 {
-    public const LIST = [
+    public const array LIST = [
         Group::ADMINISTRATION => [
             'allow' => '*',
             'deny' => [
@@ -157,14 +157,19 @@ final class Acl
             ],
             'Invoice' => [
                 'getAll',
+                'getStats',
                 'getOne',
                 'getOnePdf',
                 'getOneUbl',
                 'create',
-                'createCreditNote',
+                'cancel',
                 'finalize',
                 'updateStatus',
                 'addPayment',
+                'report',
+                'reportPayment',
+                'markDelivered',
+                'markManuallyHandled',
                 'delete',
             ],
             'Estimate' => [
@@ -172,6 +177,7 @@ final class Acl
                 'getOne',
                 'getOnePdf',
                 'create',
+                'update',
                 'createInvoice',
                 'finalize',
                 'updateStatus',
@@ -200,8 +206,10 @@ final class Acl
             'Calendar' => [
                 'public',
             ],
+            'Monitoring' => [
+                'relay',
+            ],
             'Entry' => [
-                'external',
                 'default',
             ],
             'api-catch-not-found',
@@ -266,10 +274,6 @@ final class Acl
                 'restore',
                 'delete',
             ],
-            'Country' => [
-                'getAll',
-                'getOne',
-            ],
             'Company' => [
                 'getAll',
                 'getOne',
@@ -331,14 +335,19 @@ final class Acl
             ],
             'Invoice' => [
                 'getAll',
+                'getStats',
                 'getOne',
                 'getOnePdf',
                 'getOneUbl',
                 'create',
-                'createCreditNote',
+                'cancel',
                 'finalize',
                 'updateStatus',
                 'addPayment',
+                'report',
+                'reportPayment',
+                'markDelivered',
+                'markManuallyHandled',
                 'delete',
             ],
             'Estimate' => [
@@ -346,6 +355,7 @@ final class Acl
                 'getOne',
                 'getOnePdf',
                 'create',
+                'update',
                 'createInvoice',
                 'finalize',
                 'updateStatus',
@@ -374,8 +384,115 @@ final class Acl
             'Calendar' => [
                 'public',
             ],
+            'Monitoring' => [
+                'relay',
+            ],
             'Entry' => [
-                'external',
+                'default',
+            ],
+            'api-catch-not-found',
+        ],
+        Group::SCHEDULING => [
+            'Auth' => [
+                'getSelf',
+                'logout',
+            ],
+            'Property' => [
+                'getAll',
+            ],
+            'User' => [
+                'getOne',
+                'getSettings',
+                'update',
+                'updateSettings',
+            ],
+            'Tag' => [
+                'getAll',
+            ],
+            'DegressiveRate' => [
+                'getAll',
+            ],
+            'Tax' => [
+                'getAll',
+            ],
+            'Category' => [
+                'getAll',
+            ],
+            'Technician' => [
+                'getAll',
+                'getAllWhileEvent',
+            ],
+            'Role' => [
+                'getAll',
+            ],
+            'Beneficiary' => [
+                'getAll',
+            ],
+            'Park' => [
+                'getAll',
+                'getList',
+                'getOne',
+            ],
+            'Material' => [
+                'getAll',
+                'getOne',
+                'getTags',
+                'getDocuments',
+                'getBookings',
+                'getUses',
+                'getAllWhileEvent',
+                'getPicture',
+            ],
+            'Event' => [
+                'getAll',
+                'getOne',
+                'getOnePdf',
+                'getEvents',
+                'getDocuments',
+                'getMissingMaterials',
+                'getReminders',
+                'create',
+                'duplicate',
+                'attachDocument',
+                'update',
+                'updateNote',
+                'restore',
+                'updateDepartureInventory',
+                'finishDepartureInventory',
+                'cancelDepartureInventory',
+                'updateReturnInventory',
+                'finishReturnInventory',
+                'notifyAboutNotReturnedMaterials',
+                'cancelReturnInventory',
+                'delete',
+                'archive',
+                'unarchive',
+                'createAssignment',
+                'updateAssignment',
+                'deleteAssignment',
+                'createPosition',
+                'deletePosition',
+            ],
+            'Setting' => [
+                'getAll',
+            ],
+            'Booking' => [
+                'getAll',
+                'getOne',
+                'getOneSummary',
+                'updateMaterials',
+            ],
+            'BookingMaterial' => [
+                'resynchronize',
+            ],
+            'Document' => [
+                'getFile',
+                'delete',
+            ],
+            'Calendar' => [
+                'public',
+            ],
+            'Entry' => [
                 'default',
             ],
             'api-catch-not-found',
@@ -418,10 +535,6 @@ final class Acl
                 'getOne',
             ],
             'Beneficiary' => [
-                'getAll',
-                'getOne',
-            ],
-            'Country' => [
                 'getAll',
                 'getOne',
             ],
@@ -475,8 +588,10 @@ final class Acl
             'Calendar' => [
                 'public',
             ],
+            'Monitoring' => [
+                'relay',
+            ],
             'Entry' => [
-                'external',
                 'default',
             ],
             'api-catch-not-found',
@@ -494,13 +609,21 @@ final class Acl
             'Material' => [
                 'getPicture',
             ],
+            'Category' => [
+                'getAll',
+            ],
+            'Park' => [
+                'getList',
+            ],
+            'Tag' => [
+                'getAll',
+            ],
+            'Monitoring' => [
+                'relay',
+            ],
             'Entry' => [
                 'healthcheck',
                 'default',
-            ],
-            'Setup' => [
-                'index',
-                'endInstall',
             ],
             'Setting' => [
                 'getAll',

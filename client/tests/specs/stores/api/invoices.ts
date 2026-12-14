@@ -18,4 +18,12 @@ describe('Invoices Api', () => {
             await expect(apiInvoices.one(1)).resolves.toMatchSnapshot();
         });
     });
+
+    describe('stats()', () => {
+        it('parse the returned data correctly', async () => {
+            const responseData = { failures_count: 3, issues_count: 5 };
+            jest.spyOn(requester, 'get').mockResolvedValue(responseData);
+            await expect(apiInvoices.stats()).resolves.toMatchSnapshot();
+        });
+    });
 });

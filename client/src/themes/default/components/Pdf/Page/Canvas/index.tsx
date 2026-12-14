@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue';
+import { defineComponent, markRaw } from 'vue';
 import { getMaxCanvasPixels } from '@/globals/terminal';
 
 import type { PropType, Raw } from 'vue';
@@ -93,37 +93,45 @@ const PdfPageCanvas = defineComponent({
 
             let task: PDFRenderTask | null = null;
             try {
-                let viewport = page.getViewport({ scale });
-
+                const base = page.getViewport({ scale: 1 });
                 const devicePixelRatio = window.devicePixelRatio || 1;
 
-                // - Prevent "Canvas area exceeds the maximum limit" error.
+                // - Bride l'aire et chaque côté du canvas réel pour éviter l'erreur
+                //   « Canvas area exceeds the maximum limit » (ou un rendu corrompu).
                 // @see https://pqina.nl/blog/canvas-area-exceeds-the-maximum-limit/
-                const requiredPixels = viewport.width * viewport.height;
-                if (requiredPixels > maxCanvasPixels) {
-                    const adjustedScale = (scale * maxCanvasPixels) / requiredPixels;
-                    viewport = page.getViewport({ scale: adjustedScale });
-                }
+                const maxSide = Math.sqrt(maxCanvasPixels);
+                const maxTotalScale = Math.min(
+                    Math.sqrt(maxCanvasPixels / (base.width * base.height)),
+                    maxSide / base.width,
+                    maxSide / base.height,
+                );
 
-                $canvas.width = viewport.width * devicePixelRatio;
-                $canvas.height = viewport.height * devicePixelRatio;
+                // - Échelle de rendu (pixels physiques), densité d'écran comprise.
+                const renderScale = Math.min(scale * devicePixelRatio, maxTotalScale);
+                const viewport = page.getViewport({ scale: renderScale });
 
+                $canvas.width = Math.floor(viewport.width);
+                $canvas.height = Math.floor(viewport.height);
+
+                // - Taille d'affichage (CSS), bridée si l'échelle dépasse à elle seule la limite.
+                const displayScale = Math.min(scale, maxTotalScale);
                 if (!this.width) {
-                    $canvas.style.width = `${viewport.width}px`;
+                    $canvas.style.width = `${Math.floor(base.width * displayScale)}px`;
                 }
                 if (!this.height) {
-                    $canvas.style.height = `${viewport.height}px`;
+                    $canvas.style.height = `${Math.floor(base.height * displayScale)}px`;
                 }
 
-                const context = $canvas.getContext('2d')!;
-                context.scale(devicePixelRatio, devicePixelRatio);
+                const context = $canvas.getContext('2d', { willReadFrequently: true })!;
 
-                task = page.render({
+                task = markRaw(page.render({
                     canvas: $canvas,
                     intent: 'display',
                     canvasContext: context,
                     viewport,
-                });
+                }));
+                this.renderingTask = task;
+
                 await task.promise;
             } catch (error) {
                 if (task === this.renderingTask) {

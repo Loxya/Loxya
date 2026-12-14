@@ -13,8 +13,6 @@ type Payload = {
  * Permet de supprimer 1 quantité d'un matériel du store.
  *
  * - S'il n'existe pas encore ou qu'il est déjà vide, rien ne se passera.
- * - Si c'est un matériel unitaire, la dernière unité "interne" sélectionnée
- *   sera automatiquement supprimée.
  *
  * NOTE: Cette fonction mute le state passé en paramètre !
  *

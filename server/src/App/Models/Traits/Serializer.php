@@ -3,15 +3,16 @@ declare(strict_types=1);
 
 namespace Loxya\Models\Traits;
 
-use Brick\Math\BigDecimal as Decimal;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Collection;
 use Loxya\Contracts\Serializable;
+use Loxya\Models\BaseModel;
 use Loxya\Support\Address;
 use Loxya\Support\Country;
+use Loxya\Support\Math\Decimal;
 
 /**
- * @phpstan-require-extends \Loxya\Models\BaseModel
+ * @phpstan-require-extends BaseModel
  */
 trait Serializer
 {

@@ -38,3 +38,11 @@ Thumbs.db
 *.stTheme.cache
 *.tmlanguage.cache
 *.tmPreferences.cache
+
+#
+# - Autres fichiers
+#
+
+.sentryclirc
+.sentryclirc.*
+.glitchtip-cli.rc

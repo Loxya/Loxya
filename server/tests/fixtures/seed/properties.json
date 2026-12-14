@@ -61,7 +61,7 @@
         "updated_at": "2021-02-12 14:00:00"
     },
     {
-        "id": 6,
+        "id": 8,
         "name": "Prix d'achat",
         "entities": ["material"],
         "type": "float",
@@ -74,7 +74,7 @@
         "updated_at": "2024-07-08 12:00:00"
     },
     {
-        "id": 7,
+        "id": 9,
         "name": "Lieu d'usage",
         "entities": ["material"],
         "type": "list",

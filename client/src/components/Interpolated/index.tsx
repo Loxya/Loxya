@@ -3,10 +3,10 @@ import { defineComponent } from 'vue';
 
 import type { PropType } from 'vue';
 
-export type TagFunction = (content: string) => JSX.Element;
+export type TagFunction = (content: string) => JSX.Node;
 
-// @see https://regex101.com/r/qhlJ6f/1
-const PLACEHOLDER_REGEX = /<(?<tag>\w+)>(?<content>.*?)<\/\k<tag>>/gs;
+// @see https://regex101.com/r/jdpDxQ/1
+const PLACEHOLDER_REGEX = /<(?<tag>[\w-]+)(?:\s*\/>|>(?<content>.*?)<\/\k<tag>>)/gs;
 
 type Props = {
     /** La chaîne contenant les balises à remplacer. */
@@ -14,10 +14,12 @@ type Props = {
 
     /**
      * Dictionnaire des remplacements. La clé correspond au nom de balise
-     * (ex. `'terms'` pour la balise `<terms>`), la valeur est une fonction
-     * qui transforme le contenu.
+     * (ex. `'terms'` pour la balise `<terms>`).
+     *
+     * La valeur est soit une fonction qui transforme le contenu
+     * de la balise, soit directement le nœud à insérer.
      */
-    placeholders: Record<string, TagFunction>,
+    placeholders: Record<string, TagFunction | JSX.Node>,
 };
 
 /**
@@ -25,6 +27,10 @@ type Props = {
  *
  * Pour chaque balise trouvée dans `text`, utilise la fonction correspondante
  * dans `placeholders` pour générer un composant avec le contenu associé.
+ *
+ * Les balises auto-fermantes (`<tag />`) sont également prises en charge. Pour
+ * ces simples points d'insertion, la valeur associée dans `placeholders` peut
+ * être directement le nœud à insérer, plutôt qu'une fonction.
  *
  * @example
  * ```tsx
@@ -47,14 +53,14 @@ const Interpolated = defineComponent({
         },
     },
     computed: {
-        parsed(): Array<JSX.Element | string> {
+        parsed(): JSX.Node[] {
             const { text, placeholders } = this;
 
-            const output: Array<JSX.Element | string> = [];
+            const output: JSX.Node[] = [];
 
             const cursor: number = [...text.matchAll(PLACEHOLDER_REGEX)].reduce(
                 (_cursor: number, { 0: full, index, groups }: RegExpExecArray) => {
-                    const { tag, content } = groups!;
+                    const { tag, content = '' } = groups!;
 
                     // - Texte avant la balise.
                     if (index > _cursor) {
@@ -62,8 +68,12 @@ const Interpolated = defineComponent({
                     }
 
                     const renderer = placeholders[tag];
-                    if (typeof renderer === 'function') {
-                        output.push(renderer(content));
+                    if (renderer !== undefined) {
+                        output.push((
+                            typeof renderer === 'function'
+                                ? renderer(content)
+                                : renderer
+                        ));
                     } else {
                         if (process.env.NODE_ENV === 'development') {
                             // eslint-disable-next-line no-console

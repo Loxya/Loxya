@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,6 +15,7 @@ use Loxya\Models\Casts\AsDecimal;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Support\Arr;
 use Loxya\Support\Assert;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Rules\SchemaStrict;
 use Loxya\Support\Validation\ValidationsException;
 use Loxya\Support\Validation\Validator as V;
@@ -33,12 +34,10 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, TaxComponent> $components
  * @property-read Collection<array-key, Material> $materials
  */
+#[Table('taxes', timestamps: false)]
 final class Tax extends BaseModel implements Serializable
 {
     use Serializer;
-
-    protected $table = 'taxes';
-    public $timestamps = false;
 
     protected $attributes = [
         'name' => null,
@@ -50,9 +49,9 @@ final class Tax extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
-            'is_group' => V::custom([$this, 'checkIsGroup']),
-            'value' => V::custom([$this, 'checkValue']),
+            'name' => V::custom($this->checkName(...)),
+            'is_group' => V::custom($this->checkIsGroup(...)),
+            'value' => V::custom($this->checkValue(...)),
         ];
     }
 
@@ -62,7 +61,7 @@ final class Tax extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         // - Pour les pays avec TVA simple, le nom DOIT être `null`.
         //   (il sera généré à la volée à l'affichage)
@@ -98,7 +97,7 @@ final class Tax extends BaseModel implements Serializable
         return !$alreadyExists ?: 'tax-name-already-in-use';
     }
 
-    public function checkIsGroup(mixed $value)
+    protected function checkIsGroup(mixed $value): mixed
     {
         V::boolType()->check($value);
 
@@ -107,7 +106,7 @@ final class Tax extends BaseModel implements Serializable
         return !$organizationCountry->hasSimpleVatSystem() || !$value;
     }
 
-    public function checkValue(mixed $value)
+    protected function checkValue(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
 
@@ -138,8 +137,8 @@ final class Tax extends BaseModel implements Serializable
         $allowedRates = $organizationCountry->getVatRates(extended: true);
         $isAcceptableRate = (
             $allowedRates === null ||
-            Arr::some($allowedRates, static fn ($allowedRate) => (
-                Decimal::of($allowedRate)->isEqualTo($value)
+            Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                $allowedRate->isEqualTo($value)
             ))
         );
         if (!$isAcceptableRate) {
@@ -170,12 +169,14 @@ final class Tax extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<TaxComponent, $this> */
     public function components(): HasMany
     {
         return $this->hasMany(TaxComponent::class, 'tax_id')
             ->orderBy('id');
     }
 
+    /** @return HasMany<Material, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class, 'tax_id')
@@ -198,12 +199,12 @@ final class Tax extends BaseModel implements Serializable
         'value' => AsDecimal::class,
     ];
 
-    public function getIsUsedAttribute(): bool
+    protected function getIsUsedAttribute(): bool
     {
         return $this->exists && $this->materials->count() > 0;
     }
 
-    public function getIsDefaultAttribute(): bool
+    protected function getIsDefaultAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -214,7 +215,7 @@ final class Tax extends BaseModel implements Serializable
     }
 
     /** @return Collection<array-key, TaxComponent> */
-    public function getComponentsAttribute(): Collection
+    protected function getComponentsAttribute(): Collection
     {
         return $this->getRelationValue('components');
     }
@@ -237,6 +238,7 @@ final class Tax extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         return dbTransaction(function () use ($data) {
@@ -293,7 +295,7 @@ final class Tax extends BaseModel implements Serializable
 
             if ($components->isNotEmpty()) {
                 $errors = $components
-                    ->filter(static fn ($component) => !$component->isValid())
+                    ->reject(static fn ($component) => $component->isValid())
                     ->map(static fn ($component) => $component->validationErrors())
                     ->all();
 
@@ -334,6 +336,7 @@ final class Tax extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function delete()
     {
         // - Si la taxe est utilisée, elle ne peut pas être supprimée.

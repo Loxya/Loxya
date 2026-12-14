@@ -5,6 +5,10 @@
     flex-direction: column;
     height: 100%;
 
+    &__warning {
+        margin-bottom: globals.$spacing-medium;
+    }
+
     &__table {
         flex: 1;
 
@@ -63,6 +67,29 @@
                 &--total-with-taxes {
                     display: table-cell;
                 }
+            }
+        }
+    }
+
+    &__number {
+        $sub-block: &;
+
+        display: inline-flex;
+        align-items: center;
+        gap: globals.$spacing-small;
+
+        &__warning {
+            color: globals.$text-warning-color;
+
+            &--danger {
+                color: globals.$text-danger-color;
+            }
+        }
+
+        &--empty {
+            #{$sub-block}__value {
+                color: globals.$text-light-color;
+                font-style: italic;
             }
         }
     }

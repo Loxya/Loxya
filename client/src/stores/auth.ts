@@ -23,8 +23,9 @@ const setSessionCookie = (token: string): void => {
         secure: config.isSslEnabled,
 
         // - Note: Permet la création de cookies lorsque Loxya est
-        //   intégré dans des systèmes tiers (e.g. Notion).
+        //         intégré dans des systèmes tiers (e.g. Notion).
         sameSite: config.isSslEnabled ? 'None' : 'Lax',
+        partitioned: config.isSslEnabled,
     };
 
     if (timeout) {
@@ -32,6 +33,14 @@ const setSessionCookie = (token: string): void => {
         const timeoutDate = new Date(Date.now() + timeoutMs);
         cookieConfig.expires = timeoutDate;
     }
+
+    // - Note: Si le partitionnement est activé, supprime aussi l'éventuel
+    //         cookie non partitionné laissé par les versions antérieures,
+    //         sans quoi la déconnexion ne serait pas complète.
+    cookies.remove(cookie, {
+        secure: config.isSslEnabled,
+        sameSite: config.isSslEnabled ? 'None' : 'Lax',
+    });
 
     cookies.set(cookie, token, cookieConfig);
 };
@@ -158,7 +167,20 @@ const store: Module<State, RootState> = {
             if (wasLogged && full) {
                 window.location.assign(`${config.baseUrl}${theme}/logout`);
             } else {
-                cookies.remove(config.auth.cookie);
+                cookies.remove(config.auth.cookie, {
+                    secure: config.isSslEnabled,
+                    sameSite: config.isSslEnabled ? 'None' : 'Lax',
+                    partitioned: config.isSslEnabled,
+                });
+
+                // - Note: Supprime aussi l'éventuel cookie non partitionné laissé
+                //         par les versions antérieures, sans quoi la déconnexion
+                //         ne serait pas complète.
+                cookies.remove(config.auth.cookie, {
+                    secure: config.isSslEnabled,
+                    sameSite: config.isSslEnabled ? 'None' : 'Lax',
+                });
+
                 window.location.assign(
                     wasLogged
                         ? `${config.baseUrl}${theme}/login`

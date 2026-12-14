@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Support\Xml;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
+use Loxya\Support\File\File;
 use Loxya\Support\Str;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Http\Response;
@@ -68,12 +69,12 @@ class Xml implements XmlInterface
         }
     }
 
-    public function asMailAttachment(): array
+    public function asFile(): File
     {
-        return [
-            'mimeType' => 'application/xml',
-            'filename' => $this->getName(),
-            'content' => $this->content,
-        ];
+        return new File(
+            name: $this->getName(),
+            mimeType: 'application/xml',
+            content: $this->content,
+        );
     }
 }

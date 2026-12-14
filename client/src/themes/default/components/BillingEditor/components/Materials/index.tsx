@@ -1,6 +1,6 @@
 import './index.scss';
 import pick from 'lodash/pick';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import { confirm } from '@/utils/alert';
 import isTruthy from '@/utils/isTruthy';
@@ -10,6 +10,7 @@ import Dropdown from '@/themes/default/components/Dropdown';
 import Select from '@/themes/default/components/Select';
 import Button from '@/themes/default/components/Button';
 import Input from '@/themes/default/components/Input';
+import getReadableTaxData from '../../utils/getReadableTaxData';
 import getTaxOptionsFactory from '../../utils/getTaxOptions';
 import formatAmount from '@/utils/formatAmount';
 import formatNumber from '@/utils/formatNumber';
@@ -213,32 +214,42 @@ const BillingEditorMaterials = defineComponent({
                     key: 'price',
                     title: __('columns.unit-price-period'),
                     render: (material: BillingMaterial, errors: Record<string, any> | undefined) => {
-                        const renderValue = (): JSX.Element => (
-                            <span
-                                class={[
-                                    'BillingEditorMaterials__item__price__input',
-                                    {
-                                        'BillingEditorMaterials__item__price__input--unsynced': (
-                                            material.unit_price.isUnsynced
-                                        ),
-                                    },
-                                ]}
-                            >
-                                <Input
-                                    type="text"
-                                    value={material.unit_price.current.toString()}
-                                    invalid={!!errors?.unit_price}
-                                    addon={currency.symbol}
-                                    class="BillingEditorMaterials__item__price__input__field"
-                                    onInput={(newValue: string) => {
-                                        handleInputPrice(material.id, newValue);
-                                    }}
-                                    onChange={(newValue: string) => {
-                                        handleChangePrice(material.id, newValue);
-                                    }}
-                                />
-                            </span>
-                        );
+                        const renderValue = (): JSX.Element => {
+                            if (material.is_static) {
+                                return (
+                                    <span class="BillingEditorMaterials__item__price__static-value">
+                                        {formatAmount(material.unit_price.current)}
+                                    </span>
+                                );
+                            }
+
+                            return (
+                                <span
+                                    class={[
+                                        'BillingEditorMaterials__item__price__input',
+                                        {
+                                            'BillingEditorMaterials__item__price__input--unsynced': (
+                                                material.unit_price.isUnsynced
+                                            ),
+                                        },
+                                    ]}
+                                >
+                                    <Input
+                                        type="text"
+                                        value={material.unit_price.current.toString()}
+                                        invalid={!!errors?.unit_price}
+                                        addon={currency.symbol}
+                                        class="BillingEditorMaterials__item__price__input__field"
+                                        onInput={(newValue: string) => {
+                                            handleInputPrice(material.id, newValue);
+                                        }}
+                                        onChange={(newValue: string) => {
+                                            handleChangePrice(material.id, newValue);
+                                        }}
+                                    />
+                                </span>
+                            );
+                        };
 
                         return (
                             <span class="BillingEditorMaterials__item__price">
@@ -286,6 +297,27 @@ const BillingEditorMaterials = defineComponent({
                             taxes: material.taxes.current,
                         };
 
+                        if (material.is_static) {
+                            const readableTax = getReadableTaxData(tax, { sellerCountry, translator: __c });
+                            return (
+                                <span
+                                    class={[
+                                        'BillingEditorMaterials__item__tax',
+                                        'BillingEditorMaterials__item__tax--static',
+                                    ]}
+                                >
+                                    <span class="BillingEditorMaterials__item__tax__value">
+                                        {readableTax.value}
+                                    </span>
+                                    {readableTax.details !== undefined && (
+                                        <span class="BillingEditorMaterials__item__tax__details">
+                                            ({readableTax.details})
+                                        </span>
+                                    )}
+                                </span>
+                            );
+                        }
+
                         // - Si on est en régime standard, qu'on a pas de taxe sélectionnée
                         //   et qu'on a un reliquat de détails de taxes, c'est que la taxe
                         //   a été supprimée entres temps.
@@ -300,7 +332,7 @@ const BillingEditorMaterials = defineComponent({
                                         ? `${_tax.name} (${_tax.value.toString()}%)`
                                         : `${_tax.value.toString()}%`
                                 ))
-                                .join(' +\u00A0');
+                                .join(' +\u{A0}');
 
                             return (
                                 <span class="BillingEditorMaterials__item__obsolete-tax">
@@ -360,21 +392,31 @@ const BillingEditorMaterials = defineComponent({
                             );
                         }
 
-                        const renderValue = (): JSX.Element => (
-                            <Input
-                                type="text"
-                                value={material.discount_rate.toString()}
-                                invalid={!!errors?.discount_rate}
-                                addon="%"
-                                class="BillingEditorMaterials__item__discount__input"
-                                onInput={(newValue: string) => {
-                                    handleInputDiscount(material.id, newValue);
-                                }}
-                                onChange={(newValue: string) => {
-                                    handleChangeDiscount(material.id, newValue);
-                                }}
-                            />
-                        );
+                        const renderValue = (): JSX.Element => {
+                            if (material.is_static) {
+                                return (
+                                    <span class="BillingEditorMaterials__item__discount__static-value">
+                                        {material.discount_rate.toString()}%
+                                    </span>
+                                );
+                            }
+
+                            return (
+                                <Input
+                                    type="text"
+                                    value={material.discount_rate.toString()}
+                                    invalid={!!errors?.discount_rate}
+                                    addon="%"
+                                    class="BillingEditorMaterials__item__discount__input"
+                                    onInput={(newValue: string) => {
+                                        handleInputDiscount(material.id, newValue);
+                                    }}
+                                    onChange={(newValue: string) => {
+                                        handleChangeDiscount(material.id, newValue);
+                                    }}
+                                />
+                            );
+                        };
 
                         return (
                             <div class="BillingEditorMaterials__item__discount">
@@ -399,7 +441,7 @@ const BillingEditorMaterials = defineComponent({
                 {
                     key: 'actions',
                     render: (material: BillingMaterial) => {
-                        if (!material.is_resyncable) {
+                        if (!material.is_resyncable || material.is_static) {
                             return null;
                         }
 
@@ -449,7 +491,7 @@ const BillingEditorMaterials = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 1_000_000_000_000 - 1)
-                    .toDecimalPlaces(2, Decimal.ROUND_DOWN),
+                    .toScale(2, RoundingMode.DOWN),
             );
 
             this.$emit('change', { ...datum, unit_price: value });
@@ -469,7 +511,7 @@ const BillingEditorMaterials = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 1_000_000_000_000 - 1)
-                    .toDecimalPlaces(2, Decimal.ROUND_DOWN),
+                    .toScale(2, RoundingMode.DOWN),
             );
 
             this.$emit('change', { ...datum, unit_price: value });
@@ -593,7 +635,7 @@ const BillingEditorMaterials = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 100)
-                    .toDecimalPlaces(4, Decimal.ROUND_DOWN),
+                    .toScale(4, RoundingMode.DOWN),
             );
 
             // - Si le matériel n'est normalement pas remisable, que l'on avait une
@@ -628,7 +670,7 @@ const BillingEditorMaterials = defineComponent({
 
             const value = markRaw(
                 Decimal.min(Decimal.max(rawValue, 0), 100)
-                    .toDecimalPlaces(4, Decimal.ROUND_HALF_UP),
+                    .toScale(4, RoundingMode.HALF_UP),
             );
 
             if (value.isZero() && !material.is_discountable) {

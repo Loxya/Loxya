@@ -12,100 +12,69 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class Item implements XmlSerializable, XmlDeserializable
 {
-    private $description;
+    private ?string $name = null;
 
-    private $name;
+    private ?string $description = null;
 
-    private $buyersItemIdentification;
+    private ?string $buyersItemIdentification = null;
 
-    private $sellersItemIdentification;
+    private ?string $sellersItemIdentification = null;
 
-    private $standardItemIdentification;
+    private ?string $standardItemIdentification = null;
 
-    private $standardItemIdentificationAttributes = [];
+    private array $standardItemIdentificationAttributes = [];
 
-    private $commodityClassification;
+    private ?CommodityClassification $commodityClassification = null;
 
-    private $classifiedTaxCategory;
+    private ?ClassifiedTaxCategory $classifiedTaxCategory = null;
 
-    private $originCountry;
+    private ?Country $originCountry = null;
 
-    private $additionalItemProperties;
+    /** @var AdditionalItemProperty[] */
+    private array $additionalItemProperties = [];
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
-    public function getDescription(): ?string
-    {
-        return $this->description;
-    }
-
-    /**
-     * @param string $description
-     *
-     * @return static
-     */
-    public function setDescription(?string $description)
-    {
-        $this->description = $description;
-        return $this;
-    }
-
-    /**
-     * @return string|null
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param string|null $name
-     *
-     * @return static
-     */
-    public function setName(?string $name)
+    public function setName(?string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
+    public function getDescription(): ?string
+    {
+        return $this->description;
+    }
+
+    public function setDescription(?string $description): static
+    {
+        $this->description = $description;
+        return $this;
+    }
+
     public function getSellersItemIdentification(): ?string
     {
         return $this->sellersItemIdentification;
     }
 
-    /**
-     * @param string|null $sellersItemIdentification
-     *
-     * @return static
-     */
-    public function setSellersItemIdentification(?string $sellersItemIdentification)
+    public function setSellersItemIdentification(?string $sellersItemIdentification): static
     {
         $this->sellersItemIdentification = $sellersItemIdentification;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getStandardItemIdentification(): ?string
     {
         return $this->standardItemIdentification;
     }
 
-    /**
-     * @param string|null $standardItemIdentification
-     *
-     * @return static
-     */
-    public function setStandardItemIdentification(?string $standardItemIdentification, $attributes = null)
+    public function setStandardItemIdentification(?string $standardItemIdentification, ?array $attributes = null): static
     {
         $this->standardItemIdentification = $standardItemIdentification;
         if (isset($attributes)) {
@@ -114,85 +83,51 @@ class Item implements XmlSerializable, XmlDeserializable
         return $this;
     }
 
-    /**
-     * @return CommodityClassification
-     */
     public function getCommodityClassification(): ?CommodityClassification
     {
         return $this->commodityClassification;
     }
 
-    /**
-     * @param CommodityClassification|null $commodityClassification
-     *
-     * @return Item
-     */
-    public function setCommodityClassification(?CommodityClassification $commodityClassification): Item
+    public function setCommodityClassification(?CommodityClassification $commodityClassification): static
     {
         $this->commodityClassification = $commodityClassification;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getBuyersItemIdentification(): ?string
     {
         return $this->buyersItemIdentification;
     }
 
-    /**
-     * @param string|null $buyersItemIdentification
-     *
-     * @return static
-     */
-    public function setBuyersItemIdentification(?string $buyersItemIdentification)
+    public function setBuyersItemIdentification(?string $buyersItemIdentification): static
     {
         $this->buyersItemIdentification = $buyersItemIdentification;
         return $this;
     }
 
-    /**
-     * @return ClassifiedTaxCategory
-     */
     public function getClassifiedTaxCategory(): ?ClassifiedTaxCategory
     {
         return $this->classifiedTaxCategory;
     }
 
-    /**
-     * @param ClassifiedTaxCategory $classifiedTaxCategory
-     *
-     * @return static
-     */
-    public function setClassifiedTaxCategory(?ClassifiedTaxCategory $classifiedTaxCategory)
+    public function setClassifiedTaxCategory(?ClassifiedTaxCategory $classifiedTaxCategory): static
     {
         $this->classifiedTaxCategory = $classifiedTaxCategory;
         return $this;
     }
 
-    /**
-     * @return Country
-     */
     public function getOriginCountry(): ?Country
     {
         return $this->originCountry;
     }
 
-    /**
-     * @param Country $originCountry
-     *
-     * @return Item
-     */
-    public function setOriginCountry(?Country $originCountry): Item
+    public function setOriginCountry(?Country $originCountry): static
     {
         $this->originCountry = $originCountry;
         return $this;
     }
 
-    /**
-     * @return AdditionalItemProperty[]
-     */
+    /** @return AdditionalItemProperty[] */
     public function getAdditionalItemProperties(): ?array
     {
         return $this->additionalItemProperties;
@@ -203,7 +138,7 @@ class Item implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setAdditionalItemProperties(?array $additionalItemProperties)
+    public function setAdditionalItemProperties(?array $additionalItemProperties): static
     {
         $this->additionalItemProperties = $additionalItemProperties;
         return $this;
@@ -211,10 +146,6 @@ class Item implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -284,12 +215,8 @@ class Item implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

@@ -26,8 +26,7 @@ final class EndsWith extends AbstractRule
     /** @var mixed */
     private $endValue;
 
-    /** @var bool */
-    private $identical;
+    private bool $identical;
 
     /**
      * @param mixed $endValue

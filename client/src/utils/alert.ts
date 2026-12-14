@@ -1,21 +1,17 @@
 import Vue from 'vue';
-import Sweetalert from 'sweetalert2/dist/sweetalert2';
+import Dialog, { Type as DialogType } from '@/themes/default/components/Dialog';
+import Confirm from '@/themes/default/components/Confirm';
 
-import type {
-    SweetAlertIcon,
-    SweetAlertInput,
-    SweetAlertResult,
-    SweetAlertOptions,
-} from 'sweetalert2';
+import type { Type as ConfirmType } from '@/themes/default/components/Confirm';
 
-/** Options pour la boîte de confirmation.  */
+/** Options pour la boîte de confirmation. */
 export type ConfirmOptions = {
     /**
      * Type de confirmation.
      *
      * @default 'info'
      */
-    type?: 'warning' | 'danger' | 'success',
+    type?: ConfirmType | `${ConfirmType}`,
 
     /**
      * Titre de la boîte de confirmation.
@@ -28,152 +24,80 @@ export type ConfirmOptions = {
      * Texte du message affiché dans la
      * boîte de confirmation.
      */
-    text?: string,
+    text: string,
 
     /**
      * Texte du bouton de confirmation.
      *
      * @default "Confirmer" (localisé)
      */
-    confirmButtonText?: string,
+    action?: string,
 };
 
-/** Options pour la boîte de saisie (prompt). */
-export type PromptOptions = {
+export const alert = {
     /**
-     * Type de champ de saisie utilisé.
+     * Affiche une alerte de type "success".
      *
-     * @default 'text'
+     * @param title - Le titre de l'alerte.
+     * @param message - Le texte de l'alerte.
+     * @param autoClose - Permet de fermer automatiquement l'alerte.
+     *                    Deux valeurs sont possibles:
+     *                    - Un booléen, auquel cas ceci activera / désactivera la
+     *                      fonctionnalité (avec un délai de 20s par défaut)
+     *                    - Un nombre, en millisecondes, permettant de customiser le
+     *                      délai avant fermeture automatique.
      */
-    inputType?: SweetAlertInput,
-
-    /**
-     * Texte affiché dans le champ de saisie comme placeholder.
-     *
-     * @default - Aucun.
-     */
-    placeholder?: string,
-
-    /** Valeur initiale du champ de saisie. */
-    inputValue?: string,
+    async success(title: string, message: string, autoClose: boolean | number = false): Promise<void> {
+        await Vue.modal.show(Dialog, { type: DialogType.SUCCESS, title, message, autoClose });
+    },
 
     /**
-     * Texte du bouton de soumission.
+     * Affiche une alerte de type "error".
      *
-     * @default "Sauvegarde" (localisé)
+     * @param title - Le titre de l'alerte.
+     * @param message - Le texte de l'alerte.
+     * @param autoClose - Permet de fermer automatiquement l'alerte.
+     *                    Deux valeurs sont possibles:
+     *                    - Un booléen, auquel cas ceci activera / désactivera la
+     *                      fonctionnalité (avec un délai de 20s par défaut)
+     *                    - Un nombre, en millisecondes, permettant de customiser le
+     *                      délai avant fermeture automatique.
      */
-    confirmButtonText?: string,
-};
+    async error(title: string, message: string, autoClose: boolean | number = false): Promise<void> {
+        await Vue.modal.show(Dialog, { type: DialogType.ERROR, title, message, autoClose });
+    },
 
-/**
- * Wrap l'appel à SweetAlert en ne résolvant la promesse de retour que
- * quand SweetAlert a vraiment terminé son processing et a disparu de l'interface.
- *
- * Sans ça, le résultat est renvoyé avant le `didDestroy` de SweetAlert et lors
- * de celui-ci, SweetAlert change l'élément de la page qui a le focus (via un genre de `blur`)
- * et provoque des soucis pour le reste de l'application (qui voit son focus "sauter" ailleurs après coup).
- *
- * @param options - Les options passés à SweetAlert.
- *
- * @returns Une promesse contenant le résultat retourné par SweetAlert.
- */
-const wrapSweetAlert = (options: SweetAlertOptions): Promise<SweetAlertResult> => (
-    new Promise<SweetAlertResult>((resolve) => {
-        const destroyDeferred = Promise.withResolvers<void>();
-        const resultPromise = Sweetalert.fire({
-            ...options,
-            didDestroy() {
-                destroyDeferred.resolve();
-            },
-        });
+    /**
+     * Affiche une alerte de type "warning".
+     *
+     * @param title - Le titre de l'alerte.
+     * @param message - Le texte de l'alerte.
+     * @param autoClose - Permet de fermer automatiquement l'alerte.
+     *                    Deux valeurs sont possibles:
+     *                    - Un booléen, auquel cas ceci activera / désactivera la
+     *                      fonctionnalité (avec un délai de 20s par défaut)
+     *                    - Un nombre, en millisecondes, permettant de customiser le
+     *                      délai avant fermeture automatique.
+     */
+    async warning(title: string, message: string, autoClose: boolean | number = false): Promise<void> {
+        await Vue.modal.show(Dialog, { type: DialogType.WARNING, title, message, autoClose });
+    },
 
-        Promise.all([resultPromise, destroyDeferred.promise]).then(
-            ([result]) => { resolve(result); },
-        );
-    })
-);
-
-/**
- * Permet de créer un nouveau type d'alerte.
- *
- * @param icon - L'icône à utiliser.
- * @param title - Le titre de l'alerte.
- * @param message - Le corps de l'alerte.
- * @param autoClose - Permet de fermer automatiquement l'alerte.
- *                    Deux valeurs sont possibles:
- *                    - Un booléen, auquel cas ceci activera / désactivera la
- *                      fonctionnalité (avec un timer de 20s par défaut)
- *                    - Un nombre, en millisecondes, permettant de customiser le
- *                      délai avant fermeture automatique.
- */
-const wrapAlert = (
-    icon: SweetAlertIcon,
-    title: string,
-    message: string,
-    autoClose: boolean | number,
-): void => {
-    const { translate: __ } = Vue.i18n;
-
-    const autoCloseTimer: number | undefined = typeof autoClose === 'boolean'
-        ? (autoClose === true ? 20_000 : undefined)
-        : autoClose;
-
-    wrapSweetAlert({
-        icon,
-        titleText: title,
-        text: message,
-        timer: autoCloseTimer,
-        timerProgressBar: true,
-        confirmButtonText: __('close'),
-    });
-};
-
-/**
- * Affiche une alerte de type "error".
- *
- * @param title - Le titre de l'alerte.
- * @param message - Le corps de l'alerte.
- * @param autoClose - Permet de fermer automatiquement l'alerte.
- *                    Deux valeurs sont possibles:
- *                    - Un booléen, auquel cas ceci activera / désactivera la
- *                      fonctionnalité (avec un timer de 5s par défaut)
- *                    - Un nombre, en millisecondes, permettant de customiser le
- *                      délai avant fermeture automatique.
- */
-export const error = (title: string, message: string, autoClose: boolean | number = false): void => {
-    wrapAlert('error', title, message, autoClose);
-};
-
-/**
- * Affiche une alerte de type "warning".
- *
- * @param title - Le titre de l'alerte.
- * @param message - Le corps de l'alerte.
- * @param autoClose - Permet de fermer automatiquement l'alerte.
- *                    Deux valeurs sont possibles:
- *                    - Un booléen, auquel cas ceci activera / désactivera la
- *                      fonctionnalité (avec un timer de 5s par défaut)
- *                    - Un nombre, en millisecondes, permettant de customiser le
- *                      délai avant fermeture automatique.
- */
-export const warning = (title: string, message: string, autoClose: boolean | number = false): void => {
-    wrapAlert('warning', title, message, autoClose);
-};
-
-/**
- * Affiche une alerte de type "info".
- *
- * @param title - Le titre de l'alerte.
- * @param message - Le corps de l'alerte.
- * @param autoClose - Permet de fermer automatiquement l'alerte.
- *                    Deux valeurs sont possibles:
- *                    - Un booléen, auquel cas ceci activera / désactivera la
- *                      fonctionnalité (avec un timer de 5s par défaut)
- *                    - Un nombre, en millisecondes, permettant de customiser le
- *                      délai avant fermeture automatique.
- */
-export const info = (title: string, message: string, autoClose: boolean | number = false): void => {
-    wrapAlert('info', title, message, autoClose);
+    /**
+     * Affiche une alerte de type "info".
+     *
+     * @param title - Le titre de l'alerte.
+     * @param message - Le texte de l'alerte.
+     * @param autoClose - Permet de fermer automatiquement l'alerte.
+     *                    Deux valeurs sont possibles:
+     *                    - Un booléen, auquel cas ceci activera / désactivera la
+     *                      fonctionnalité (avec un délai de 20s par défaut)
+     *                    - Un nombre, en millisecondes, permettant de customiser le
+     *                      délai avant fermeture automatique.
+     */
+    async info(title: string, message: string, autoClose: boolean | number = false): Promise<void> {
+        await Vue.modal.show(Dialog, { type: DialogType.INFO, title, message, autoClose });
+    },
 };
 
 /**
@@ -189,67 +113,10 @@ export const info = (title: string, message: string, autoClose: boolean | number
  * @returns Une promesse résolue avec `true` si l'utilisateur à confirmé, `false` sinon.
  */
 export const confirm = async (options: string | ConfirmOptions): Promise<boolean> => {
-    const { translate: __ } = Vue.i18n;
+    const { type, title, text, action } = typeof options === 'string'
+        ? { text: options } as ConfirmOptions
+        : options;
 
-    if (typeof options === 'string') {
-        options = { text: options };
-    }
-
-    const {
-        type = 'info',
-        title = __('please-confirm'),
-        confirmButtonText = __('confirm'),
-        text,
-    } = options;
-
-    const { isConfirmed } = await wrapSweetAlert({
-        icon: 'warning',
-        title,
-        text,
-        showCancelButton: true,
-        customClass: {
-            confirmButton: `swal2-confirm--${type}`,
-        },
-        confirmButtonText,
-        cancelButtonText: __('cancel'),
-    });
-
-    return isConfirmed;
-};
-
-/**
- * Affiche une boîte de saisie (prompt).
- *
- * @param title - Le titre de la boîte de saisie.
- * @param options - Un objet littéral permettant de customiser les options
- *                  de manière avancée, voir {@link PromptOptions}.
- *
- * @returns Une promesse résolue avec la valeur saisie par l'utilisateur ou `undefined`.
- *
- * @deprecated Il faut plutôt utiliser une modale, notamment pour la gestion des erreurs.
- */
-export const prompt = async <T = any>(title: string, options: PromptOptions = {}): Promise<T> => {
-    const { translate: __ } = Vue.i18n;
-
-    const {
-        placeholder = '',
-        confirmButtonText = __('save'),
-        inputType = 'text',
-        inputValue = '',
-    } = options;
-
-    const { value } = await wrapSweetAlert({
-        title,
-        input: inputType,
-        inputPlaceholder: placeholder,
-        inputValue,
-        showCancelButton: true,
-        confirmButtonText,
-        cancelButtonText: __('cancel'),
-        customClass: {
-            confirmButton: 'swal2-confirm--success',
-        },
-    });
-
-    return value;
+    const isConfirmed = await Vue.modal.show(Confirm, { type, title, text, action });
+    return isConfirmed === true;
 };

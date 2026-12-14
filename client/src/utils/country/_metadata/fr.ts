@@ -11,12 +11,17 @@ import type { StrictTaxRegime } from '@/utils/invoicing/tax-regime';
 /** Les codes pays des DROM. */
 const DROM_CODES: string[] = ['GP', 'MQ', 'GF', 'YT', 'RE'];
 
+/** Les codes pays des COM (+ la Nouvelle-Calédonie avec son statut spécial). */
+const COM_CODES: string[] = ['BL', 'MF', 'PM', 'TF', 'PF', 'NC'];
+
 /**
  * Métadonnées pour la France.
  */
 const metadata: CountryMetadata = Object.freeze({
     hasSimpleVatSystem: true,
     useElectronicInvoices: true,
+    useElectronicReporting: true,
+    hasAssociationIdentifier: true,
     canInferDefaultInvoiceRoutingIdentifier: true,
 
     requireBuyerRegistrationId(buyerCountry?: Country | null): boolean {
@@ -29,8 +34,30 @@ const metadata: CountryMetadata = Object.freeze({
             return true;
         }
 
-        // - Si c'est un DROM => requis, sinon non requis.
-        return DROM_CODES.includes(buyerCountry.code);
+        // - Si c'est un DROM / COM => requis, sinon non requis.
+        return (
+            DROM_CODES.includes(buyerCountry.code) ||
+            COM_CODES.includes(buyerCountry.code)
+        );
+    },
+
+    requireBuyerVatNumber(buyerCountry?: Country | null): boolean {
+        // - Si France => France => Non requis.
+        //   (techniquement ça devrait l'être s'il y a auto-liquidation
+        //   domestique mais on préfère ne pas le rendre obligatoire pour
+        //   tout le monde à cause de ce "edge case")
+        const isSameCountry = (
+            buyerCountry === null ||
+            buyerCountry === undefined ||
+            buyerCountry.code === 'FR'
+        );
+        if (isSameCountry) {
+            return false;
+        }
+
+        // - Sinon, dans le cas d'un acheteur européen,
+        //   on doit connaître son numéro de T.V.A.
+        return buyerCountry.isEuVatMember;
     },
 
     requireBuyerAddress(isCompany: boolean): boolean {

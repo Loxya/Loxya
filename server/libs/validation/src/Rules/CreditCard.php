@@ -28,23 +28,23 @@ use function sprintf;
  */
 final class CreditCard extends AbstractRule
 {
-    public const ANY = 'Any';
+    public const string ANY = 'Any';
 
-    public const AMERICAN_EXPRESS = 'American Express';
+    public const string AMERICAN_EXPRESS = 'American Express';
 
-    public const DINERS_CLUB = 'Diners Club';
+    public const string DINERS_CLUB = 'Diners Club';
 
-    public const DISCOVER = 'Discover';
+    public const string DISCOVER = 'Discover';
 
-    public const JCB = 'JCB';
+    public const string JCB = 'JCB';
 
-    public const MASTERCARD = 'MasterCard';
+    public const string MASTERCARD = 'MasterCard';
 
-    public const VISA = 'Visa';
+    public const string VISA = 'Visa';
 
-    public const RUPAY = 'RuPay';
+    public const string RUPAY = 'RuPay';
 
-    private const BRAND_REGEX_LIST = [
+    private const array BRAND_REGEX_LIST = [
         self::ANY => '/^[0-9]+$/',
         self::AMERICAN_EXPRESS => '/^3[47]\d{13}$/',
         self::DINERS_CLUB => '/^3(?:0[0-5]|[68]\d)\d{11}$/',
@@ -55,8 +55,7 @@ final class CreditCard extends AbstractRule
         self::RUPAY => '/^6(?!011)(?:0[0-9]{14}|52[12][0-9]{12})$/',
     ];
 
-    /** @var string */
-    private $brand;
+    private string $brand;
 
     /**
      * Initializes the rule.

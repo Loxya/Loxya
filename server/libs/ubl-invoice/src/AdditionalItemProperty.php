@@ -17,46 +17,30 @@ use function Sabre\Xml\Deserializer\keyValue;
  */
 class AdditionalItemProperty implements XmlSerializable, XmlDeserializable
 {
-    private $name;
+    private ?string $name = null;
 
-    private $value;
+    private ?string $value = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     *
-     * @return static
-     */
-    public function setName(?string $name)
+    public function setName(?string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getValue(): ?string
     {
         return $this->value;
     }
 
-    /**
-     * @param string $value
-     *
-     * @return static
-     */
-    public function setValue(?string $value)
+    public function setValue(?string $value): static
     {
         $this->value = $value;
         return $this;
@@ -64,10 +48,6 @@ class AdditionalItemProperty implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -81,12 +61,8 @@ class AdditionalItemProperty implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = keyValue($reader);
 

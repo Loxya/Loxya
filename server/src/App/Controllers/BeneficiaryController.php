@@ -5,6 +5,7 @@ namespace Loxya\Controllers;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Illuminate\Database\Eloquent\Builder;
+use Loxya\Errors\Exception\HttpUnprocessableEntityException;
 use Loxya\Http\Request;
 use Loxya\Models\Beneficiary;
 use Loxya\Models\Enums\Group;
@@ -34,7 +35,7 @@ final class BeneficiaryController extends BaseController
                 $subQuery->onlyTrashed()
             ))
             ->when($orderBy !== null, static fn (Builder $subQuery) => (
-                $subQuery->customOrderBy($orderBy['column'], $orderBy['direction'])
+                $subQuery->orderBy($orderBy['column'], $orderBy['direction'])
             ));
 
         $results = $this->paginate($request, $query, $limit);
@@ -66,7 +67,7 @@ final class BeneficiaryController extends BaseController
         $eventsQuery = $beneficiary->events()
             ->with(['beneficiaries', 'technicians'])
             ->with(['materials' => static function ($q) {
-                $q->reorder('name', 'asc');
+                $q->reorder('name', \SortDirection::Ascending);
             }]);
 
         if ($after !== null) {
@@ -165,6 +166,14 @@ final class BeneficiaryController extends BaseController
     {
         $id = $request->getIntegerAttribute('id');
         $beneficiary = Beneficiary::withTrashed()->findOrFail($id);
+
+        // - Un bénéficiaire auquel des pièces comptables ont été
+        //   adressées ne peut pas être supprimé définitivement.
+        if ($beneficiary->trashed() && !$beneficiary->is_deletable) {
+            throw new HttpUnprocessableEntityException($request, (
+                "This beneficiary cannot be permanently deleted."
+            ));
+        }
 
         $isDeleted = $beneficiary->trashed()
             ? $beneficiary->forceDelete()

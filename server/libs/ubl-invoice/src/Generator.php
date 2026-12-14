@@ -9,7 +9,7 @@ class Generator
 {
     public static $currencyID;
 
-    public static function invoice(Invoice $invoice, $currencyId = 'EUR')
+    public static function invoice(Invoice $invoice, $currencyId = 'EUR'): string
     {
         self::$currencyID = $currencyId;
 
@@ -21,12 +21,10 @@ class Generator
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2' => 'cac',
         ];
 
-        return $xmlService->write($invoice->xmlTagName, [
-            $invoice,
-        ]);
+        return $xmlService->write($invoice->xmlTagName, [$invoice]);
     }
 
-    public static function creditNote(CreditNote $creditNote, $currencyId = 'EUR')
+    public static function creditNote(CreditNote $creditNote, $currencyId = 'EUR'): string
     {
         self::$currencyID = $currencyId;
 
@@ -38,12 +36,10 @@ class Generator
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2' => 'cac',
         ];
 
-        return $xmlService->write($creditNote->xmlTagName, [
-            $creditNote,
-        ]);
+        return $xmlService->write($creditNote->xmlTagName, [$creditNote]);
     }
 
-    public static function debitNote(DebitNote $debitNote, $currencyId = 'EUR')
+    public static function debitNote(DebitNote $debitNote, $currencyId = 'EUR'): string
     {
         self::$currencyID = $currencyId;
 
@@ -55,8 +51,6 @@ class Generator
             'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2' => 'cac',
         ];
 
-        return $xmlService->write($debitNote->xmlTagName, [
-            $debitNote,
-        ]);
+        return $xmlService->write($debitNote->xmlTagName, [$debitNote]);
     }
 }

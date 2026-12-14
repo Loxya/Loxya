@@ -3,7 +3,11 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Data;
 
-/** Identifiants légaux */
+/**
+ * Identifiants légaux.
+ *
+ * @see https://docs.peppol.eu/poacc/billing/3.0/codelist/ICD/
+ */
 enum IdentifierScheme: string
 {
     /** SIREN Français */
@@ -20,4 +24,16 @@ enum IdentifierScheme: string
 
     /** Numéro RCCM (R.D. du Congo). */
     case CD_RCCM = 'CD:RCCM';
+
+    /** Numéro RIDET (Nouvelle-Calédonie). */
+    case NC_RIDET = '0228';
+
+    /** Numéro TAHITI (Polynésie française). */
+    case PF_TAHITI = '0229';
+
+    /** Société établie hors de l'Union européenne. */
+    case NON_EU = '0227';
+
+    /** Société établie dans l'Union européenne, hors du pays courant. */
+    case EU = '0223';
 }

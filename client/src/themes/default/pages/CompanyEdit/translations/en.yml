@@ -1,15 +1,69 @@
 title-create: New company
 title-edit-simple: Modify company
 title-edit: 'Modify company "{name}"'
-
 saved: Company saved.
 
 #
 # - Formulaire
 #
 
-is-public-entity: "Public entity (public administration, government entity, ...)?"
+is-public-entity: "Public entity?"
+is-association: "Association?"
+is-unregistered: "Not registered?"
+is-vat-exempted:
+    default: "Not subject?"
+    standalone: "Not subject to VAT?"
 service-code: Service code
+
+reporting-notice:
+    foreign:
+        in-ue:
+            "As this company is established in another European Union country, its invoices
+            cannot be sent to it electronically. As for individuals, sending them will remain
+            up to you."
+        default:
+            "As this company is established in another country, its invoices cannot be sent to
+            it electronically. As for individuals, sending them will remain up to you."
+    unregistered:
+        domestic:
+            default:
+                "As this company is marked as not registered, its invoices cannot be sent to it
+                electronically. As for individuals, sending them will remain up to you."
+            with-reporting:
+                "As this company is marked as not registered, its invoices cannot be sent to it
+                electronically. As for individuals, sending them will remain up to you.\n\n
+                The data of those invoices, as well as that of the related payments, will
+                however still be declared to the authorities."
+        foreign:
+            in-ue:
+                "As this company is established in another European Union country, its invoices
+                cannot be sent to it electronically. As for individuals, sending them will
+                remain up to you.\n\n
+                In addition, as this company is marked as not registered, the operations
+                concerning it will be declared to the tax authorities as sales to a non-taxable
+                customer rather than as business-to-business transactions."
+            default:
+                "As this company is established in another country, its invoices cannot be sent
+                to it electronically. As for individuals, sending them will remain up to you.\n\n
+                In addition, as this company is marked as not registered, the operations
+                concerning it will be declared to the tax authorities as sales to a non-taxable
+                customer rather than as business-to-business transactions."
+    vat-exempted:
+        foreign:
+            in-ue:
+                "As this company is established in another European Union country, its invoices
+                cannot be sent to it electronically. As for individuals, sending them will remain
+                up to you.\n\n
+                In addition, as this company is marked as not subject to VAT, the operations
+                concerning it will be declared to the tax authorities as sales to a non-taxable
+                customer rather than as business-to-business transactions."
+            default:
+                "As this company is established in another country within your VAT area, its
+                invoices cannot be sent to it electronically. As for individuals, sending them will
+                remain up to you.\n\n
+                In addition, as this company is marked as not subject to VAT, the operations
+                concerning it will be declared to the tax authorities as sales to a non-taxable
+                customer rather than as business-to-business transactions."
 
 invoice-routing-identifier-customize:
     label: Customize e-invoicing identifier?

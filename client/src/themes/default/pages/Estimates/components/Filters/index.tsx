@@ -18,7 +18,7 @@ export enum TokenType {
 export const FiltersSchema = z.strictObject({
     search: z.string().array(),
     [TokenType.STATUS]: z
-        .nativeEnum(EstimateStatus)
+        .enum(EstimateStatus)
         .array(),
     [TokenType.DATE]: z
         .union([z.day(), z.strictObject({ operator: z.string(), value: z.day() })])
@@ -59,7 +59,7 @@ const EstimatesFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties
@@ -203,7 +203,7 @@ const EstimatesFilters = defineComponent({
                     ],
                     render: (value: number): JSX.Node => (
                         (config.currency.symbol ?? '').length > 0
-                            ? `${value.toString()}\u00A0${config.currency.symbol}`
+                            ? `${value.toString()}\u{A0}${config.currency.symbol}`
                             : value.toString()
                     ),
                 },

@@ -2,10 +2,16 @@ title-create: New user
 title-edit-simple: Modify user
 title-edit: 'Modify user "{name}"'
 
-help-group: |-
-    - "Administration" access gives all rights, including the right to create other users.
-    - "Supervision" access allows the user to do everything except manage parks, users and software settings.
-    - "Operation" access allows the user to carry out most common operations.
-    - "General schedule consultation" access allows the user to consult the schedule.
+help-group:
+    administration:
+        "The access level \"Administration\" gives all rights, including the right to create other users."
+    supervision:
+        "The access level \"Supervision\" allows the user to do everything except manage parks, users, and software settings."
+    operation:
+        "The access level \"Operation\" allows the user to perform most common operations."
+    scheduling:
+        "The access level \"Scheduling\" allows the user to manage events and reservations, including their departure and return inventories."
+    readonly-planning-general:
+        "The access level \"General schedule consultation\" allows the user to consult the schedule (read only)."
 
 saved: User saved.

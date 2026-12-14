@@ -55,7 +55,7 @@ const setQuantity = (state: State, payload: Payload): void => {
     }
 
     // - Si c'est une suppression de quantité, on ne peut pas
-    //   diminuer la quantité sous le minimum.
+    //   diminuer la quantité sous le total des quantités.
     const quantityToRemove = Math.min(Math.abs(diffGlobalListQuantity), prevGlobalListQuantity);
     materialState.quantity = listsQuantity + Math.max(0, prevGlobalListQuantity - quantityToRemove);
 };

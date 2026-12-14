@@ -19,6 +19,14 @@ import type {
     Option,
 } from './_types';
 
+export enum Variant {
+    /** Style par défaut. */
+    DEFAULT = 'default',
+
+    /** Style semi-transparent. */
+    TRANSPARENT = 'transparent',
+}
+
 type Props<
     ValueType extends OptionValue = OptionValue,
     ExtraData = any,
@@ -72,6 +80,13 @@ type Props<
      * @default false
      */
     highlight?: boolean,
+
+    /**
+     * La variante d'apparence du champ.
+     *
+     * @default Variant.DEFAULT
+     */
+    variant?: Variant | `${Variant}`,
 
     /**
      * S'agit-il d'un sélecteur à choix multiple ?
@@ -237,6 +252,14 @@ const Select = defineComponent({
         highlight: {
             type: Boolean as PropType<Required<Props>['highlight']>,
             default: false,
+        },
+        variant: {
+            type: String as PropType<Required<Props>['variant']>,
+            default: Variant.DEFAULT,
+            validator: (value: unknown): boolean => (
+                typeof value === 'string' &&
+                (Object.values(Variant) as string[]).includes(value)
+            ),
         },
         multiple: {
             type: Boolean as PropType<Required<Props>['multiple']>,
@@ -507,7 +530,7 @@ const Select = defineComponent({
             //   option, on ne propose pas de création mais l'option existante.
             const existingOption = this.options.find((option: string | Option) => {
                 option = typeof option === 'object' ? option.label : option;
-                return input.toLocaleLowerCase() === option.toString().toLocaleLowerCase();
+                return input.toLocaleLowerCase() === option.toLocaleLowerCase();
             });
             if (existingOption !== undefined) {
                 this.pendingCreation = null;
@@ -589,6 +612,7 @@ const Select = defineComponent({
             inheritedInvalid: invalid,
             inheritedDisabled: disabled,
             highlight,
+            variant,
             clearable,
             renderer,
             autocomplete,
@@ -628,7 +652,7 @@ const Select = defineComponent({
             return <input type="hidden" name={name} value={value ?? ''} />;
         };
 
-        const className = ['Select', {
+        const className = ['Select', `Select--${variant}`, {
             'Select--invalid': invalid,
             'Select--highlight': highlight,
         }];
@@ -639,7 +663,7 @@ const Select = defineComponent({
                     ref="input"
                     class="Select__input"
                     disabled={disabled}
-                    clearable={clearable}
+                    clearable={!disabled && clearable}
                     placeholder={formattedPlaceholder}
                     autocomplete={autocomplete}
                     multiple={multiple}

@@ -18,6 +18,10 @@ commands:
         change-wizard-language:
             "Would you prefer to use English with this assistant?"
 
+        has-subscription:
+            label: "Do you have a Loxya Cloud subscription?"
+            hint: "Extend Loxya's capabilities with Loxya Cloud, see https://loxya.cloud"
+
         database-updated-continue:
             "The database will be updated, press enter to continue..."
 
@@ -36,6 +40,7 @@ commands:
 
         statuses:
             settings-saved: Settings successfully saved.
+            checking-cloud-credentials: Checking Loxya Cloud credentials...
             updating-database: Database update in progress...
             database-updated: Database successfully updated.
             installation-completed: "Installation completed, access your application via:"
@@ -54,6 +59,24 @@ commands:
                 label: Main country of use
                 hint: |-
                     This information allows Loxya to adapt to your geographical area.
+
+            cloud:
+                key:
+                    label: Your Loxya Cloud key
+                    hint: |-
+                        It was provided to you when you subscribed.
+                secret:
+                    label: Your associated Loxya Cloud secret key
+                    hint: |-
+                        It was provided to you when you subscribed.
+                    update:
+                        placeholder: "- Current secret key -"
+                        hint: Leave empty to keep the current secret key.
+                errors:
+                    bad-credentials:
+                        These keys were rejected, please check them.
+                    unreachable:
+                        Unable to reach Loxya Cloud to check the keys, please try again.
 
             jwt-secret:
                 label: Security token
@@ -146,6 +169,8 @@ commands:
                     BE: "BCE number"
                     CH: "IDE number"
                     CD: "RCCM number"
+                    PF: "TAHITI number"
+                    NC: "RIDET number"
                 trade-registry-city:
                     label: City of the organization's trade registry
                     hint: |-
@@ -264,6 +289,10 @@ commands:
                             details:
                                 iban: "Bank account IBAN"
                                 bic: "BIC / SWIFT code"
+                                bank:
+                                    label: "Bank name"
+                                    hint: |-
+                                        Optional. Without a bank name, the BIC will be shown on its own.
                                 holder:
                                     label: "Account holder name"
                                     hint: |-

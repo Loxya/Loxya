@@ -8,14 +8,9 @@ title: 'Material: "{name}"'
 infos:
     click-to-open-image: Click to open image in a new tab.
     park-name: "Park \"{name}\""
-    park-location: "Location: {label}"
-
-    approvers:
-        label: Approvers
-        help: "Operators who can approve requests to reserve this equipment:"
-        empty:
-            "No operator can approve requests for this material at the moment.\n
-            Administrators will always have the right to approve a reservation."
+    available-items-count:
+        - <count>{count}</count> currently available
+        - <count>{count}</count> currently available
 
     degressive-rate:
         label: Degressive rate

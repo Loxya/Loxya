@@ -18,7 +18,7 @@ final class ResetEventsIsBillableWhenNoBilling extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevents', $prefix))
+            ->update($prefix . 'events')
             ->set(['is_billable' => '0'])
             ->where(['is_billable' => '1'])
             ->execute();

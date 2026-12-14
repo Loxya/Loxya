@@ -1,0 +1,93 @@
+title:
+    create: New estimate
+    update: Estimate modification
+
+saved:
+    create: The estimate has been created successfully.
+    update: The estimate has been updated successfully.
+
+resync:
+    confirm:
+        action: Yes, replace the lines
+        enable:
+            event: >-
+                All current lines of the estimate will be replaced by those
+                of the event's billing. Do you want to continue?
+            reservation: >-
+                All current lines of the estimate will be replaced by those
+                of the reservation's billing. Do you want to continue?
+        disable: >-
+            The lines will be replaced by those saved in the estimate,
+            your pending changes will be lost. Do you want to continue?
+
+actions:
+    next-step: Next step
+    prev-step: Previous step
+
+steps:
+    buyer-and-lines:
+        title: Content
+        fields:
+            buyer:
+                label: Buyer
+                placeholder: Search for a beneficiary...
+                restore: Restore the buyer
+                change: Change
+                not-estimable:
+                    label: Incomplete
+                    tooltip:
+                        with-company: >-
+                            No estimate can be issued for this beneficiary as is, some
+                            required information is missing or invalid on the linked
+                            company's profile.
+                        without-company: >-
+                            No estimate can be issued for this beneficiary as is, some
+                            required information is missing or invalid on their profile.
+
+            resync:
+                label: Resynchronize with current data
+                help:
+                    standalone: >-
+                        The buyer's and your organization's information frozen
+                        in this estimate will be replaced by their current values.
+                    event: >-
+                        The buyer's and your organization's information, the materials and
+                        the additional lines of the estimate will be replaced by their
+                        current values, taken from the original event.
+                    reservation: >-
+                        The buyer's and your organization's information, the materials and
+                        the additional lines of the estimate will be replaced by their
+                        current values, taken from the original reservation.
+
+            sync-booking-extras:
+                label:
+                    event: Synchronize the event with the estimate's lines
+                    reservation: Synchronize the reservation with the estimate's lines
+                help: >-
+                    The additional lines of the original billing will be
+                    replaced by those of this estimate when saving.
+
+            lines:
+                label: Estimate lines
+
+    other-informations:
+        title: Others informations
+        action:
+            create: Create estimate
+            update: Save estimate
+
+        warnings:
+            obsolete-due-date:
+                "The due date set in this estimate has passed, it is therefore considered obsolete.\n
+                Consider removing it to fall back on the normal validity period, or replacing it with a new date."
+
+        fields:
+            special-mentions: Special mentions
+            lang:
+                label: Estimate language
+                options:
+                    fr: French
+                    en: English
+            due-date:
+                label: Due date
+                placeholder: "Valid for {days} days"

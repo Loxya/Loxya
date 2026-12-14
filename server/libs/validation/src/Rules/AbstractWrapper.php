@@ -17,8 +17,7 @@ use Respect\Validation\Validatable;
  */
 abstract class AbstractWrapper extends AbstractRule
 {
-    /** @var Validatable */
-    private $validatable;
+    private Validatable $validatable;
 
     /**
      * Initializes the rule.
@@ -31,6 +30,7 @@ abstract class AbstractWrapper extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $this->validatable->assert($input);
@@ -39,6 +39,7 @@ abstract class AbstractWrapper extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         $this->validatable->check($input);
@@ -52,6 +53,7 @@ abstract class AbstractWrapper extends AbstractRule
         return $this->validatable->validate($input);
     }
 
+    #[\Override]
     public function setName(string $name): Validatable
     {
         $this->validatable->setName($name);

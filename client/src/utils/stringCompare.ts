@@ -1,21 +1,23 @@
 /**
- * Compare deux chaînes de caractères en utilisant les règles de la locale courante,
- * en ignorant la ponctuation et la casse, et en prenant en compte l'ordre naturel
- * des nombres.
+ * Compare deux chaînes selon les règles de la locale courante,
+ * en prenant en compte l'ordre naturel des nombres.
  *
- * @param a - La première chaîne de caractère à utiliser pour la comparaison.
- * @param b - La seconde chaîne de caractère à utiliser pour la comparaison.
+ * Par défaut (mode souple), la comparaison ignore la ponctuation (espaces compris),
+ * la casse et les accents. En mode strict, ils sont pris en compte.
  *
- * @returns `-1`, `0` ou `1` selon le résultat de la comparaison:
- *          - `-1` signifie que `a` se situe avant `b` alphabétiquement.
- *          - `0` signifie que les chaînes sont équivalentes.
- *          - `1` signifie que `b` se situe avant `a` alphabétiquement.
+ * @param a - La première chaîne à comparer.
+ * @param b - La seconde chaîne à comparer.
+ * @param strict - Si `true`, tient compte de la ponctuation, de la casse et des
+ *                 accents. Par défaut `false` (comparaison souple).
+ *
+ * @returns Un nombre négatif si `a` se situe avant `b`, positif si `a` se
+ *          situe après `b`, `0` si les deux chaînes sont équivalentes.
  */
-const stringCompare = (a: string, b: string): number => {
+const stringCompare = (a: string, b: string, strict: boolean = false): number => {
     const result = a.localeCompare(b, undefined, {
-        ignorePunctuation: true,
-        sensitivity: 'base',
         numeric: true,
+        ignorePunctuation: !strict,
+        sensitivity: strict ? 'variant' : 'base',
     });
 
     // NOTE: Corrige les différences de support en fonction des navigateurs.

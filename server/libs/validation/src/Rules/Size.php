@@ -30,14 +30,12 @@ final class Size extends AbstractRule
     /** @var string|int|null */
     private $minSize;
 
-    /** @var float|null */
-    private $minValue;
+    private ?float $minValue;
 
     /** @var string|int|null */
     private $maxSize;
 
-    /** @var float|null */
-    private $maxValue;
+    private ?float $maxValue;
 
     /**
      * @param string|int|null $minSize

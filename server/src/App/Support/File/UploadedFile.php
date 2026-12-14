@@ -10,13 +10,10 @@ use Loxya\Config\Config;
 
 class UploadedFile extends CoreUploadedFile
 {
-    private $file;
+    private ?string $file = null;
 
-    private $moved = false;
+    private bool $moved = false;
 
-    /**
-     * @inheritDoc
-     */
     public function __construct(
         $streamOrFile,
         ?int $size,
@@ -37,9 +34,7 @@ class UploadedFile extends CoreUploadedFile
         }
     }
 
-    /**
-     * @inheritDoc
-     */
+    #[\Override]
     public function moveTo($targetPath): void
     {
         if ($this->getError() !== UPLOAD_ERR_OK) {
@@ -56,7 +51,7 @@ class UploadedFile extends CoreUploadedFile
             );
         }
 
-        if (Config::getEnv(true) === 'test') {
+        if (Config::getEnv(envOnly: true) === 'test') {
             $this->moved = true;
             return;
         }

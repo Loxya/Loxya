@@ -1,14 +1,14 @@
 <?xml version="1.0"?>
 <phpunit
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
     bootstrap="tests/bootstrap.php"
     displayDetailsOnTestsThatTriggerErrors="true"
     displayDetailsOnTestsThatTriggerNotices="true"
     displayDetailsOnTestsThatTriggerWarnings="true"
     displayDetailsOnTestsThatTriggerDeprecations="true"
     displayDetailsOnPhpunitDeprecations="true"
-    cacheResultFile="./src/var/cache/.phpunit.result.cache"
+    cacheDirectory="./src/var/cache/.phpunit.cache"
 >
     <php>
         <ini name="display_errors" value="1" />
@@ -16,6 +16,7 @@
         <ini name="error_reporting" value="-1" />
         <ini name="memory_limit" value="2G" />
         <server name="APP_ENV" value="test" force="true" />
+        <server name="WEASYPRINT_BINARY" value="tests/fixtures/weasyprint/weasyprint" force="true" />
     </php>
 
     <testsuites>
@@ -30,6 +31,9 @@
         </testsuite>
         <testsuite name="api">
             <directory>tests/endpoints</directory>
+        </testsuite>
+        <testsuite name="console">
+            <directory>tests/commands</directory>
         </testsuite>
         <testsuite name="events">
             <directory>tests/observers</directory>

@@ -26,14 +26,12 @@ final class Uuid extends AbstractRule
     /**
      * Placeholder in "sprintf()" format used to create the REGEX that validates inputs.
      */
-    private const PATTERN_FORMAT = '/^[0-9a-f]{8}-[0-9a-f]{4}-%s[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
+    private const string PATTERN_FORMAT = '/^[0-9a-f]{8}-[0-9a-f]{4}-%s[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i';
 
     /**
      * The UUID version to validate for.
-     *
-     * @var int|null
      */
-    private $version;
+    private ?int $version;
 
     /**
      * Initializes the rule with the desired version.

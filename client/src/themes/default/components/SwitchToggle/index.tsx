@@ -100,7 +100,7 @@ const SwitchToggle = defineComponent({
             default: undefined,
             validator: (value: unknown) => {
                 const schema = z.tuple([SwitchOptionSchema, SwitchOptionSchema]);
-                return schema.safeParse(value).success;
+                return schema.validate(value);
             },
         },
         disabled: {

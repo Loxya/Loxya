@@ -36,14 +36,14 @@ final class Auth
         $this->authenticators = new Collection($authenticators);
     }
 
-    public function middleware(Request $request, RequestHandler $handler)
+    public function middleware(Request $request, RequestHandler $handler): ResponseInterface
     {
         if (!$this->needsAuthentication($request)) {
             $this->authenticate($request);
             return $handler->handle($request);
         }
 
-        if (!$this->authenticate($request)) {
+        if ($this->authenticate($request) === null) {
             return $this->unauthenticated($request, $handler);
         }
 
@@ -170,7 +170,7 @@ final class Auth
     public static function reset(): void
     {
         static::$user = null;
-        container('i18n')->refreshLanguage();
+        container(I18n::class)->refreshLanguage();
     }
 
     // ------------------------------------------------------
@@ -232,7 +232,7 @@ final class Auth
 
             // - L'utilisateur identifié a changé, on demande l'actualisation
             //   de la langue détecté par l'i18n car la valeur a pu changer...
-            container('i18n')->refreshLanguage();
+            container(I18n::class)->refreshLanguage();
 
             // - Si on est dans un contexte stateful et que ce n'est pas l'authentification JWT qui
             //   a identifié, alors l'utilisateur vient d'être identifié par un tiers...

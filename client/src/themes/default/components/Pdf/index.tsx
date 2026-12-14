@@ -181,8 +181,10 @@ const Pdf = defineComponent({
 
         /**
          * Permet de demander le rechargement du PDF depuis la source.
+         *
+         * @returns Une promesse résolue lorsque le PDF a été actualisé.
          */
-        async refresh() {
+        async refresh(): Promise<void> {
             await this.load(true);
         },
     },

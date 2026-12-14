@@ -190,6 +190,20 @@ class Address {
 
         return lines.length > 0 ? lines.join('\n') : null;
     }
+
+    /**
+     * Formate la "localité complète" (code postal, localité et zone administrative)
+     * selon la convention du pays, sans les lignes de rue.
+     *
+     * @returns La localité sous forme de chaîne lisible par un humain.
+     *          (ou `null` si elle ne contient aucune donnée)
+     */
+    public formatLocality(): string | null {
+        return this
+            .withAddressLine1(null)
+            .withAddressLine2(null)
+            .format();
+    }
 }
 
 export default Address;

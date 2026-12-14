@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Technician;
+use Loxya\Models\User;
 use Loxya\Support\Arr;
 use Loxya\Support\File\UploadedFile;
 
@@ -59,8 +61,11 @@ final class TechniciansTest extends ApiTestCase
         ]);
 
         $technicians = match ($format) {
-            Technician::SERIALIZE_DEFAULT => $technicians->map(static fn ($material) => (
-                Arr::except($material, ['user'])
+            Technician::SERIALIZE_DEFAULT => $technicians->map(static fn ($technician) => (
+                Arr::except($technician, ['user'])
+            )),
+            Technician::SERIALIZE_SUMMARY => $technicians->map(static fn ($technician) => (
+                Arr::only($technician, ['id', 'full_name', 'email'])
             )),
             Technician::SERIALIZE_DETAILS => $technicians,
             default => throw new \InvalidArgumentException(sprintf("Unknown format \"%s\"", $format)),
@@ -79,60 +84,80 @@ final class TechniciansTest extends ApiTestCase
         ]);
     }
 
+    public function testGetAllAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - La sélection des techniciens reste possible.
+        $this->client->get('/api/technicians');
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+    }
+
     public function testGetAllWithSearch(): void
     {
         // - Prénom
-        $this->client->get('/api/technicians?search=ro');
+        $this->client->get('/api/technicians', ['search' => 'ro']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(1), // - Roger Rabbit
         ]);
 
         // - Prénom nom
-        $this->client->get('/api/technicians?search=jean gar');
+        $this->client->get('/api/technicians', ['search' => 'jean gar']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(2), // - Jean Garcia
         ]);
 
         // - Nom Prénom
-        $this->client->get('/api/technicians?search=garcia jean');
+        $this->client->get('/api/technicians', ['search' => 'garcia jean']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(2), // - Jean Garcia
         ]);
 
         // - Email
-        $this->client->get('/api/technicians?search=jg@loxya.fr');
+        $this->client->get('/api/technicians', ['search' => 'jg@loxya.fr']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(2), // - Jean Garcia (jg@loxya.fr)
         ]);
 
         // - Nickname
-        $this->client->get('/api/technicians?search=rir');
+        $this->client->get('/api/technicians', ['search' => 'rir']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(1), // - Roger Rabbit (Riri)
         ]);
 
-        // - Rôle
-        $this->client->get('/api/technicians?role=1');
+        // - Numéro de téléphone
+        $this->client->get('/api/technicians', ['search' => '06456']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
-            self::data(1), // - Roger Rabbit (Riri)
+            self::data(2), // - Jean Garcia (+33645698520)
+        ]);
+
+        // - Rôle
+        $this->client->get('/api/technicians', ['role' => 1]);
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponsePaginatedData(1, [
+            self::data(1), // - Roger Rabbit (Régisseur)
         ]);
     }
 
     public function testGetAllWithAvailabilityPeriod(): void
     {
         // - Aucun technicien n'est disponible pendant ces dates
-        $this->client->get('/api/technicians?availabilityPeriod[start]=2018-12-15&availabilityPeriod[end]=2018-12-20');
+        $this->client->get('/api/technicians', [
+            'availabilityPeriod' => ['start' => '2018-12-15', 'end' => '2018-12-20'],
+        ]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(0);
 
         // - Un technicien est disponible pendant ces dates
-        $this->client->get('/api/technicians?availabilityPeriod[start]=2018-12-17&availabilityPeriod[end]=2018-12-17');
+        $this->client->get('/api/technicians', [
+            'availabilityPeriod' => ['start' => '2018-12-17', 'end' => '2018-12-17'],
+        ]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1, [
             self::data(2),
@@ -186,7 +211,7 @@ final class TechniciansTest extends ApiTestCase
         ]);
 
         // - En spécifiant un rôle
-        $this->client->get('/api/technicians/while-event/1?role=3');
+        $this->client->get('/api/technicians/while-event/1', ['role' => 3]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             array_merge(self::data(1), ['events' => []]),
@@ -202,11 +227,15 @@ final class TechniciansTest extends ApiTestCase
         $this->assertStatusCode(StatusCode::STATUS_NOT_ACCEPTABLE);
 
         // - Test sans pagination, avec un trop grand intervalle.
-        $this->client->get('/api/technicians/with-assignments?period[start]=2018-01-01&period[end]=2018-12-31');
+        $this->client->get('/api/technicians/with-assignments', [
+            'period' => ['start' => '2018-01-01', 'end' => '2018-12-31'],
+        ]);
         $this->assertStatusCode(StatusCode::STATUS_RANGE_NOT_SATISFIABLE);
 
         // - Test simple avec pagination (page 1).
-        $this->client->get('/api/technicians/with-assignments?period[start]=2018-12-01&period[end]=2018-12-31');
+        $this->client->get('/api/technicians/with-assignments', [
+            'period' => ['start' => '2018-12-01', 'end' => '2018-12-31'],
+        ]);
         $this->assertResponsePaginatedData(2, [
             array_merge(self::data(2), [
                 'events' => [
@@ -227,7 +256,10 @@ final class TechniciansTest extends ApiTestCase
         ]);
 
         // - Test simple sans pagination.
-        $this->client->get('/api/technicians/with-assignments?paginated=0&period[start]=2018-12-01&period[end]=2018-12-31');
+        $this->client->get('/api/technicians/with-assignments', [
+            'paginated' => false,
+            'period' => ['start' => '2018-12-01', 'end' => '2018-12-31'],
+        ]);
         $this->assertResponseData([
             array_merge(self::data(2), [
                 'events' => [
@@ -330,6 +362,14 @@ final class TechniciansTest extends ApiTestCase
         $this->client->get('/api/technicians/1');
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData(self::data(1, Technician::SERIALIZE_DETAILS));
+    }
+
+    public function testGetOneAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->get('/api/technicians/1');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
     }
 
     public function testCreateWithoutData(): void

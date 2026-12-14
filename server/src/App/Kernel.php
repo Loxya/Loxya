@@ -10,11 +10,16 @@ use Illuminate\Database\Capsule\Manager as Database;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Pagination\CursorPaginator as IlluminateCursorPaginator;
+use Illuminate\Pagination\LengthAwarePaginator as IlluminateLengthAwarePaginator;
+use Illuminate\Pagination\Paginator as IlluminatePaginator;
 use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Reflector;
 use Loxya\Config\Config;
 use Loxya\Services\Cache;
 use Loxya\Services\Dispatcher;
+use Loxya\Services\I18n;
+use Loxya\Services\Monitoring;
 use Loxya\Support\Paginator\CursorPaginator;
 use Loxya\Support\Paginator\LengthAwarePaginator;
 use Loxya\Support\Paginator\Paginator;
@@ -25,7 +30,7 @@ use Symfony\Contracts\Cache\ItemInterface as CacheItemInterface;
 
 final class Kernel
 {
-    private static $instance;
+    private static ?self $instance = null;
 
     protected Container $container;
 
@@ -66,6 +71,7 @@ final class Kernel
     private function __construct()
     {
         $this->initializeContainer();
+        $this->initializeMonitoring();
         $this->initializeValidator();
         $this->initializeDatabase();
         $this->initializeEvents();
@@ -92,6 +98,12 @@ final class Kernel
             ->build();
     }
 
+    protected function initializeMonitoring(): void
+    {
+        $monitoring = $this->container->get(Monitoring::class);
+        $monitoring->start();
+    }
+
     protected function initializeValidator(): void
     {
         ValidatorFactory::setDefaultInstance(
@@ -99,15 +111,14 @@ final class Kernel
                 ->withRuleNamespace('Loxya\\Support\\Validation\\Rules')
                 ->withExceptionNamespace('Loxya\\Support\\Validation\\Exceptions')
                 ->withTranslator(fn ($value) => (
-                    $this->container->get('i18n')->translate($value)
+                    $this->container->get(I18n::class)->translate($value)
                 )),
         );
     }
 
     protected function initializeEvents(): void
     {
-        /** @var Cache $cache */
-        $cache = $this->container->get('cache');
+        $cache = $this->container->get(Cache::class);
 
         /** @var array<string, string[]> $events */
         $events = $cache->get('core.events', static function (CacheItemInterface $cacheItem) {
@@ -118,7 +129,7 @@ final class Kernel
             );
 
             return (new LazyCollection(glob(LISTENERS_FOLDER, GLOB_ONLYDIR)))
-                ->reject(static fn ($directory) => !is_dir($directory))
+                ->filter(static fn ($directory) => is_dir($directory))
                 ->pipe(static function (LazyCollection $directories) {
                     $listenerFiles = Finder::create()
                         ->in($directories->all())
@@ -162,8 +173,7 @@ final class Kernel
 
         foreach ($events as $event => $listeners) {
             foreach (array_unique($listeners, SORT_REGULAR) as $listener) {
-                /** @var Dispatcher $dispatcher */
-                $dispatcher = $this->container->get('events');
+                $dispatcher = $this->container->get(Dispatcher::class);
                 $dispatcher->listen($event, $listener);
             }
         }
@@ -177,22 +187,21 @@ final class Kernel
             new DatabaseTransactionsManager()
         ));
         $illuminateContainer->bind(
-            \Illuminate\Pagination\LengthAwarePaginator::class,
+            IlluminateLengthAwarePaginator::class,
             LengthAwarePaginator::class,
         );
         $illuminateContainer->bind(
-            \Illuminate\Pagination\CursorPaginator::class,
+            IlluminateCursorPaginator::class,
             CursorPaginator::class,
         );
         $illuminateContainer->bind(
-            \Illuminate\Pagination\Paginator::class,
+            IlluminatePaginator::class,
             Paginator::class,
         );
 
         // - Utilise l'event dispatcher de l'application et
         //   configuration sa gestion des transactions.
-        /** @var Dispatcher $eventDispatcher */
-        $eventDispatcher = $this->container->get('events');
+        $eventDispatcher = $this->container->get(Dispatcher::class);
         $eventDispatcher->setTransactionManagerResolver(static fn () => (
             $illuminateContainer->get('db.transactions')
         ));
@@ -218,6 +227,7 @@ final class Kernel
 
         // - Observers
         Models\Event::observe(Observers\EventObserver::class);
+        Models\EventBeneficiary::observe(Observers\EventBeneficiaryObserver::class);
         Models\EventTechnician::observe(Observers\EventTechnicianObserver::class);
         Models\EventPosition::observe(Observers\EventPositionObserver::class);
         Models\EventMaterial::observe(Observers\EventMaterialObserver::class);

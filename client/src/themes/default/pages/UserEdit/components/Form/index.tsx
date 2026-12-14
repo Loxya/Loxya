@@ -200,7 +200,7 @@ const UserEditForm = defineComponent({
                         v-model={data.group}
                         options={groupsOptions}
                         error={errors?.group}
-                        help={__('page.user.help-group')}
+                        help={__(`page.user.help-group.${data.group}`)}
                         placeholder={false}
                         required
                     />

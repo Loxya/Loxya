@@ -7,6 +7,7 @@ use Symfony\Component\Console\Command\ListCommand as CoreListCommand;
 
 final class ListCommand extends CoreListCommand
 {
+    #[\Override]
     protected function configure(): void
     {
         parent::configure();

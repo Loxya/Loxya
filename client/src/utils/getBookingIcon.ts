@@ -141,11 +141,11 @@ function getBookingIcon(
     excerpt: boolean = false,
     now: DateTime = DateTime.now(),
 ): string | null {
-    const context: BookingContext = {
+    const context = {
         isExcerpt: excerpt,
         type: BOOKING_INTERNAL_TYPE,
-        booking: booking as any,
-    };
+        booking,
+    } as BookingContext;
     return getBookingIconCore(context, now);
 }
 

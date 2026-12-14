@@ -13,9 +13,9 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 {
-    private $originalInvoiceId;
+    private ?string $originalInvoiceId = null;
 
-    private $issueDate;
+    private ?\DateTime $issueDate = null;
 
     private ?int $documentTypeCode = null;
 
@@ -24,8 +24,6 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Get the id of the invoice that is being credited
-     *
-     * @return string
      */
     public function getOriginalInvoiceId(): ?string
     {
@@ -34,12 +32,8 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Set the id of the invoice that is being credited
-     *
-     * @param string|null $invoiceRef
-     *
-     * @return static
      */
-    public function setOriginalInvoiceId(?string $invoiceRef)
+    public function setOriginalInvoiceId(?string $invoiceRef): static
     {
         $this->originalInvoiceId = $invoiceRef;
         return $this;
@@ -47,8 +41,6 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Get the issue date of the original invoice that is being credited
-     *
-     * @return ?DateTime
      */
     public function getIssueDate(): ?DateTime
     {
@@ -57,10 +49,8 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Set the issue date of the original invoice that is being credited
-     *
-     * @return static
      */
-    public function setIssueDate(?DateTime $issueDate)
+    public function setIssueDate(?DateTime $issueDate): static
     {
         $this->issueDate = $issueDate;
         return $this;
@@ -76,10 +66,8 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Set the document type code (UNTDID 1001) of the referenced invoice.
-     *
-     * @return static
      */
-    public function setDocumentTypeCode(?int $documentTypeCode)
+    public function setDocumentTypeCode(?int $documentTypeCode): static
     {
         $this->documentTypeCode = $documentTypeCode;
         return $this;
@@ -89,10 +77,8 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->originalInvoiceId === null) {
             throw new InvalidArgumentException('Missing invoicedocumentreference originalinvoiceid');
@@ -101,10 +87,6 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -138,12 +120,8 @@ class InvoiceDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = keyValue($reader);
 

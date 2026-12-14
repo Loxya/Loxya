@@ -523,9 +523,9 @@ const DatePicker = defineComponent({
             if (!this.range) {
                 return DATE_SNIPPETS.map((snippetGroup: RawDateSnippet[]): Snippet[] => (
                     snippetGroup.map((snippet: RawDateSnippet): Snippet => {
-                        const { labelKey, period: periodFunc } = snippet;
+                        const { labelKey, period: periodFunction } = snippet;
                         const currentDate = this.normalizedValue as Value<Type, false>;
-                        const snippetDay = periodFunc(new Day(now));
+                        const snippetDay = periodFunction(new Day(now));
 
                         return {
                             label: __(labelKey),
@@ -547,9 +547,9 @@ const DatePicker = defineComponent({
 
             return RANGE_SNIPPETS.map((snippetGroup: RawRangeSnippet[]): Snippet[] => (
                 snippetGroup.map((snippet: RawRangeSnippet): Snippet => {
-                    const { labelKey, period: periodFunc } = snippet;
+                    const { labelKey, period: periodFunction } = snippet;
                     const currentPeriod = this.normalizedValue as Value<Type, true>;
-                    const snippetPeriod = periodFunc(new Day(now));
+                    const snippetPeriod = periodFunction(new Day(now));
 
                     let periodLabelParts: [string, string];
                     if (snippetPeriod.start.isSame(snippetPeriod.end, 'year')) {
@@ -874,13 +874,13 @@ const DatePicker = defineComponent({
                     rangeSeparator={RANGE_SEPARATOR}
                     confirmText={__('global.done')}
                     scopedSlots={{
-                        ...(withHeader ? { header: () => renderHeader() } : {}),
-                        ...(withFooter ? { footer: () => renderFooter() } : {}),
-                        ...(withSidebar ? {
+                        ...(withHeader && { header: () => renderHeader() }),
+                        ...(withFooter && { footer: () => renderFooter() }),
+                        ...(withSidebar && {
                             sidebar: ({ emit: changeDate }: DatePickerSlotParams) => (
                                 renderSidebar(changeDate)
                             ),
-                        } : {}),
+                        }),
                     }}
                     onClose={handleClose}
                     onInput={handleInput}

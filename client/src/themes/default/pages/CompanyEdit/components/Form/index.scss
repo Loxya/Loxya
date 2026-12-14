@@ -3,27 +3,75 @@
 .CompanyEditForm {
     $block: &;
 
+    &__alert {
+        margin-bottom: globals.$spacing-large;
+    }
+
     &__legal-name {
         display: flex;
         flex-direction: column;
-        margin: globals.$spacing-medium 0;
-        gap: globals.$spacing-thin;
+        margin-bottom: globals.$spacing-medium;
+        gap: globals.$spacing-small;
+    }
 
-        #{$block}__is-public-entity {
+    &__natures {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: globals.$spacing-thin globals.$spacing-medium;
+
+        &__item {
             margin-top: 0 !important;
+        }
+    }
+
+    &__vat {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        min-width: 250px;
+        gap: 10px;
+
+        &__number {
+            flex: 1;
+            margin: 0;
+        }
+
+        &__switch {
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: globals.$spacing-thin;
+
+            &__label {
+                white-space: nowrap;
+            }
+        }
+
+        &--exempted {
+            flex: none;
+            min-width: 0;
         }
     }
 
     &__legal-numbers {
         display: flex;
-        margin: globals.$spacing-medium 0;
+        flex-wrap: wrap;
+        margin-bottom: globals.$spacing-medium;
         gap: 10px;
 
         #{$block}__registration-id,
-        #{$block}__vat-number,
+        #{$block}__association-identifier,
         #{$block}__service-code {
             flex: 1;
+            min-width: 150px;
             margin: 0;
+        }
+
+        #{$block}__association-identifier {
+            order: 1;
+            flex-basis: 100%;
         }
     }
 

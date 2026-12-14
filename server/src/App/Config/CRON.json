@@ -1,6 +1,14 @@
 [
     {
+        "time": "daily",
+        "command": "invoicing:journal:closure"
+    },
+    {
         "time": "hourly",
         "command": "cleanup"
+    },
+    {
+        "second": "*/30",
+        "command": "sync:reporting"
     }
 ]

@@ -33,7 +33,7 @@ const formatCustomFieldValue = (__: I18nTranslate, field: Field): string | null 
                 return null;
             }
             return field.unit !== null
-                ? [formatNumber(value), field.unit].join('\u00A0')
+                ? [formatNumber(value), field.unit].join('\u{A0}')
                 : formatNumber(value);
         }
         case CustomFieldType.DATE: {

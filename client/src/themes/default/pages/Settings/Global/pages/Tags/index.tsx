@@ -39,7 +39,7 @@ const TagsGlobalSettings = defineComponent({
     computed: {
         sortedTags(): Tag[] {
             const { tags } = this;
-            return [...tags].sort((a: Tag, b: Tag) => (
+            return tags.toSorted((a: Tag, b: Tag) => (
                 stringCompare(a.name, b.name)
             ));
         },
@@ -78,10 +78,7 @@ const TagsGlobalSettings = defineComponent({
             }
             this.processing.push(id);
 
-            const updatedTag: Tag | undefined = (
-                await this.$modal.show(EditTag, { tag })
-            );
-
+            const updatedTag = await this.$modal.show(EditTag, { tag });
             this.$delete(this.processing, this.processing.indexOf(id));
 
             // - Si l'édition a été annulée, on retourne sans autre.
@@ -112,7 +109,7 @@ const TagsGlobalSettings = defineComponent({
                 text: isSoft
                     ? __('confirm-delete')
                     : __('confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('global.yes-trash')
                     : __('global.yes-permanently-delete'),
             });
@@ -150,7 +147,7 @@ const TagsGlobalSettings = defineComponent({
             const { __ } = this;
             const isConfirmed = await confirm({
                 text: __('confirm-restore'),
-                confirmButtonText: __('global.yes-restore'),
+                action: __('global.yes-restore'),
             });
             if (!isConfirmed) {
                 this.$delete(this.processing, this.processing.indexOf(id));

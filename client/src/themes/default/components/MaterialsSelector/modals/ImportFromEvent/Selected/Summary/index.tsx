@@ -62,7 +62,7 @@ const ImportFromEventSelectedSummary = defineComponent({
         const { sortedMaterials, withBilling } = this;
 
         const renderMaterials = (): JSX.Element[] => (
-            sortedMaterials.map(
+            (sortedMaterials as EmbeddedMaterialsByCategory[]).map(
                 (category: EmbeddedMaterialsByCategory) => (
                     <Category
                         key={category.id ?? undefined}

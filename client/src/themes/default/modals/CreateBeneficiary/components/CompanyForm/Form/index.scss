@@ -1,0 +1,103 @@
+@use '~@/themes/default/style/globals';
+
+.CreateBeneficiaryNewCompanyForm {
+    $block: &;
+
+    &__alert {
+        margin-bottom: globals.$spacing-large;
+    }
+
+    &__legal-name {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: globals.$spacing-medium;
+        gap: globals.$spacing-small;
+    }
+
+    &__natures {
+        display: flex;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: globals.$spacing-thin globals.$spacing-medium;
+
+        &__item {
+            margin-top: 0 !important;
+        }
+    }
+
+    &__vat {
+        flex: 1;
+        display: flex;
+        align-items: flex-end;
+        min-width: 250px;
+        gap: 10px;
+
+        &__number {
+            flex: 1;
+            margin: 0;
+        }
+
+        &__switch {
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: globals.$spacing-thin;
+
+            &__label {
+                white-space: nowrap;
+            }
+        }
+
+        &--exempted {
+            flex: none;
+            min-width: 0;
+        }
+    }
+
+    &__legal-numbers {
+        display: flex;
+        flex-wrap: wrap;
+        margin-bottom: globals.$spacing-medium;
+        gap: 10px;
+
+        #{$block}__registration-id,
+        #{$block}__association-identifier,
+        #{$block}__service-code {
+            flex: 1;
+            min-width: 150px;
+            margin: 0;
+        }
+
+        #{$block}__association-identifier {
+            order: 1;
+            flex-basis: 100%;
+        }
+    }
+
+    &__address {
+        margin-bottom: globals.$spacing-medium;
+
+        &__group {
+            display: flex;
+            gap: 10px;
+
+            & + & {
+                margin-top: globals.$spacing-medium;
+            }
+        }
+
+        &__part {
+            flex: 1;
+            margin: 0 !important;
+
+            &--administrative-area {
+                max-width: 250px;
+            }
+
+            &--postal-code {
+                max-width: 140px;
+            }
+        }
+    }
+}

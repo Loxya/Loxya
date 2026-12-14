@@ -12,6 +12,8 @@ interface ChainedValidator extends Core\ChainedValidator
 
     public function nameLike(): ChainedValidator;
 
+    public function schema(Key ...$rule): ChainedValidator;
+
     public function schemaStrict(Key ...$rule): ChainedValidator;
 
     public function enumValue(string $enumClass): ChainedValidator;

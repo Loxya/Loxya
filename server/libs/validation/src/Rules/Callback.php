@@ -24,7 +24,7 @@ final class Callback extends AbstractRule
     private $callback;
 
     /** @var mixed[] */
-    private $arguments;
+    private array $arguments;
 
     /**
      * Initializes the rule.

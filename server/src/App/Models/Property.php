@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -43,19 +44,18 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, MaterialProperty> $material_properties
  * @property-read Collection<array-key, MaterialProperty> $materialProperties
  *
- * @method static Builder|static forEntity(PropertyEntity $entity)
+ * @method static Builder<static> forEntity(PropertyEntity $entity)
  */
+#[Table('properties')]
 final class Property extends BaseModel implements Serializable
 {
     use TransientAttributes;
     use Serializer;
 
-    public $table = 'properties';
-
     // - Types de sérialisation.
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_DETAILS = 'details';
 
     public function __construct(array $attributes = [])
     {
@@ -63,10 +63,10 @@ final class Property extends BaseModel implements Serializable
 
         $this->validation = fn () => [
             'name' => V::notEmpty()->stringVal(),
-            'entities' => V::custom([$this, 'checkEntities']),
+            'entities' => V::custom($this->checkEntities(...)),
             'type' => V::notEmpty()->enumValue(CustomFieldType::class),
-            'config' => V::custom([$this, 'checkConfig']),
-            'is_totalisable' => V::custom([$this, 'checkIsTotalisable']),
+            'config' => V::custom($this->checkConfig(...)),
+            'is_totalisable' => V::custom($this->checkIsTotalisable(...)),
         ];
     }
 
@@ -76,7 +76,7 @@ final class Property extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkEntities(mixed $value)
+    protected function checkEntities(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::notEmpty()->stringType()->validate($value)) {
@@ -90,7 +90,7 @@ final class Property extends BaseModel implements Serializable
             ->validate($value);
     }
 
-    public function checkConfig(mixed $value)
+    protected function checkConfig(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -124,7 +124,7 @@ final class Property extends BaseModel implements Serializable
         return true;
     }
 
-    public function checkIsTotalisable()
+    protected function checkIsTotalisable(): mixed
     {
         if (!in_array($this->type, [CustomFieldType::INTEGER->value, CustomFieldType::FLOAT->value], true)) {
             return V::nullType();
@@ -138,12 +138,14 @@ final class Property extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<MaterialProperty, $this> */
     public function materialProperties(): HasMany
     {
         return $this->hasMany(MaterialProperty::class, 'property_id')
             ->orderBy('id');
     }
 
+    /** @return BelongsToMany<Category, $this> */
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(Category::class, 'property_categories')
@@ -168,12 +170,12 @@ final class Property extends BaseModel implements Serializable
     ];
 
     /** @return Collection<array-key, Category> */
-    public function getCategoriesAttribute(): Collection
+    protected function getCategoriesAttribute(): Collection
     {
         return $this->getRelationValue('categories');
     }
 
-    public function getUnitAttribute(): string|null
+    protected function getUnitAttribute(): string|null
     {
         Assert::inArray($this->type, [CustomFieldType::INTEGER->value, CustomFieldType::FLOAT->value], (
             'The `unit` field is only defined for `INTEGER` and `FLOAT` types.'
@@ -185,7 +187,7 @@ final class Property extends BaseModel implements Serializable
     }
 
     /** @return list<string> */
-    public function getOptionsAttribute(): array
+    protected function getOptionsAttribute(): array
     {
         Assert::eq($this->type, CustomFieldType::LIST->value, (
             'The `options` field is only defined for `LIST` type.'
@@ -196,7 +198,7 @@ final class Property extends BaseModel implements Serializable
             : [];
     }
 
-    public function getMaxLengthAttribute(): int|null
+    protected function getMaxLengthAttribute(): int|null
     {
         Assert::eq($this->type, CustomFieldType::STRING->value, (
             'The `max_length` field is only defined for `STRING` type.'
@@ -207,7 +209,7 @@ final class Property extends BaseModel implements Serializable
             : null;
     }
 
-    public function getFullDaysAttribute(): bool|null
+    protected function getFullDaysAttribute(): bool|null
     {
         Assert::eq($this->type, CustomFieldType::PERIOD->value, (
             'The `full_days` field is only defined for `PERIOD` type.'
@@ -218,13 +220,13 @@ final class Property extends BaseModel implements Serializable
             : null;
     }
 
-    public function getConfigAttribute(mixed $value): array
+    protected function getConfigAttribute(mixed $value): array
     {
         $config = $this->castAttribute('config', $value);
         return $config ?? [];
     }
 
-    public function getValueAttribute(): mixed
+    protected function getValueAttribute(): mixed
     {
         return $this->getTransientAttribute('value');
     }
@@ -247,7 +249,7 @@ final class Property extends BaseModel implements Serializable
         'is_totalisable',
     ];
 
-    public function setTypeAttribute(mixed $value): void
+    protected function setTypeAttribute(mixed $value): void
     {
         $this->attributes['type'] = $value;
 
@@ -277,14 +279,14 @@ final class Property extends BaseModel implements Serializable
         }
     }
 
-    public function setConfigAttribute(mixed $value): void
+    protected function setConfigAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('config', $value) : null;
         $this->attributes['config'] = $value;
     }
 
-    public function setUnitAttribute(mixed $value): void
+    protected function setUnitAttribute(mixed $value): void
     {
         $isValidType = in_array($this->type, [CustomFieldType::INTEGER->value, CustomFieldType::FLOAT->value], true);
 
@@ -293,28 +295,28 @@ final class Property extends BaseModel implements Serializable
             : Arr::except($this->config, ['unit']);
     }
 
-    public function setOptionsAttribute(mixed $value): void
+    protected function setOptionsAttribute(mixed $value): void
     {
         $this->config = $value !== null || $this->type === CustomFieldType::LIST->value
             ? array_replace($this->config, ['options' => $value])
             : Arr::except($this->config, ['options']);
     }
 
-    public function setMaxLengthAttribute(mixed $value): void
+    protected function setMaxLengthAttribute(mixed $value): void
     {
         $this->config = $value !== null || $this->type === CustomFieldType::STRING->value
             ? array_replace($this->config, ['max_length' => $value])
             : Arr::except($this->config, ['max_length']);
     }
 
-    public function setFullDaysAttribute(mixed $value): void
+    protected function setFullDaysAttribute(mixed $value): void
     {
         $this->config = $value !== null || $this->type === CustomFieldType::PERIOD->value
             ? array_replace($this->config, ['full_days' => $value])
             : Arr::except($this->config, ['full_days']);
     }
 
-    public function setValueAttribute(mixed $value): void
+    protected function setValueAttribute(mixed $value): void
     {
         $this->setTransientAttribute('value', $value);
     }
@@ -330,7 +332,7 @@ final class Property extends BaseModel implements Serializable
         'type',
     ];
 
-    public function scopeForEntity(Builder $query, PropertyEntity $entity): Builder
+    protected function scopeForEntity(Builder $query, PropertyEntity $entity): Builder
     {
         return $query->whereRaw("FIND_IN_SET(?, entities)", [$entity->value]);
     }
@@ -341,6 +343,7 @@ final class Property extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         if ($this->exists) {

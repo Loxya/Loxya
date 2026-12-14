@@ -12,67 +12,43 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class CommodityClassification implements XmlSerializable, XmlDeserializable
 {
-    private $itemClassificationCode = null;
+    private ?string $itemClassificationCode = null;
 
-    private $itemClassificationListId = null;
+    private ?string $itemClassificationListId = null;
 
-    private $itemClassificationListVersionId = null;
+    private ?string $itemClassificationListVersionId = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getItemClassificationCode(): ?string
     {
         return $this->itemClassificationCode;
     }
 
-    /**
-     * @param string $itemClassificationCode
-     *
-     * @return static
-     */
-    public function setItemClassificationCode(?string $itemClassificationCode)
+    public function setItemClassificationCode(?string $itemClassificationCode): static
     {
         $this->itemClassificationCode = $itemClassificationCode;
         return $this;
     }
 
-    /**
-     * @return ?string
-     */
     public function getItemClassificationListId(): ?string
     {
         return $this->itemClassificationListId;
     }
 
-    /**
-     * @param ?string $itemClassificationListId
-     *
-     * @return static
-     */
-    public function setItemClassificationListId(?string $itemClassificationListId)
+    public function setItemClassificationListId(?string $itemClassificationListId): static
     {
         $this->itemClassificationListId = $itemClassificationListId;
         return $this;
     }
 
-    /**
-     * @return ?string
-     */
     public function getItemClassificationListVersionId(): ?string
     {
         return $this->itemClassificationListVersionId;
     }
 
-    /**
-     * @param ?string $itemClassificationListVersionId
-     *
-     * @return static
-     */
-    public function setItemClassificationListVersionId(?string $itemClassificationListVersionId)
+    public function setItemClassificationListVersionId(?string $itemClassificationListVersionId): static
     {
         $this->itemClassificationListVersionId = $itemClassificationListVersionId;
         return $this;
@@ -80,10 +56,6 @@ class CommodityClassification implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -104,12 +76,8 @@ class CommodityClassification implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return void
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

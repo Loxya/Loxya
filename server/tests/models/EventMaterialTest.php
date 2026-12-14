@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Event;
 use Loxya\Models\EventMaterial;
 

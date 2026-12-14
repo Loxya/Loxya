@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { GoToStepKey } from './_constants';
 import { VerticalFormKey } from '@/themes/default/components/@constants';
 import { defineComponent, markRaw } from 'vue';
@@ -66,7 +66,7 @@ const InvoiceCreateModal = defineComponent({
             special_mentions: settings.invoices?.specialMentions ?? null,
             lang: getDefaultLang(),
             lines: [],
-            global_discount_rate: markRaw(new Decimal(0)),
+            global_discount_rate: markRaw(Decimal.zero()),
         };
 
         return {

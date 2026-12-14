@@ -29,7 +29,7 @@ type Props = {
      * Fonction appelée lorsque l'événement a été mise à jour
      * après que la note ai été modifiée.
      *
-     * @param event - L'événement, mise à jour.
+     * @param event - L'événement, mis à jour.
      */
     onUpdated?(event: EventDetails): void,
 };
@@ -87,6 +87,7 @@ const EventDetailsNote = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 

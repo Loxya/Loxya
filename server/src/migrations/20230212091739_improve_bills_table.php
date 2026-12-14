@@ -290,7 +290,7 @@ final class ImproveBillsTable extends AbstractMigration
             // - Factures.
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set($invoiceData)
                 ->where(['id' => $invoiceId])
                 ->execute();
@@ -640,7 +640,7 @@ final class ImproveBillsTable extends AbstractMigration
             // - Devis.
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set($estimateData)
                 ->where(['id' => $estimateId])
                 ->execute();
@@ -827,7 +827,7 @@ final class ImproveBillsTable extends AbstractMigration
         foreach ($billsMaterialsData as $billId => $materialsData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sbills', $prefix))
+                ->update($prefix . 'bills')
                 ->set('materials', $materialsData)
                 ->where(['id' => $billId])
                 ->execute();
@@ -932,7 +932,7 @@ final class ImproveBillsTable extends AbstractMigration
         foreach ($estimatesMaterialsData as $estimateId => $materialsData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('materials', $materialsData)
                 ->where(['id' => $estimateId])
                 ->execute();

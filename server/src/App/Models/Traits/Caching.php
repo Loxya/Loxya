@@ -27,9 +27,6 @@ trait Caching
 
     public function cacheGet($scope, ?callable $callback = null)
     {
-        /** @var Cache $cache */
-        $cache = container('cache');
-
         if (func_num_args() === 1) {
             $callback = $scope;
             $scope = null;
@@ -45,6 +42,7 @@ trait Caching
             return $callback(null);
         }
 
+        $cache = container(Cache::class);
         $entityCacheKey = $this->getCacheKey();
         $cacheKey = $scope
             ? sprintf('%s.%s', $entityCacheKey, $scope)
@@ -65,9 +63,7 @@ trait Caching
      */
     public function invalidateCache($scopes = null): bool
     {
-        /** @var Cache $cache */
-        $cache = container('cache');
-
+        $cache = container(Cache::class);
         $entityCacheKey = $this->getCacheKey();
 
         // - Si pas de scope, on invalide toutes les entrées taguées avec ce modèle en particulier.

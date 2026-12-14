@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Loxya\Models\Enums\CustomFieldType;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Enums\PropertyEntity;
 use Loxya\Models\Event;
 use Loxya\Models\Material;
+use Loxya\Models\User;
 use Loxya\Support\Arr;
 use Loxya\Support\File\UploadedFile;
 
@@ -32,6 +34,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 5,
                 'out_of_order_quantity' => 1,
                 'available_quantity' => 4,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 4, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '19400.00',
@@ -39,22 +45,22 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'CH',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => false,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => 'http://loxya.test/static/materials/1/picture',
                 'note' => null,
                 'properties' => [
-                    array_merge(PropertiesTest::data(2), [
+                    static fn () => array_merge(PropertiesTest::data(2), [
                         'value' => 'Grise',
                     ]),
-                    array_merge(PropertiesTest::data(1), [
+                    static fn () => array_merge(PropertiesTest::data(1), [
                         'value' => 36.5,
                     ]),
-                    array_merge(PropertiesTest::data(3), [
+                    static fn () => array_merge(PropertiesTest::data(3), [
                         'value' => 850,
                     ]),
                 ],
                 'tags' => [
-                    TagsTest::data(1),
+                    static fn () => TagsTest::data(1),
                 ],
                 'created_at' => '2021-02-12 23:00:00',
                 'updated_at' => '2021-02-12 23:00:00',
@@ -73,6 +79,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 2,
                 'out_of_order_quantity' => 0,
                 'available_quantity' => 2,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '349.90',
@@ -80,19 +90,19 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'CH',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => true,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'properties' => [
-                    array_merge(PropertiesTest::data(1), [
+                    static fn () => array_merge(PropertiesTest::data(1), [
                         'value' => 2.2,
                     ]),
-                    array_merge(PropertiesTest::data(3), [
+                    static fn () => array_merge(PropertiesTest::data(3), [
                         'value' => 35,
                     ]),
                 ],
                 'tags' => [
-                    TagsTest::data(1),
+                    static fn () => TagsTest::data(1),
                 ],
                 'created_at' => '2021-02-12 23:01:00',
                 'updated_at' => '2021-02-12 23:02:00',
@@ -111,6 +121,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 34,
                 'out_of_order_quantity' => 4,
                 'available_quantity' => 30,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 30, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '89.00',
@@ -118,19 +132,19 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'FR',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => true,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => 'Soyez délicats avec ces projos !',
                 'properties' => [
-                    array_merge(PropertiesTest::data(1), [
+                    static fn () => array_merge(PropertiesTest::data(1), [
                         'value' => 0.85,
                     ]),
-                    array_merge(PropertiesTest::data(3), [
+                    static fn () => array_merge(PropertiesTest::data(3), [
                         'value' => 150,
                     ]),
                 ],
                 'tags' => [
-                    TagsTest::data(1),
+                    static fn () => TagsTest::data(1),
                 ],
                 'created_at' => '2021-02-12 23:02:00',
                 'updated_at' => '2021-02-12 23:02:00',
@@ -149,6 +163,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 2,
                 'out_of_order_quantity' => 0,
                 'available_quantity' => 2,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '59.00',
@@ -156,17 +174,17 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'BE',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => true,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'properties' => [
-                    array_merge(PropertiesTest::data(4), [
+                    static fn () => array_merge(PropertiesTest::data(4), [
                         'value' => true,
                     ]),
-                    array_merge(PropertiesTest::data(1), [
+                    static fn () => array_merge(PropertiesTest::data(1), [
                         'value' => 3.15,
                     ]),
-                    array_merge(PropertiesTest::data(3), [
+                    static fn () => array_merge(PropertiesTest::data(3), [
                         'value' => 60,
                     ]),
                 ],
@@ -188,6 +206,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 40,
                 'out_of_order_quantity' => 8,
                 'available_quantity' => 32,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 32, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '9.50',
@@ -195,7 +217,7 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'FR',
                 'is_hidden_on_bill' => true,
                 'is_discountable' => true,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'properties' => [],
@@ -217,6 +239,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 3,
                 'out_of_order_quantity' => 1,
                 'available_quantity' => 2,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '419.00',
@@ -224,15 +250,15 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'FR',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => false,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'tags' => [],
                 'properties' => [
-                    array_merge(PropertiesTest::data(5), [
+                    static fn () => array_merge(PropertiesTest::data(5), [
                         'value' => '2021-01-28',
                     ]),
-                    array_merge(PropertiesTest::data(7), [
+                    static fn () => array_merge(PropertiesTest::data(9), [
                         'value' => "Polyvalent",
                     ]),
                 ],
@@ -253,6 +279,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 2,
                 'out_of_order_quantity' => 0,
                 'available_quantity' => 2,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 2, 'available' => 2, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '32000.00',
@@ -260,12 +290,12 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => null,
                 'is_hidden_on_bill' => false,
                 'is_discountable' => false,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'tags' => [],
                 'properties' => [
-                    array_merge(PropertiesTest::data(7), [
+                    static fn () => array_merge(PropertiesTest::data(9), [
                         'value' => "Extérieur",
                     ]),
                 ],
@@ -286,6 +316,10 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 2,
                 'out_of_order_quantity' => 0,
                 'available_quantity' => 2,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                ],
                 'departure_inventory_todo' => null,
                 'return_inventory_todo' => null,
                 'replacement_price' => '8500.00',
@@ -293,12 +327,12 @@ final class MaterialsTest extends ApiTestCase
                 'origin_country' => 'FR',
                 'is_hidden_on_bill' => false,
                 'is_discountable' => true,
-                'is_deleted' => false,
+                'is_trashed' => false,
                 'picture' => null,
                 'note' => null,
                 'tags' => [],
                 'properties' => [
-                    array_merge(PropertiesTest::data(7), [
+                    static fn () => array_merge(PropertiesTest::data(9), [
                         'value' => "Intérieur",
                     ]),
                 ],
@@ -311,14 +345,18 @@ final class MaterialsTest extends ApiTestCase
             Material::SERIALIZE_DEFAULT => $materials->map(static fn ($material) => (
                 Arr::except($material, [
                     'available_quantity',
+                    'uncertain_quantity',
+                    'parks_quantity',
                     'departure_inventory_todo',
                     'return_inventory_todo',
-                    'is_deleted',
+                    'is_trashed',
                 ])
             )),
             Material::SERIALIZE_WITH_CONTEXT_EXCERPT => $materials->map(static fn ($material) => (
                 Arr::except($material, [
                     'available_quantity',
+                    'uncertain_quantity',
+                    'parks_quantity',
                     'departure_inventory_todo',
                     'return_inventory_todo',
                 ])
@@ -330,8 +368,17 @@ final class MaterialsTest extends ApiTestCase
                     'return_inventory_todo',
                 ])
             )),
+            Material::SERIALIZE_SUMMARY => $materials->map(static fn ($material) => (
+                Arr::only($material, [
+                    'id',
+                    'name',
+                    'reference',
+                ])
+            )),
             Material::SERIALIZE_DETAILS => $materials->map(static fn ($material) => (
-                Arr::except($material, ['is_deleted'])
+                Arr::except($material, [
+                    'is_trashed',
+                ])
             )),
             Material::SERIALIZE_PUBLIC => $materials->map(static fn ($material) => (
                 Arr::only($material, [
@@ -364,7 +411,7 @@ final class MaterialsTest extends ApiTestCase
             self::data(7, Material::SERIALIZE_WITH_AVAILABILITY),
         ]);
 
-        $this->client->get('/api/materials?orderBy=reference&ascending=0');
+        $this->client->get('/api/materials', ['orderBy' => 'reference', 'ascending' => false]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(8);
         $results = $this->client->getResponseAsArray();
@@ -383,7 +430,7 @@ final class MaterialsTest extends ApiTestCase
             $this->assertEquals($expected, $results['data'][$index]['reference']);
         }
 
-        $this->client->get('/api/materials?paginated=0');
+        $this->client->get('/api/materials', ['paginated' => false]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $results = $this->client->getResponseAsArray();
         $this->assertCount(8, $results);
@@ -391,27 +438,35 @@ final class MaterialsTest extends ApiTestCase
         $this->assertEquals(3, $results[0]['stock_quantity']);
         $this->assertEquals(2, $results[0]['available_quantity']);
 
-        $this->client->get('/api/materials?onlyDeleted=1');
+        $this->client->get('/api/materials', ['onlyDeleted' => true]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(0);
+    }
+
+    public function testGetAllAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->get('/api/materials');
+        $this->assertStatusCode(StatusCode::STATUS_OK);
     }
 
     public function testGetAllSearchByName(): void
     {
         // - Recherche simple.
-        $this->client->get('/api/materials?search=console');
+        $this->client->get('/api/materials', ['search' => 'console']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(1);
         $this->assertResponseHasKeyEquals('data.0.reference', 'CL3');
 
         // - Recherche simple (2).
-        $this->client->get('/api/materials?search[]=PA');
+        $this->client->get('/api/materials', ['search' => ['PA']]);
         $this->assertResponsePaginatedData(2);
         $this->assertResponseHasKeyEquals('data.0.reference', 'PAR64LED');
         $this->assertResponseHasKeyEquals('data.1.reference', 'DBXPA2');
 
         // - Recherche multiple.
-        $this->client->get('/api/materials?search[]=sds&search[]=PA');
+        $this->client->get('/api/materials', ['search' => ['sds', 'PA']]);
         $this->assertResponsePaginatedData(3);
         $this->assertResponseHasKeyEquals('data.0.reference', 'PAR64LED');
         $this->assertResponseHasKeyEquals('data.1.reference', 'DBXPA2');
@@ -435,7 +490,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.00',
                     'rental_price_period' => '300.00',
                     'available_quantity' => 1,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 1, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -444,7 +503,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '2.00',
                     'rental_price_period' => '51.00',
                     'available_quantity' => 0,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -453,7 +516,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.00',
                     'rental_price_period' => '1500.00',
                     'available_quantity' => 2,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -462,7 +529,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.75',
                     'rental_price_period' => '6.13',
                     'available_quantity' => 30,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 30, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -471,7 +542,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.75',
                     'rental_price_period' => '27.91',
                     'available_quantity' => 2,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -480,7 +555,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.50',
                     'rental_price_period' => '450.00',
                     'available_quantity' => 2,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 2, 'available' => 2, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -489,7 +568,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.00',
                     'rental_price_period' => '0.50',
                     'available_quantity' => 32,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 32, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
             array_replace_recursive(
@@ -498,7 +581,11 @@ final class MaterialsTest extends ApiTestCase
                     'degressive_rate' => '1.75',
                     'rental_price_period' => '87.48',
                     'available_quantity' => 2,
-                    'is_deleted' => false,
+                    'uncertain_quantity' => 0,
+                    'parks_quantity' => [
+                        ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                    ],
+                    'is_trashed' => false,
                 ],
             ),
         ]);
@@ -510,11 +597,23 @@ final class MaterialsTest extends ApiTestCase
         $this->client->get('/api/materials/1');
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData(self::data(1, Material::SERIALIZE_DETAILS));
+
+        static::setNow(Carbon::create(2019, 5, 10, 8, 30, 0));
+
+        // - Matériel avec un inventaire de retour à faire.
+        $this->client->get('/api/materials/6');
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponseData(array_replace(
+            self::data(6, Material::SERIALIZE_DETAILS),
+            [
+                'return_inventory_todo' => EventsTest::data(4, Event::SERIALIZE_BOOKING_SUMMARY),
+            ],
+        ));
     }
 
     public function testGetAllByTagsNotFound(): void
     {
-        $this->client->get('/api/materials?tags[]=9999');
+        $this->client->get('/api/materials', ['tags' => [9999]]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             'pagination' => [
@@ -528,21 +627,21 @@ final class MaterialsTest extends ApiTestCase
 
     public function testGetAllByTags(): void
     {
-        $this->client->get('/api/materials?tags[]=1');
+        $this->client->get('/api/materials', ['tags' => [1]]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(3);
     }
 
     public function testGetAllByPark(): void
     {
-        $this->client->get('/api/materials?park=1');
+        $this->client->get('/api/materials', ['park' => 1]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(7);
     }
 
     public function testGetAllByCategoryAndSubCategory(): void
     {
-        $this->client->get('/api/materials?category=1&subCategory=1');
+        $this->client->get('/api/materials', ['category' => 1, 'subCategory' => 1]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(2);
     }
@@ -551,7 +650,7 @@ final class MaterialsTest extends ApiTestCase
     {
         // - Récupère le matériel avec les quantités qu'il reste pour une période
         // - pendant laquelle se déroulent les événements #1, #2 et #3
-        $this->client->get('/api/materials?quantitiesPeriod[start]=2018-12-16&quantitiesPeriod[end]=2018-12-19');
+        $this->client->get('/api/materials', ['quantitiesPeriod' => ['start' => '2018-12-16', 'end' => '2018-12-19']]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $response = $this->client->getResponseAsArray();
         $this->assertCount(8, $response['data']);
@@ -562,7 +661,7 @@ final class MaterialsTest extends ApiTestCase
         }
 
         // - Test avec une période non valide (retourne les quantités en stock uniquement)
-        $this->client->get('/api/materials?quantitiesPeriod[end]=2018-12-18');
+        $this->client->get('/api/materials', ['quantitiesPeriod' => ['end' => '2018-12-18']]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $response = $this->client->getResponseAsArray();
         $this->assertCount(8, $response['data']);
@@ -628,7 +727,8 @@ final class MaterialsTest extends ApiTestCase
                 ['id' => 3, 'value' => '1000'],
                 ['id' => 4, 'value' => 'ok'],
                 ['id' => 5, 'value' => '2025-10-21'],
-                ['id' => 6, 'value' => 20.2],
+                ['id' => 8, 'value' => 20.2],
+                ['id' => 9, 'value' => 'Extérieur'],
             ],
         ]);
         $this->assertApiValidationError([
@@ -669,6 +769,10 @@ final class MaterialsTest extends ApiTestCase
             'stock_quantity' => 1,
             'out_of_order_quantity' => 0,
             'available_quantity' => 1,
+            'uncertain_quantity' => 0,
+            'parks_quantity' => [
+                ['id' => 1, 'available' => 1, 'uncertain' => 0],
+            ],
             'departure_inventory_todo' => null,
             'return_inventory_todo' => null,
             'is_hidden_on_bill' => false,
@@ -722,6 +826,10 @@ final class MaterialsTest extends ApiTestCase
             'stock_quantity' => 2,
             'out_of_order_quantity' => 0,
             'available_quantity' => 2,
+            'uncertain_quantity' => 0,
+            'parks_quantity' => [
+                ['id' => 1, 'available' => 2, 'uncertain' => 0],
+            ],
             'departure_inventory_todo' => null,
             'return_inventory_todo' => null,
             'is_hidden_on_bill' => false,
@@ -762,6 +870,14 @@ final class MaterialsTest extends ApiTestCase
         ]);
     }
 
+    public function testCreateAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->post('/api/materials', []);
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
+    }
+
     public function testUpdate(): void
     {
         static::setNow(Carbon::create(2023, 5, 26, 16, 0, 0));
@@ -779,6 +895,10 @@ final class MaterialsTest extends ApiTestCase
                 'reference' => 'CL3-v2',
                 'stock_quantity' => 6,
                 'available_quantity' => 3,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 3, 'uncertain' => 0],
+                ],
                 'updated_at' => '2023-05-26 16:00:00',
             ],
         ));
@@ -793,6 +913,10 @@ final class MaterialsTest extends ApiTestCase
                 'reference' => 'CL3-v2',
                 'stock_quantity' => 0,
                 'available_quantity' => 0,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                ],
                 'updated_at' => '2023-05-26 16:00:00',
             ],
         ));
@@ -808,9 +932,21 @@ final class MaterialsTest extends ApiTestCase
                 'stock_quantity' => 5,
                 'out_of_order_quantity' => 5,
                 'available_quantity' => 0,
+                'uncertain_quantity' => 0,
+                'parks_quantity' => [
+                    ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                ],
                 'updated_at' => '2023-05-26 16:00:00',
             ],
         ));
+    }
+
+    public function testUpdateAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->put('/api/materials/1', []);
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
     }
 
     public function testDeleteAndDestroy(): void
@@ -1014,7 +1150,7 @@ final class MaterialsTest extends ApiTestCase
         ]);
 
         // - Avec une limite et un numéro de page.
-        $this->client->get('/api/materials/1/bookings?page=2&limit=1');
+        $this->client->get('/api/materials/1/bookings', ['page' => 2, 'limit' => 1]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(4, [
             array_replace(
@@ -1032,5 +1168,13 @@ final class MaterialsTest extends ApiTestCase
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertTrue($responseStream->isReadable());
         $this->assertMatchesHtmlSnapshot((string) $responseStream);
+
+        // - Seuls les administrateurs y ont accès.
+        foreach ([Group::SUPERVISION, Group::OPERATION] as $group) {
+            User::findOrFail(1)->edit(['group' => $group]);
+
+            $this->client->get('/materials/print');
+            $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
+        }
     }
 }

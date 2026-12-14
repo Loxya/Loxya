@@ -1,0 +1,78 @@
+{% extends 'emails/base-frame.twig' %}
+
+{% block title -%}
+    {% if issues|length > 1 %}
+        Factures nécessitant votre attention
+    {% else %}
+        Facture nécessitant votre attention
+    {% endif %}
+{%- endblock %}
+
+{% block head %}
+{{ parent() }}
+{{~ include('emails/@styles/invoices.twig') }}
+{% endblock %}
+
+{% block content %}
+<p>Bonjour {{ recipient.full_name }},</p>
+{% if issues|length > 1 %}
+<p>Les factures suivantes <strong>nécessitent votre attention</strong>&nbsp;:</p>
+{% else %}
+<p>La facture suivante <strong>nécessite votre attention</strong>&nbsp;:</p>
+{% endif %}
+<ul class="invoices">
+    {%- for issue in issues ~%}
+        {%- set invoice = issue.invoice ~%}
+        <li class="invoices__item">
+            <div class="invoices__item__header">
+                <span class="{{ html_classes('invoices__item__icon', {
+                    'invoices__item__icon--warning': issue.isWarning,
+                }) }}">
+                    {{- issue.isWarning ? '!' : '✕' -}}
+                </span>
+                <span>
+                    <p class="invoices__item__title">{{ issue.title }}</p>
+                    <p class="invoices__item__subtitle">
+                        {{ invoice.is_credit_note ? "Avoir" : "Facture" }}
+                        <span class="invoices__item__number">{{ invoice.number }}</span>
+                        du {{ invoice.date|format_date('short', locale=locale) }}
+                        &middot; {{ issue.client }}
+                    </p>
+                </span>
+            </div>
+            <div class="invoices__item__body">
+                <p class="invoices__item__issue">{{ issue.explanation }}</p>
+                {%- if issue.reason.invoice is not empty ~%}
+                    <dl class="invoices__item__info">
+                        <dt class="invoices__item__label">Motif indiqué</dt>
+                        <dd class="invoices__item__value">{{ issue.reason.invoice }}</dd>
+                    </dl>
+                {%- endif ~%}
+                {%- if issue.hasFailedPayment ~%}
+                    <p class="invoices__item__issue">
+                        La déclaration d'un règlement de ce document a également
+                        échoué. Contactez le support Loxya pour obtenir de l'aide à
+                        ce sujet.
+                    </p>
+                {%- endif ~%}
+                {%- if issue.reason.payment is not empty ~%}
+                    <dl class="invoices__item__info">
+                        <dt class="invoices__item__label">Motif indiqué</dt>
+                        <dd class="invoices__item__value">{{ issue.reason.payment }}</dd>
+                    </dl>
+                {%- endif ~%}
+            </div>
+        </li>
+    {%- endfor ~%}
+</ul>
+<p>
+    {% if issues|length > 1 %}
+        Le détail de chaque anomalie est disponible dans Loxya, dans la fenêtre
+        de la facture concernée.
+    {% else %}
+        Le détail de cette anomalie est disponible dans Loxya, dans la fenêtre
+        de la facture concernée.
+    {% endif %}
+</p>
+<p>Bien cordialement,</p>
+{% endblock %}

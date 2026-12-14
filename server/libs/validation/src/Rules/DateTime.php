@@ -7,11 +7,10 @@ declare(strict_types=1);
 
 namespace Respect\Validation\Rules;
 
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Respect\Validation\Helpers\CanValidateDateTime;
-use function date;
 use function is_scalar;
-use function strtotime;
 
 /**
  * @author Alexandre Gomes Gaigalas <alganet@gmail.com>
@@ -22,11 +21,9 @@ final class DateTime extends AbstractRule
 {
     use CanValidateDateTime;
 
-    /** @var string|null */
-    private $format;
+    private ?string $format;
 
-    /** @var string */
-    private $sample;
+    private string $sample;
 
     /**
      * Initializes the rule.
@@ -34,12 +31,9 @@ final class DateTime extends AbstractRule
     public function __construct(?string $format = null)
     {
         $this->format = $format;
-        $this->sample = date($format ?: 'c', strtotime('2005-12-30 01:02:03'));
+        $this->sample = CarbonImmutable::parse('2005-12-30 01:02:03')->format($format ?: 'c');
     }
 
-    /**
-     * {@inheritDoc}
-     */
     public function validate($input): bool
     {
         if ($input instanceof DateTimeInterface) {

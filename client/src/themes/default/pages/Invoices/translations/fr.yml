@@ -2,6 +2,34 @@ title: Factures
 action: Nouvelle facture
 empty: Aucune facture émise pour le moment.
 
+issue-tooltip:
+    with-failures: >-
+        Cette facture présente une anomalie dans sa transmission électronique.
+    disputed: >-
+        Cette facture n'a pas été acceptée en l'état par le client.
+    stalled: >-
+        La transmission de cette facture est restée sans réponse de la plateforme.
+    undelivered: >-
+        Les données de cette facture ont été déclarées, mais le document
+        n'a pas pu être remis au client.
+    unreported-payments: >-
+        Des encaissements de cette facture restent à déclarer.
+    without-failures: >-
+        Cette facture n'a pas encore été transmise électroniquement.
+
+issues-alert:
+    message:
+        base:
+            - "Une facture rencontre un problème qui requiert votre attention."
+            - "Plusieurs factures rencontrent un problème qui requiert votre attention."
+        failures:
+            - "Une facture a rencontré une anomalie lors de sa transmission électronique et requiert votre attention."
+            - "Plusieurs factures ont rencontré une anomalie lors de leur transmission électronique et requièrent votre attention."
+        mixed: >-
+            Plusieurs factures requièrent votre attention, dont
+            certaines ayant rencontré des anomalies de transmission.
+    action: Afficher les factures à traiter
+
 columns:
     number: Numéro
     issue-date: Date d'émission
@@ -12,6 +40,8 @@ columns:
     status: Statut
 
 filters:
+    with-issues: Factures problématiques uniquement ?
+
     status:
         label: Statut
         placeholder: Tous les statuts

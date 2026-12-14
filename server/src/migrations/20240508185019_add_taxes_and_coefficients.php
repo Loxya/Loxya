@@ -1,20 +1,20 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\BillingMode;
 use Loxya\Services\I18n;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Phinx\Migration\AbstractMigration;
 
 final class AddTaxesAndCoefficients extends AbstractMigration
 {
     /** Limite du nombre de jours parcourus pour la génération des degressive rates. */
-    private const DEGRESSIVE_RATE_MAX_COMPUTED_DAYS = 365;
+    private const int DEGRESSIVE_RATE_MAX_COMPUTED_DAYS = 365;
 
     /** Limite du nombre de slots pour la génération des degressive rates. */
-    private const DEGRESSIVE_RATE_MAX_COMPUTED_SLOTS = 60;
+    private const int DEGRESSIVE_RATE_MAX_COMPUTED_SLOTS = 60;
 
     public function up(): void
     {
@@ -272,7 +272,7 @@ final class AddTaxesAndCoefficients extends AbstractMigration
         if ($isBillingEnabled) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterials', $prefix))
+                ->update($prefix . 'materials')
                 ->set('degressive_rate_id', $defaultDegressiveRateId)
                 ->set('tax_id', $defaultTaxId)
                 ->execute();
@@ -305,7 +305,7 @@ final class AddTaxesAndCoefficients extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(['key' => 'billing.defaultTax'])
             ->execute();
 
@@ -318,7 +318,7 @@ final class AddTaxesAndCoefficients extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(['key' => 'billing.defaultDegressiveRate'])
             ->execute();
 

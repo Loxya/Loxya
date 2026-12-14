@@ -24,8 +24,7 @@ use const FILTER_VALIDATE_EMAIL;
  */
 final class Email extends AbstractRule
 {
-    /** @var EmailValidator|null */
-    private $validator;
+    private ?EmailValidator $validator;
 
     /**
      * Initializes the rule assigning the EmailValidator instance.

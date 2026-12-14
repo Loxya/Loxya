@@ -24,7 +24,7 @@ use function substr;
  */
 final class Iban extends AbstractRule
 {
-    private const COUNTRIES_LENGTHS = [
+    private const array COUNTRIES_LENGTHS = [
         'AL' => 28,
         'AD' => 24,
         'AT' => 20,

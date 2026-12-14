@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Beneficiary;
 use Loxya\Models\Event;
 use Loxya\Support\Validation\ValidationsException;
@@ -160,9 +160,9 @@ final class BeneficiaryTest extends TestCase
             ->append(['user'])
             ->toArray();
         $expected = [
-            'id' => 5,
+            'id' => 6,
             'reference' => null,
-            'person_id' => 9,
+            'person_id' => 10,
             'company_id' => null,
             'note' => null,
             'created_at' => '2023-02-10 15:00:00',
@@ -177,15 +177,16 @@ final class BeneficiaryTest extends TestCase
             'additional_street' => null,
             'postal_code' => '74000',
             'administrative_area' => null,
-            'can_make_reservation' => 0,
-            'color' => null,
             'locality' => 'Annecy',
             'address' => '74000 Annecy',
             'country' => 'FR',
+            'can_make_reservation' => 0,
+            'color' => null,
             'user_id' => null,
             'user' => null,
+            'is_estimable' => true,
             'is_invoiceable' => true,
-            'is_deleted' => false,
+            'is_trashed' => false,
             'language' => null,
         ];
         $this->assertSameCanonicalize($expected, $result);

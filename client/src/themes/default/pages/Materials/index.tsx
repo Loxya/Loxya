@@ -3,7 +3,6 @@ import Period from '@/utils/period';
 import isEqual from 'lodash/isEqual';
 import throttle from 'lodash/throttle';
 import DateTime from '@/utils/datetime';
-import { HttpCode, RequestError } from '@/globals/requester';
 import mergeDifference from '@/utils/mergeDifference';
 import { defineComponent, markRaw } from 'vue';
 import config, { BillingMode } from '@/globals/config';
@@ -11,7 +10,10 @@ import { DEBOUNCE_WAIT_DURATION } from '@/globals/constants';
 import { confirm } from '@/utils/alert';
 import isTruthy from '@/utils/isTruthy';
 import formatAmount from '@/utils/formatAmount';
+import formatNumber from '@/utils/formatNumber';
+import formatCustomFieldValue from '@/utils/formatCustomFieldValue';
 import apiMaterials from '@/stores/api/materials';
+import apiProperties, { PropertyEntity } from '@/stores/api/properties';
 import MaterialPopover from '@/themes/default/components/Popover/Material';
 import Fragment from '@/components/Fragment';
 import Dropdown from '@/themes/default/components/Dropdown';
@@ -21,12 +23,16 @@ import { ServerTable } from '@/themes/default/components/Table';
 import Button from '@/themes/default/components/Button';
 import Icon from '@/themes/default/components/Icon';
 import TagsList from '@/themes/default/components/TagsList';
+import Quantities from './components/Quantities';
 import { Group } from '@/stores/api/groups';
 import { EmptyMessageVariant } from '@/themes/default/components/EmptyMessage';
 import { ScreenSize, getScreenSize, observeScreenSize } from '@/utils/screenSize';
-import Quantities from './components/Quantities';
 import FiltersPanel, { FiltersSchema } from './components/Filters';
 import { getFiltersFromRoute } from './_utils';
+import {
+    HttpCode,
+    RequestError,
+} from '@/globals/requester';
 import {
     persistFilters,
     getPersistedFilters,
@@ -43,9 +49,10 @@ import type { Filters } from './components/Filters';
 import type { PaginationParams, SortableParams } from '@/stores/api/@types';
 import type { Columns, ServerTableRef } from '@/themes/default/components/Table/Server';
 import type { MaterialWithAvailability as Material } from '@/stores/api/materials';
+import type { EmptyMessage } from '@/themes/default/components/Table/@types';
 import type { Session } from '@/stores/api/session';
 import type { Tag } from '@/stores/api/tags';
-import type { EmptyMessage } from '@/themes/default/components/Table/@types';
+import type { PropertyDetails, PropertyWithValue } from '@/stores/api/properties';
 
 type InstanceProperties = {
     nowTimer: ReturnType<typeof setInterval> | undefined,
@@ -58,6 +65,7 @@ type InstanceProperties = {
 
 type Data = {
     filters: Filters,
+    appliedSort: SortableParams,
     appliedFilters: Filters,
     isMobile: boolean,
     isLoading: boolean,
@@ -66,6 +74,7 @@ type Data = {
     hasCriticalError: boolean,
     shouldDisplayTrashed: boolean,
     isTrashDisplayed: boolean,
+    allProperties: PropertyDetails[],
     quantitiesPeriodRaw: Raw<Period> | null,
     now: Raw<DateTime>,
 };
@@ -119,6 +128,7 @@ const Materials = defineComponent({
 
         return {
             filters,
+            appliedSort: {},
             appliedFilters: { ...filters },
             isMobile: getScreenSize() === ScreenSize.MOBILE,
             isLoading: false,
@@ -127,6 +137,7 @@ const Materials = defineComponent({
             hasCriticalError: false,
             isTrashDisplayed: false,
             shouldDisplayTrashed: false,
+            allProperties: [],
             quantitiesPeriodRaw,
             now: markRaw(DateTime.now()),
         };
@@ -146,6 +157,10 @@ const Materials = defineComponent({
 
         isSupervisor(): boolean {
             return this.$store.getters['auth/is'](Group.SUPERVISION);
+        },
+
+        isReadonly(): boolean {
+            return this.$store.getters['auth/is'](Group.SCHEDULING);
         },
 
         quantitiesPeriod(): Period {
@@ -180,10 +195,14 @@ const Materials = defineComponent({
 
         columns(): Columns<Material> {
             const isBillingEnabled = config.billingMode !== BillingMode.NONE;
+            const { weight: weightUnit } = config.measurementUnits.materials;
             const {
                 $t: __,
                 $store: store,
+                filters,
+                allProperties,
                 handleSetTags,
+                isReadonly,
                 isTrashDisplayed,
                 handleRestoreItemClick,
                 handleDeleteItemClick,
@@ -241,7 +260,7 @@ const Materials = defineComponent({
                     defaultHidden: true,
                     render(h: CreateElement, { park_id: parkId }: Material) {
                         const parkName = store.getters['parks/getName'](parkId);
-                        return parkName ?? '--';
+                        return parkName;
                     },
                 },
                 !isTrashDisplayed && {
@@ -307,6 +326,7 @@ const Materials = defineComponent({
                     render: (h: CreateElement, material: Material) => (
                         <Quantities
                             material={material}
+                            parkFilter={filters.park}
                         />
                     ),
                 },
@@ -318,6 +338,7 @@ const Materials = defineComponent({
                     defaultHidden: true,
                     render(h: CreateElement, material: Material) {
                         const quantityBroken = material.out_of_order_quantity;
+
                         const className = ['Materials__quantity-broken', {
                             'Materials__quantity-broken--exists': quantityBroken > 0,
                         }];
@@ -330,17 +351,57 @@ const Materials = defineComponent({
                     },
                 },
                 !isTrashDisplayed && {
+                    key: 'weight',
+                    title: __('weight'),
+                    class: 'Materials__cell Materials__cell--weight',
+                    defaultHidden: true,
+                    render: (h: CreateElement, { weight }: Material) => (
+                        weight !== null
+                            ? `${formatNumber(weight)}\u{A0}${weightUnit}`
+                            : <span class="Materials__cell__empty">--</span>
+                    ),
+                },
+                !isTrashDisplayed && {
+                    key: 'origin_country',
+                    title: __('origin-country'),
+                    class: 'Materials__cell Materials__cell--origin-country',
+                    defaultHidden: true,
+                    render: (h: CreateElement, { origin_country: originCountry }: Material) => (
+                        originCountry !== null
+                            ? originCountry.name
+                            : <span class="Materials__cell__empty">--</span>
+                    ),
+                },
+                ...(!isTrashDisplayed ? allProperties : []).map((property: PropertyDetails) => ({
+                    key: `property-${property.id}`,
+                    title: property.name,
+                    class: 'Materials__cell Materials__cell--property',
+                    defaultHidden: true,
+                    render: (h: CreateElement, { properties }: Material) => {
+                        const materialProperty = properties.find(
+                            ({ id }: PropertyWithValue) => id === property.id,
+                        );
+                        const value = materialProperty !== undefined
+                            ? formatCustomFieldValue(__, materialProperty)
+                            : null;
+
+                        return value !== null && value !== '' ? value : (
+                            <span class="Materials__cell__empty">--</span>
+                        );
+                    },
+                })),
+                !isTrashDisplayed && {
                     key: 'tags',
                     title: __('tags'),
                     class: 'Materials__cell Materials__cell--tags',
                     render: (h: CreateElement, material: Material) => (
                         <div
                             class="Materials__tags-list"
-                            role="button"
+                            role={!isReadonly ? 'button' : undefined}
                             onClick={handleSetTags(material)}
                         >
                             <TagsList tags={material.tags} />
-                            {(material.tags.length === 0 && !isTrashDisplayed) && (
+                            {(material.tags.length === 0 && !isTrashDisplayed && !isReadonly) && (
                                 <span class="Materials__add-tags">
                                     {__('add-tags')}
                                 </span>
@@ -380,25 +441,27 @@ const Materials = defineComponent({
                                         params: { id: id.toString() },
                                     }}
                                 />
-                                <Dropdown>
-                                    <Button
-                                        type="edit"
-                                        to={{
-                                            name: 'edit-material',
-                                            params: { id: id.toString() },
-                                        }}
-                                    >
-                                        {__('action-edit')}
-                                    </Button>
-                                    <Button
-                                        type="trash"
-                                        onClick={(e: MouseEvent) => {
-                                            handleDeleteItemClick(e, id);
-                                        }}
-                                    >
-                                        {__('action-delete')}
-                                    </Button>
-                                </Dropdown>
+                                {!isReadonly && (
+                                    <Dropdown>
+                                        <Button
+                                            type="edit"
+                                            to={{
+                                                name: 'edit-material',
+                                                params: { id: id.toString() },
+                                            }}
+                                        >
+                                            {__('action-edit')}
+                                        </Button>
+                                        <Button
+                                            type="trash"
+                                            onClick={(e: MouseEvent) => {
+                                                handleDeleteItemClick(e, id);
+                                            }}
+                                        >
+                                            {__('action-delete')}
+                                        </Button>
+                                    </Dropdown>
+                                )}
                             </Fragment>
                         );
                     },
@@ -429,6 +492,7 @@ const Materials = defineComponent({
     created() {
         this.$store.dispatch('parks/fetch');
         this.$store.dispatch('categories/fetch');
+        this.fetchProperties();
 
         // - Binding.
         this.fetch = this.fetch.bind(this);
@@ -529,7 +593,7 @@ const Materials = defineComponent({
                 text: isSoft
                     ? __('page.materials.confirm-delete')
                     : __('page.materials.confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('yes-trash')
                     : __('yes-permanently-delete'),
             });
@@ -556,7 +620,7 @@ const Materials = defineComponent({
 
             const isConfirmed = await confirm({
                 text: __('page.materials.confirm-restore'),
-                confirmButtonText: __('yes-restore'),
+                action: __('yes-restore'),
             });
             if (!isConfirmed) {
                 return;
@@ -577,6 +641,11 @@ const Materials = defineComponent({
 
         handleSetTags({ id, name, tags }: Material) {
             return (e: MouseEvent) => {
+                // - En lecture seule, le clic est laissé à la ligne (ouverture du matériel).
+                if (this.isReadonly) {
+                    return;
+                }
+
                 e.stopPropagation();
 
                 if (this.isTrashDisplayed) {
@@ -623,11 +692,24 @@ const Materials = defineComponent({
         // -
         // ------------------------------------------------------
 
+        async fetchProperties() {
+            try {
+                this.allProperties = await apiProperties.all(PropertyEntity.MATERIAL);
+            } catch (error) {
+                // eslint-disable-next-line no-console
+                console.error(`Error occurred while retrieving the properties`, error);
+            }
+        },
+
         async fetch(pagination: PaginationParams & SortableParams) {
             this.isLoading = true;
 
             const { quantitiesPeriod, filters: rawFilters } = this;
             this.appliedFilters = { ...rawFilters };
+            this.appliedSort = {
+                orderBy: pagination.orderBy,
+                ascending: pagination.ascending,
+            };
 
             const filters = { ...rawFilters, quantitiesPeriod };
 
@@ -692,6 +774,7 @@ const Materials = defineComponent({
             hasCriticalError,
             isAdmin,
             isSupervisor,
+            isReadonly,
             hasContent,
             isMobile,
             isLoading,
@@ -741,40 +824,47 @@ const Materials = defineComponent({
         }
 
         const actions = [
-            <Button type="primary" to={{ name: 'add-material' }} icon="plus" collapsible>
-                {__('page.materials.action-add')}
-            </Button>,
-            <Dropdown>
-                {(isAdmin || isSupervisor) && (
-                    <Fragment>
-                        <Button
-                            icon="cog"
-                            to={{ name: 'properties' }}
-                        >
-                            {__('page.materials.manage-properties')}
-                        </Button>
-                        {(isAdmin && hasContent) && (
-                            <Fragment>
-                                <Button
-                                    icon="print"
-                                    to={`${config.baseUrl}/materials/print`}
-                                    download
-                                >
-                                    {__('page.materials.print-complete-list')}
-                                </Button>
-                            </Fragment>
-                        )}
-                    </Fragment>
-                )}
-                {(hasContent && !isMobile) && (
-                    <Button icon="table" onClick={handleConfigureColumns}>
-                        {__('configure-columns')}
-                    </Button>
-                )}
-                <Button icon="trash" onClick={handleToggleShowTrashed}>
-                    {__('open-trash-bin')}
+            !isReadonly && (
+                <Button type="primary" to={{ name: 'add-material' }} icon="plus" collapsible>
+                    {__('page.materials.action-add')}
                 </Button>
-            </Dropdown>,
+            ),
+            // - En lecture seule, le menu peut se retrouver sans aucune entrée.
+            (!isReadonly || isAdmin || isSupervisor || (hasContent && !isMobile)) && (
+                <Dropdown>
+                    {(isAdmin || isSupervisor) && (
+                        <Fragment>
+                            <Button
+                                icon="cog"
+                                to={{ name: 'properties' }}
+                            >
+                                {__('page.materials.manage-properties')}
+                            </Button>
+                            {(isAdmin && hasContent) && (
+                                <Fragment>
+                                    <Button
+                                        icon="print"
+                                        to={`${config.baseUrl}/materials/print`}
+                                        download
+                                    >
+                                        {__('page.materials.print-complete-list')}
+                                    </Button>
+                                </Fragment>
+                            )}
+                        </Fragment>
+                    )}
+                    {(hasContent && !isMobile) && (
+                        <Button icon="table" onClick={handleConfigureColumns}>
+                            {__('configure-columns')}
+                        </Button>
+                    )}
+                    {!isReadonly && (
+                        <Button icon="trash" onClick={handleToggleShowTrashed}>
+                            {__('open-trash-bin')}
+                        </Button>
+                    )}
+                </Dropdown>
+            ),
         ].filter(isTruthy);
 
         // - Message à afficher lorsque le tableau est vide.
@@ -783,7 +873,7 @@ const Materials = defineComponent({
                 ? { variant: EmptyMessageVariant.NO_RESULTS }
                 : {
                     text: __('page.materials.empty'),
-                    action: {
+                    action: isReadonly ? undefined : {
                         type: 'primary',
                         icon: 'plus',
                         label: __('page.materials.action-add'),

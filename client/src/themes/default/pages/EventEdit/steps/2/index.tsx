@@ -1,11 +1,14 @@
 import './index.scss';
 import { Step } from '..';
+import Draggable from 'vuedraggable';
+import isEqual from 'lodash/isEqual';
 import config from '@/globals/config';
 import { defineComponent } from 'vue';
 import apiEvents from '@/stores/api/events';
-import BeneficiariesSelect from './BeneficiariesSelect';
 import Button from '@/themes/default/components/Button';
 import IconMessage from '@/themes/default/components/IconMessage';
+import SelectedItem from './SelectedItem';
+import Directory from './Directory';
 
 import type { PropType } from 'vue';
 import type { EventDetails } from '@/stores/api/events';
@@ -17,7 +20,9 @@ type Props = {
 };
 
 type Data = {
-    selectedIds: Array<Beneficiary['id']>,
+    values: Beneficiary[],
+    showDirectory: boolean,
+    forceShowDirectory: boolean,
 };
 
 /** Étape 2 de l'edition d'un événement : Sélection des bénéficiaires. */
@@ -38,10 +43,12 @@ const EventEditStepBeneficiaries = defineComponent({
         'dataReset', // eslint-disable-line vue/no-unused-emit-declarations
     ],
     data(): Data {
-        const { event } = this;
+        const { event: { beneficiaries } } = this;
 
         return {
-            selectedIds: event.beneficiaries.map(({ id }: Beneficiary) => id),
+            values: [...beneficiaries],
+            showDirectory: beneficiaries.length === 0,
+            forceShowDirectory: false,
         };
     },
     computed: {
@@ -52,6 +59,14 @@ const EventEditStepBeneficiaries = defineComponent({
         isTechniciansEnabled(): boolean {
             return config.features.technicians;
         },
+
+        selectedIds(): Array<Beneficiary['id']> {
+            return this.values.map((beneficiary: Beneficiary) => beneficiary.id);
+        },
+
+        isReOrderable(): boolean {
+            return this.values.length > 1;
+        },
     },
     methods: {
         // ------------------------------------------------------
@@ -60,18 +75,39 @@ const EventEditStepBeneficiaries = defineComponent({
         // -
         // ------------------------------------------------------
 
-        handleChangeSelected(ids: Array<Beneficiary['id']>) {
-            this.selectedIds = ids;
+        handleOpenDirectory() {
+            this.showDirectory = true;
+            this.forceShowDirectory = true;
+        },
 
-            const savedList = this.event.beneficiaries.map(
-                (beneficiary: Beneficiary) => beneficiary.id,
-            );
-            const differences = ids
-                .filter((id: Beneficiary['id']) => !savedList.includes(id))
-                .concat(savedList.filter((id: Beneficiary['id']) => !ids.includes(id)));
+        handleSelect(beneficiary: Beneficiary) {
+            if (this.selectedIds.includes(beneficiary.id)) {
+                return;
+            }
 
-            const hasDifferences = differences.length > 0;
-            this.$emit(hasDifferences ? 'dataChange' : 'dataReset');
+            this.values.push(beneficiary);
+
+            if (!this.forceShowDirectory) {
+                this.showDirectory = false;
+            }
+
+            this.notifyChange();
+        },
+
+        handleRemove(id: Beneficiary['id']) {
+            this.values = this.values.filter((value: Beneficiary) => value.id !== id);
+
+            // - Plus aucun bénéficiaire : On ré-ouvre l'annuaire.
+            if (this.values.length === 0) {
+                this.showDirectory = true;
+            }
+
+            this.notifyChange();
+        },
+
+        handleReorder(values: Beneficiary[]) {
+            this.values = values;
+            this.notifyChange();
         },
 
         handleSubmit(e: SubmitEvent) {
@@ -106,6 +142,17 @@ const EventEditStepBeneficiaries = defineComponent({
         // -
         // ------------------------------------------------------
 
+        notifyChange() {
+            const savedList = this.event.beneficiaries.map(
+                (beneficiary: Beneficiary) => beneficiary.id,
+            );
+
+            // - La comparaison est sensible à l'ordre : le premier bénéficiaire est
+            //   le bénéficiaire principal, un ré-ordonnancement est donc un changement.
+            const hasDifferences = !isEqual(this.selectedIds, savedList);
+            this.$emit(hasDifferences ? 'dataChange' : 'dataReset');
+        },
+
         async saveAndGoToStep(nextStep: Step) {
             this.$emit('loading');
 
@@ -118,45 +165,136 @@ const EventEditStepBeneficiaries = defineComponent({
                 this.$emit('updateEvent', data);
                 this.$emit('goToStep', nextStep);
             } catch {
-                const { $t: __ } = this;
-                this.$toasted.error(__('errors.unexpected-while-saving'));
+                const { __ } = this;
+                this.$toasted.error(__('global.errors.unexpected-while-saving'));
             } finally {
                 this.$emit('stopLoading');
             }
         },
+
+        __(key: string, params?: Record<string, number | string>, count?: number): string {
+            if (!key.startsWith('global.')) {
+                if (!key.startsWith('page.')) {
+                    key = `page.steps.beneficiaries.${key}`;
+                }
+                key = key.replace(/^page\./, 'page.event-edit.');
+            } else {
+                key = key.replace(/^global\./, '');
+            }
+            return this.$t(key, params, count);
+        },
     },
     render() {
         const {
-            $t: __,
-            event,
+            __,
+            values,
+            selectedIds,
             isBillingEnabled,
+            isReOrderable,
+            showDirectory,
+            forceShowDirectory,
             handleSubmit,
             handlePrevClick,
             handleNextClick,
-            handleChangeSelected,
+            handleOpenDirectory,
+            handleSelect,
+            handleRemove,
+            handleReorder,
         } = this;
+
+        const renderSelected = (): JSX.Node => {
+            if (values.length === 0) {
+                return (
+                    <p class="EventEditStepBeneficiaries__selected__empty">
+                        {__('no-beneficiary-selected')}
+                    </p>
+                );
+            }
+
+            return (
+                <Draggable
+                    tag="ul"
+                    value={values}
+                    animation={150}
+                    handle=".EventEditStepBeneficiariesSelectedItem__drag-handle"
+                    class="EventEditStepBeneficiaries__selected__list"
+                    onInput={handleReorder}
+                >
+                    {values.map((beneficiary: Beneficiary, index: number) => (
+                        <li key={beneficiary.id} class="EventEditStepBeneficiaries__item">
+                            <SelectedItem
+                                beneficiary={beneficiary}
+                                draggable={isReOrderable}
+                                isMain={index === 0 && isReOrderable}
+                                onRemove={() => {
+                                    handleRemove(beneficiary.id);
+                                }}
+                            />
+                        </li>
+                    ))}
+                </Draggable>
+            );
+        };
+
+        const renderDirectory = (): JSX.Node => {
+            if (!showDirectory && !forceShowDirectory) {
+                return (
+                    <div class="EventEditStepBeneficiaries__add-more">
+                        <Button icon="plus" type="secondary" onClick={handleOpenDirectory}>
+                            {__('add-other-beneficiaries')}
+                        </Button>
+                    </div>
+                );
+            }
+
+            return (
+                <section class="EventEditStepBeneficiaries__section EventEditStepBeneficiaries__directory">
+                    <div class="EventEditStepBeneficiaries__section__header">
+                        <h3 class="EventEditStepBeneficiaries__section__header__title">
+                            {__('directory')}
+                        </h3>
+                    </div>
+                    <Directory
+                        excludeIds={selectedIds}
+                        onSelect={handleSelect}
+                    />
+                </section>
+            );
+        };
 
         return (
             <form class="EventEditStepBeneficiaries" method="POST" onSubmit={handleSubmit}>
                 <div class="EventEditStepBeneficiaries__wrapper">
                     <div class="EventEditStepBeneficiaries__content">
                         <header class="EventEditStepBeneficiaries__header">
-                            <h1 class="EventEditStepBeneficiaries__title">
-                                {__('page.event-edit.steps.beneficiaries.title')}
+                            <h1 class="EventEditStepBeneficiaries__header__title">
+                                {__('title')}
                             </h1>
                             {isBillingEnabled && (
-                                <p class="EventEditStepBeneficiaries__help">
+                                <p class="EventEditStepBeneficiaries__header__help">
                                     <IconMessage
                                         name="info-circle"
-                                        message={__('page.event-edit.beneficiary-billing-help')}
+                                        message={__('billing-help')}
                                     />
                                 </p>
                             )}
                         </header>
-                        <BeneficiariesSelect
-                            defaultValues={event.beneficiaries}
-                            onChange={handleChangeSelected}
-                        />
+                        <div class="EventEditStepBeneficiaries__manager">
+                            <section class="EventEditStepBeneficiaries__section EventEditStepBeneficiaries__selected">
+                                <div class="EventEditStepBeneficiaries__section__header">
+                                    <h3 class="EventEditStepBeneficiaries__section__header__title">
+                                        {__('selected-beneficiaries')}
+                                    </h3>
+                                    {isReOrderable && (
+                                        <p class="EventEditStepBeneficiaries__section__header__hint">
+                                            {__('reorder-hint')}
+                                        </p>
+                                    )}
+                                </div>
+                                {renderSelected()}
+                            </section>
+                            {renderDirectory()}
+                        </div>
                     </div>
                 </div>
                 <section class="EventEditStepBeneficiaries__actions">
@@ -166,7 +304,7 @@ const EventEditStepBeneficiaries = defineComponent({
                         icon={{ name: 'arrow-left', position: 'before' }}
                         onClick={handlePrevClick}
                     >
-                        {__('page.event-edit.save-and-go-to-prev-step')}
+                        {__('page.save-and-go-to-prev-step')}
                     </Button>
                     <Button
                         htmlType="submit"
@@ -174,7 +312,7 @@ const EventEditStepBeneficiaries = defineComponent({
                         icon={{ name: 'arrow-right', position: 'after' }}
                         onClick={handleNextClick}
                     >
-                        {__('page.event-edit.save-and-go-to-next-step')}
+                        {__('page.save-and-go-to-next-step')}
                     </Button>
                 </section>
             </form>

@@ -23,6 +23,9 @@ export type Props = {
     /** Un nombre à afficher dans une pastille sur le lien. */
     counter?: number,
 
+    /** Affiche un marqueur d'avertissement sur l'icône du lien. */
+    warning?: boolean,
+
     /**
      * Si la valeur vaut `true`, le router considérera
      * l'URL comme exacte lors du check du lien actif.
@@ -50,45 +53,47 @@ const DefaultLayoutSidebarMainMenuItem = defineComponent({
             type: Number as PropType<Props['counter']>,
             default: undefined,
         },
+        warning: {
+            type: Boolean as PropType<Required<Props>['warning']>,
+            default: false,
+        },
         exact: {
             type: Boolean as PropType<Required<Props>['exact']>,
             default: false,
         },
     },
     render() {
-        const { label, to, icon, counter, exact } = this;
+        const { label, to, icon, counter, warning, exact } = this;
 
         return (
             <router-link to={to} exact={exact} custom>
-                {({ href, navigate, isActive }: CustomRouterLinkProps) => (
-                    <li
-                        class={[
-                            'DefaultLayoutSidebarMainMenuItem',
-                            { 'DefaultLayoutSidebarMainMenuItem--active': isActive },
-                        ]}
-                    >
-                        <a
-                            href={href}
-                            onClick={navigate}
-                            class="DefaultLayoutSidebarMainMenuItem__link"
-                        >
-                            <span class="DefaultLayoutSidebarMainMenuItem__icon">
-                                <Icon
-                                    name={icon}
-                                    class="DefaultLayoutSidebarMainMenuItem__icon__content"
-                                />
-                                {!!counter && (
-                                    <span class="DefaultLayoutSidebarMainMenuItem__icon__counter">
-                                        {counter}
-                                    </span>
-                                )}
-                            </span>
-                            <span class="DefaultLayoutSidebarMainMenuItem__text">
-                                {label}
-                            </span>
-                        </a>
-                    </li>
-                )}
+                {({ href, navigate, isActive }: CustomRouterLinkProps) => {
+                    const className = ['DefaultLayoutSidebarMainMenuItem', {
+                        'DefaultLayoutSidebarMainMenuItem--active': isActive,
+                        'DefaultLayoutSidebarMainMenuItem--warning': warning,
+                    }];
+
+                    return (
+                        <li class={className}>
+                            <a href={href} class="DefaultLayoutSidebarMainMenuItem__link" onClick={navigate}>
+                                <span class="DefaultLayoutSidebarMainMenuItem__icon">
+                                    <Icon
+                                        name={icon}
+                                        class="DefaultLayoutSidebarMainMenuItem__icon__content"
+                                    />
+                                    {!!counter && (
+                                        <span class="DefaultLayoutSidebarMainMenuItem__icon__counter">
+                                            {counter}
+                                        </span>
+                                    )}
+                                </span>
+                                <span class="DefaultLayoutSidebarMainMenuItem__text">
+                                    {label}
+                                </span>
+                            </a>
+                        </li>
+                    );
+                }}
             </router-link>
         );
     },

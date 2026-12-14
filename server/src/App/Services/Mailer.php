@@ -3,11 +3,10 @@ declare(strict_types=1);
 
 namespace Loxya\Services;
 
-use GuzzleHttp\Client;
 use Loxya\Config\Config;
 use Loxya\Contracts\Mailable;
-use Loxya\Support\Arr;
 use Loxya\Support\Assert;
+use Loxya\Support\File\File;
 use Mailjet\Client as MailjetClient;
 use Mailjet\Resources;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
@@ -15,8 +14,19 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\SMTP;
 use Soundasleep\Html2Text;
 
+/**
+ * Gestionnaire d'envoi des e-mails.
+ *
+ * @phpstan-type SentData array{
+ *     recipients: string[],
+ *     subject: string,
+ *     message: string,
+ *     attachments: list<File>|null,
+ * }
+ */
 final class Mailer
 {
+    /** @var list<SentData> */
     private array $sent = [];
 
     private ?string $fromEmail;
@@ -37,26 +47,23 @@ final class Mailer
     /**
      * Déclenche l'envoi du mail.
      *
-     * @param string|array $recipients Le ou les destinataires du mail.
-     * @param string $subject Le sujet du mail à envoyer.
-     * @param string $message Le contenu du mail à envoyer.
-     * @param array|null $attachments Les éventuelles données à envoyer en pièce jointe.
-     *                                Si non `null`, doit être un tableau ou un tableau de tableau contenant les clés:
-     *                                - `content`: Le contenu du fichier de la pièce jointe).
-     *                                - `filename`: Le nom du fichier de la pièce jointe).
-     *                                - `mimeType`: Le type MIME du fichier de la pièce jointe).
+     * @param string|array         $recipients  Le ou les destinataires du mail.
+     * @param string               $subject     Le sujet du mail à envoyer.
+     * @param string               $message     Le contenu du mail à envoyer.
+     * @param File|list<File>|null $attachments Le ou les fichiers à envoyer en pièce jointe.
      */
-    public function send(string|array $recipients, string $subject, string $message, ?array $attachments = null): void
-    {
+    public function send(
+        string|array $recipients,
+        string $subject,
+        string $message,
+        File|array|null $attachments = null,
+    ): void {
         $recipients = (array) $recipients;
         $subject = trim($subject);
         $message = trim($message);
-
-        if ($attachments !== null) {
-            $attachments = !Arr::isList($attachments)
-                ? [$attachments]
-                : $attachments;
-        }
+        $attachments = $attachments instanceof File
+            ? [$attachments]
+            : $attachments;
 
         Assert::notEmpty($subject, "The mail subject cannot be empty.");
         Assert::notEmpty($message, "The mail content (message) cannot be empty.");
@@ -79,7 +86,7 @@ final class Mailer
         $this->{$transportMap[$driver]}($recipients, $subject, $message, $attachments);
     }
 
-    public function sendMailable(string|array $recipients, Mailable $mailable)
+    public function sendMailable(string|array $recipients, Mailable $mailable): void
     {
         $subject = $mailable->getSubject();
         $content = $mailable->getContent();
@@ -88,17 +95,13 @@ final class Mailer
         $this->send($recipients, $subject, $content, $attachments);
     }
 
-    /**
-     * @return list<array{ recipients: string[], subject: string, message: string, attachments: array }>
-     */
+    /** @return list<SentData> */
     public function getSent(): array
     {
         return $this->sent;
     }
 
-    /**
-     * @return array{ recipients: string[], subject: string, message: string, attachments: array }|null
-     */
+    /** @return SentData|null */
     public function getLastSent(): array|null
     {
         $lastSentEmailKey = array_key_last($this->sent);
@@ -124,40 +127,19 @@ final class Mailer
             throw new \Exception("Cannot send message with Loxya: missing 'from:' e-mail address.");
         }
 
-        $data = [
-            'instanceId' => Config::get('instanceId'),
-            'replyTo' => $this->fromEmail,
-            'recipients' => $recipients,
-            'subject' => $subject,
-            'content' => $message,
-        ];
-
-        if (!empty($attachments)) {
-            $data['attachments'] = array_map(
-                static fn ($attachment) => [
-                    'filename' => $attachment['filename'],
-                    'type' => $attachment['mimeType'],
-                    'base64Content' => base64_encode($attachment['content']),
-                ],
-                $attachments,
-            );
+        // - S'il n'y a pas d'abonnement actif ...
+        $cloud = container(Cloud::class);
+        if (!$cloud->hasSubscription()) {
+            throw new \Exception("Cannot send message with Loxya: No active Loxya Cloud subscription.");
         }
 
-        $client = new Client(['base_uri' => 'https://client.loxya.com/api/']);
-        $response = $client->post('mail', [
-            'json' => $data,
-            'headers' => [
-                'Content-Type' => 'application/json',
-            ],
-        ]);
-
-        if ($response->getStatusCode() !== 200) {
-            throw new \Exception(sprintf(
-                "Delivery of the message with Loxya failed. API response (HTTP code %d) :\n%s",
-                $response->getStatusCode(),
-                json_encode($response->getBody(), JSON_PRETTY_PRINT),
-            ));
-        }
+        $cloud->sendMail(
+            recipients: $recipients,
+            subject: $subject,
+            content: $message,
+            replyTo: $this->fromEmail,
+            attachments: $attachments,
+        );
     }
 
     private function _sendWithMailjet(
@@ -196,10 +178,10 @@ final class Mailer
 
         if (!empty($attachments)) {
             $body['Messages'][0]['Attachments'] = array_map(
-                static fn ($attachment) => [
-                    'Filename' => $attachment['filename'],
-                    'ContentType' => $attachment['mimeType'],
-                    'Base64Content' => base64_encode($attachment['content']),
+                static fn (File $attachment) => [
+                    'Filename' => $attachment->getName(),
+                    'ContentType' => $attachment->getMimeType(),
+                    'Base64Content' => base64_encode($attachment->getContent()),
                 ],
                 $attachments,
             );
@@ -224,7 +206,7 @@ final class Mailer
         string $message,
         ?array $attachments = null,
     ): void {
-        $mail = new PHPMailer(true);
+        $mail = new PHPMailer(exceptions: true);
         $smtpConfig = $this->config['smtp'];
         $withAuth = $smtpConfig['username'] !== null;
 
@@ -265,13 +247,17 @@ final class Mailer
             $mail->Body = $message;
             $mail->AltBody = Html2Text::convert($message);
 
+            // - Retire l'en-tête "X-Mailer" par défaut.
+            //   See https://github.com/PHPMailer/PHPMailer/issues/184
+            $mail->XMailer = ' ';
+
             if (!empty($attachments)) {
                 foreach ($attachments as $attachment) {
                     $mail->addStringAttachment(
-                        $attachment['content'],
-                        $attachment['filename'],
+                        $attachment->getContent(),
+                        $attachment->getName(),
                         PHPMailer::ENCODING_BASE64,
-                        $attachment['mimeType'],
+                        $attachment->getMimeType(),
                     );
                 }
             }
@@ -291,9 +277,8 @@ final class Mailer
         string $message,
         ?array $attachments = null,
     ): void {
+        $mail = new PHPMailer(exceptions: true);
         try {
-            $mail = new PHPMailer(true);
-
             $mail->setFrom($this->fromEmail, $this->fromName ?? '');
             foreach ($recipients as $recipient) {
                 $mail->addAddress($recipient);
@@ -305,13 +290,17 @@ final class Mailer
             $mail->Body = $message;
             $mail->AltBody = Html2Text::convert($message);
 
+            // - Retire l'en-tête "X-Mailer" par défaut.
+            //   See https://github.com/PHPMailer/PHPMailer/issues/184
+            $mail->XMailer = ' ';
+
             if (!empty($attachments)) {
                 foreach ($attachments as $attachment) {
                     $mail->addStringAttachment(
-                        $attachment['content'],
-                        $attachment['filename'],
+                        $attachment->getContent(),
+                        $attachment->getName(),
                         PHPMailer::ENCODING_BASE64,
-                        $attachment['mimeType'],
+                        $attachment->getMimeType(),
                     );
                 }
             }

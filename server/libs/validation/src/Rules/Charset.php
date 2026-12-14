@@ -23,7 +23,7 @@ use function mb_list_encodings;
 final class Charset extends AbstractRule
 {
     /** @var string[] */
-    private $charset;
+    private array $charset;
 
     /**
      * Initializes the rule.

@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Loxya\Config\Config;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Phinx\Migration\AbstractMigration;
 
 final class RemoveComputedPricesFromReservations extends AbstractMigration
@@ -87,7 +87,7 @@ final class RemoveComputedPricesFromReservations extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservation_materials', $prefix))
+                ->update($prefix . 'reservation_materials')
                 ->set(['total_price' => $totalPrice])
                 ->where(['id' => $reservationMaterial['id']])
                 ->execute();
@@ -132,7 +132,7 @@ final class RemoveComputedPricesFromReservations extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set([
                     'daily_total_without_taxes' => (string) $dailyTotalWithoutTaxes,
                     'daily_total_taxes' => (string) $dailyTotalTaxes,

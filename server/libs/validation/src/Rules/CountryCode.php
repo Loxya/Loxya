@@ -28,22 +28,22 @@ final class CountryCode extends AbstractSearcher
     /**
      * The ISO representation of a country code.
      */
-    public const ALPHA2 = 'alpha-2';
+    public const string ALPHA2 = 'alpha-2';
 
     /**
      * The ISO3 representation of a country code.
      */
-    public const ALPHA3 = 'alpha-3';
+    public const string ALPHA3 = 'alpha-3';
 
     /**
      * The ISO-number representation of a country code.
      */
-    public const NUMERIC = 'numeric';
+    public const string NUMERIC = 'numeric';
 
     /**
      * Position of the indexes of each set in the list of country codes.
      */
-    private const SET_INDEXES = [
+    private const array SET_INDEXES = [
         self::ALPHA2 => 0,
         self::ALPHA3 => 1,
         self::NUMERIC => 2,
@@ -52,7 +52,7 @@ final class CountryCode extends AbstractSearcher
     /**
      * @see https://salsa.debian.org/iso-codes-team/iso-codes
      */
-    private const COUNTRY_CODES = [
+    private const array COUNTRY_CODES = [
     // begin of auto-generated code
         ['AD', 'AND', '020'], // Andorra
         ['AE', 'ARE', '784'], // United Arab Emirates
@@ -337,8 +337,7 @@ final class CountryCode extends AbstractSearcher
     // end of auto-generated code
     ];
 
-    /** @var string */
-    private $set;
+    private string $set;
 
     /**
      * Initializes the rule.

@@ -184,7 +184,7 @@ describe('Events Api', () => {
                     unit_replacement_price: '49.99',
                     total_replacement_price: '99.98',
                     material: {
-                        ...materials.withContextExcerpt(6),
+                        ...materials.withContext(6),
                         degressive_rate: '30.93',
                         rental_price_period: '1546.19',
                     },
@@ -203,7 +203,7 @@ describe('Events Api', () => {
                     unit_replacement_price: '32000.00',
                     total_replacement_price: '96000.00',
                     material: {
-                        ...materials.withContextExcerpt(7),
+                        ...materials.withContext(7),
                         degressive_rate: '30.75',
                         rental_price_period: '9225.00',
                     },

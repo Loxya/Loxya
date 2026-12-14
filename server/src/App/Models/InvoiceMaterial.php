@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
-use Brick\Math\BigDecimal as Decimal;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Models\Casts\AsDecimal;
 use Loxya\Models\Enums\BillingFormat;
@@ -11,6 +11,7 @@ use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\StrictTaxRegime;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Rules\SchemaStrict;
 use Loxya\Support\Validation\Validator as V;
 use Respect\Validation\Rules as Rule;
@@ -49,39 +50,40 @@ use Respect\Validation\Rules as Rule;
  * @property Decimal $total_without_taxes
  * @property value-of<TaxRegime>|null $tax_regime
  * @property value-of<VatExemptionCodeInterface>|null $tax_exemption_code
+ * @property int|null $tax_id
+ * @property-read Tax|null $tax
  * @property list<TaxData>|null $taxes
  * @property Decimal|null $unit_replacement_price
  * @property Decimal|null $total_replacement_price
  * @property bool $is_hidden_on_bill
  */
+#[Table('invoice_materials', timestamps: false)]
 final class InvoiceMaterial extends BaseModel
 {
-    protected $table = 'invoice_materials';
-    public $timestamps = false;
-
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'invoice_id' => V::custom([$this, 'checkInvoiceId']),
-            'material_id' => V::custom([$this, 'checkMaterialId']),
+            'invoice_id' => V::custom($this->checkInvoiceId(...)),
+            'material_id' => V::custom($this->checkMaterialId(...)),
             'name' => V::notEmpty()->length(2, 191),
             'reference' => V::notEmpty()->length(2, 64),
             'description' => V::nullable(V::stringType()),
             'quantity' => V::intVal()->min(1)->max(65_000),
-            'unit_price' => V::custom([$this, 'checkAmount']),
-            'degressive_rate' => V::custom([$this, 'checkDegressiveRate']),
-            'unit_price_period' => V::custom([$this, 'checkAmount']),
-            'total_without_discount' => V::custom([$this, 'checkAmount']),
-            'discount_rate' => V::custom([$this, 'checkDiscountRate']),
-            'total_discount' => V::custom([$this, 'checkAmount']),
-            'total_without_taxes' => V::custom([$this, 'checkAmount']),
-            'tax_regime' => V::custom([$this, 'checkTaxRegime']),
-            'tax_exemption_code' => V::custom([$this, 'checkTaxExemptionCode']),
-            'taxes' => V::custom([$this, 'checkTaxes']),
-            'unit_replacement_price' => V::custom([$this, 'checkReplacementPrice']),
-            'total_replacement_price' => V::custom([$this, 'checkReplacementPrice']),
+            'unit_price' => V::custom($this->checkAmount(...)),
+            'degressive_rate' => V::custom($this->checkDegressiveRate(...)),
+            'unit_price_period' => V::custom($this->checkAmount(...)),
+            'total_without_discount' => V::custom($this->checkAmount(...)),
+            'discount_rate' => V::custom($this->checkDiscountRate(...)),
+            'total_discount' => V::custom($this->checkAmount(...)),
+            'total_without_taxes' => V::custom($this->checkAmount(...)),
+            'tax_regime' => V::custom($this->checkTaxRegime(...)),
+            'tax_exemption_code' => V::custom($this->checkTaxExemptionCode(...)),
+            'tax_id' => V::custom($this->checkTaxId(...)),
+            'taxes' => V::custom($this->checkTaxes(...)),
+            'unit_replacement_price' => V::custom($this->checkReplacementPrice(...)),
+            'total_replacement_price' => V::custom($this->checkReplacementPrice(...)),
             'is_hidden_on_bill' => V::boolType(),
         ];
     }
@@ -92,7 +94,7 @@ final class InvoiceMaterial extends BaseModel
     // -
     // ------------------------------------------------------
 
-    public function checkInvoiceId(mixed $value)
+    protected function checkInvoiceId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -111,7 +113,7 @@ final class InvoiceMaterial extends BaseModel
             : true;
     }
 
-    public function checkMaterialId(mixed $value)
+    protected function checkMaterialId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -122,7 +124,7 @@ final class InvoiceMaterial extends BaseModel
         return Material::withTrashed()->find($value) !== null;
     }
 
-    public function checkDegressiveRate(mixed $value)
+    protected function checkDegressiveRate(mixed $value): mixed
     {
         V::nullable(V::floatVal())->check($value);
         $value = $value !== null ? Decimal::of($value) : null;
@@ -147,7 +149,7 @@ final class InvoiceMaterial extends BaseModel
         );
     }
 
-    public function checkDiscountRate(mixed $value)
+    protected function checkDiscountRate(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -159,7 +161,30 @@ final class InvoiceMaterial extends BaseModel
         );
     }
 
-    public function checkTaxRegime()
+    protected function checkTaxId(mixed $value): mixed
+    {
+        V::nullable(V::intVal())->check($value);
+
+        // - S'il y a un régime de taxe global, il ne peut pas y avoir de taxe par ligne.
+        if ($this->invoice?->global_tax_regime !== null) {
+            return V::nullType();
+        }
+
+        // - Si la valeur est nulle, pas de soucis.
+        if ($value === null) {
+            return true;
+        }
+
+        // - Si le régime de taxe est invalide, on part du principe que c'est remplissable.
+        $taxRegime = $this->getAttributeUnsafeValue('tax_regime');
+        $isFillable = V::enumValue(TaxRegime::class)->validate($taxRegime)
+            ? $taxRegime === TaxRegime::STANDARD->value
+            : true;
+
+        return $isFillable ? Tax::includes($value) : V::nullType();
+    }
+
+    protected function checkTaxRegime(): mixed
     {
         // - S'il y a un régime de taxe global, il ne peut pas y avoir de taxe par ligne.
         if ($this->invoice?->global_tax_regime !== null) {
@@ -174,8 +199,6 @@ final class InvoiceMaterial extends BaseModel
         // - Si on a les données de l'acheteur, on va récupérer les régimes applicables.
         //   Note: On utilise les données "gelées" de la facture plutôt que les données "live"
         //         du bénéficiaire car le pays ou l'adresse de l'acheteur a pu changer.
-        //   Note: La location de matériel est considérée comme une prestation de service
-        //         au sens fiscal.
         if ($this->invoice !== null) {
             $sellerCountry = $this->invoice->seller_country;
             $allowedRegimes = array_map(
@@ -191,7 +214,7 @@ final class InvoiceMaterial extends BaseModel
         return V::in($allowedRegimes);
     }
 
-    public function checkTaxExemptionCode(mixed $value)
+    protected function checkTaxExemptionCode(mixed $value): mixed
     {
         // - S'il y a un régime de taxe global, il ne peut pas y avoir de taxe par ligne.
         if ($this->invoice?->global_tax_regime !== null) {
@@ -232,7 +255,7 @@ final class InvoiceMaterial extends BaseModel
         ));
     }
 
-    public function checkTaxes(mixed $value)
+    protected function checkTaxes(mixed $value): mixed
     {
         if (!is_array($value)) {
             if (!V::nullable(V::json())->validate($value)) {
@@ -282,7 +305,7 @@ final class InvoiceMaterial extends BaseModel
                             return false;
                         }
 
-                        $isRate = array_key_exists('is_rate', $taxValue) ? $taxValue['is_rate'] : null;
+                        $isRate = $taxValue['is_rate'] ?? null;
                         if (!V::boolType()->validate($isRate)) {
                             return true;
                         }
@@ -323,8 +346,8 @@ final class InvoiceMaterial extends BaseModel
 
                 return (
                     $allowedRates === null ||
-                    Arr::some($allowedRates, static fn ($allowedRate) => (
-                        Decimal::of($allowedRate)->isEqualTo($subValue)
+                    Arr::some($allowedRates, static fn (Decimal $allowedRate) => (
+                        $allowedRate->isEqualTo($subValue)
                     ))
                 );
             })),
@@ -332,7 +355,7 @@ final class InvoiceMaterial extends BaseModel
         return $schema->validate($value);
     }
 
-    public function checkAmount(mixed $value)
+    protected function checkAmount(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -345,7 +368,7 @@ final class InvoiceMaterial extends BaseModel
         return $isValid ?: 'invalid-positive-amount';
     }
 
-    public function checkReplacementPrice(mixed $value)
+    protected function checkReplacementPrice(mixed $value): mixed
     {
         if ($value === null) {
             return true;
@@ -368,16 +391,24 @@ final class InvoiceMaterial extends BaseModel
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Invoice, $this> */
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class)
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Material, $this> */
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class)
             ->withTrashed();
+    }
+
+    /** @return BelongsTo<Tax, $this> */
+    public function tax(): BelongsTo
+    {
+        return $this->belongsTo(Tax::class, 'tax_id');
     }
 
     // ------------------------------------------------------
@@ -402,19 +433,20 @@ final class InvoiceMaterial extends BaseModel
         'total_without_taxes' => AsDecimal::class,
         'tax_regime' => 'string',
         'tax_exemption_code' => 'string',
+        'tax_id' => 'integer',
         'taxes' => 'array',
         'unit_replacement_price' => AsDecimal::class,
         'total_replacement_price' => AsDecimal::class,
         'is_hidden_on_bill' => 'boolean',
     ];
 
-    public function getHasDiscountAttribute(): bool
+    protected function getHasDiscountAttribute(): bool
     {
         return !$this->discount_rate->isZero();
     }
 
     /** @return value-of<TaxRegime>|null */
-    public function getTaxRegimeAttribute(mixed $value): string|null
+    protected function getTaxRegimeAttribute(mixed $value): string|null
     {
         // - Si la facture a une exemption globale, pas de taxe par ligne.
         if ($this->invoice->global_tax_regime !== null) {
@@ -424,7 +456,7 @@ final class InvoiceMaterial extends BaseModel
     }
 
     /** @return value-of<VatExemptionCodeInterface>|null */
-    public function getTaxExemptionCodeAttribute(mixed $value): string|null
+    protected function getTaxExemptionCodeAttribute(mixed $value): string|null
     {
         // - Si la facture a une exemption globale, pas de taxe par ligne.
         if ($this->invoice->global_tax_regime !== null) {
@@ -439,8 +471,38 @@ final class InvoiceMaterial extends BaseModel
         return $value;
     }
 
+    protected function getTaxIdAttribute(mixed $value): int|null
+    {
+        // - Si le document a une exemption globale, pas de taxe par ligne.
+        if ($this->invoice->global_tax_regime !== null) {
+            return null;
+        }
+
+        // - Seul le régime "standard" autorise la présence d'une taxe.
+        if ($this->tax_regime !== TaxRegime::STANDARD->value) {
+            return null;
+        }
+
+        return $this->castAttribute('tax_id', $value);
+    }
+
+    protected function getTaxAttribute(): Tax|null
+    {
+        // - Si le document a une exemption globale, pas de taxe par ligne.
+        if ($this->invoice->global_tax_regime !== null) {
+            return null;
+        }
+
+        // - Seul le régime "standard" autorise la présence d'une taxe.
+        if ($this->tax_regime !== TaxRegime::STANDARD->value) {
+            return null;
+        }
+
+        return $this->getRelationValue('tax');
+    }
+
     /** @return list<TaxData>|null */
-    public function getTaxesAttribute(mixed $value): array|null
+    protected function getTaxesAttribute(mixed $value): array|null
     {
         // - Si la facture a une exemption globale, pas de taxe par ligne.
         if ($this->invoice->global_tax_regime !== null) {
@@ -493,13 +555,14 @@ final class InvoiceMaterial extends BaseModel
         'total_without_taxes',
         'tax_regime',
         'tax_exemption_code',
+        'tax_id',
         'taxes',
         'unit_replacement_price',
         'total_replacement_price',
         'is_hidden_on_bill',
     ];
 
-    public function setTaxesAttribute(mixed $value): void
+    protected function setTaxesAttribute(mixed $value): void
     {
         $value = is_array($value) && empty($value) ? null : $value;
         $value = $value !== null ? $this->castAttributeAsJson('taxes', $value) : null;

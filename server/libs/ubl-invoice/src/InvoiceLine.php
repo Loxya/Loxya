@@ -12,36 +12,36 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class InvoiceLine implements XmlSerializable, XmlDeserializable
 {
-    public $xmlTagName = 'InvoiceLine';
+    public string $xmlTagName = 'InvoiceLine';
 
-    private $id;
+    private ?string $id = null;
 
-    protected $invoicedQuantity;
+    protected ?float $invoicedQuantity = null;
 
-    private $lineExtensionAmount;
+    private ?float $lineExtensionAmount = null;
 
-    private $unitCode = UnitCode::UNIT;
+    private ?string $unitCode = UnitCode::UNIT;
 
-    private $unitCodeListId;
+    private ?string $unitCodeListId = null;
 
-    private $taxTotal;
+    private ?TaxTotal $taxTotal = null;
 
-    private $invoicePeriod;
+    private ?InvoicePeriod $invoicePeriod = null;
 
-    private $orderLineReference;
+    private ?OrderLineReference $orderLineReference = null;
 
-    private $note;
+    private ?string $note = null;
 
-    private $item;
+    private ?Item $item = null;
 
-    private $price;
+    private ?Price $price = null;
 
-    private $accountingCostCode;
+    private ?string $accountingCostCode = null;
 
-    private $accountingCost;
+    private ?string $accountingCost = null;
 
     /** @var AllowanceCharge[] $allowanceCharges */
-    private $allowanceCharges;
+    private ?array $allowanceCharges = null;
 
     private ?BillingReference $billingReference = null;
 
@@ -58,256 +58,150 @@ class InvoiceLine implements XmlSerializable, XmlDeserializable
         return $this->xmlTagName === 'DebitNoteLine';
     }
 
-    /**
-     * @return string
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getInvoicedQuantity(): ?float
     {
         return $this->invoicedQuantity;
     }
 
-    /**
-     * @param ?float $invoicedQuantity
-     *
-     * @return static
-     */
-    public function setInvoicedQuantity(?float $invoicedQuantity)
+    public function setInvoicedQuantity(?float $invoicedQuantity): static
     {
         $this->invoicedQuantity = $invoicedQuantity;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getLineExtensionAmount(): ?float
     {
         return $this->lineExtensionAmount;
     }
 
-    /**
-     * @param float $lineExtensionAmount
-     *
-     * @return static
-     */
-    public function setLineExtensionAmount(?float $lineExtensionAmount)
+    public function setLineExtensionAmount(?float $lineExtensionAmount): static
     {
         $this->lineExtensionAmount = $lineExtensionAmount;
         return $this;
     }
 
-    /**
-     * @return TaxTotal
-     */
     public function getTaxTotal(): ?TaxTotal
     {
         return $this->taxTotal;
     }
 
-    /**
-     * @param TaxTotal $taxTotal
-     *
-     * @return static
-     */
-    public function setTaxTotal(?TaxTotal $taxTotal)
+    public function setTaxTotal(?TaxTotal $taxTotal): static
     {
         $this->taxTotal = $taxTotal;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getNote(): ?string
     {
         return $this->note;
     }
 
-    /**
-     * @param string $note
-     *
-     * @return static
-     */
-    public function setNote(?string $note)
+    public function setNote(?string $note): static
     {
         $this->note = $note;
         return $this;
     }
 
-    /**
-     * @return InvoicePeriod
-     */
     public function getInvoicePeriod(): ?InvoicePeriod
     {
         return $this->invoicePeriod;
     }
 
-    /**
-     * @param InvoicePeriod $invoicePeriod
-     *
-     * @return static
-     */
-    public function setInvoicePeriod(?InvoicePeriod $invoicePeriod)
+    public function setInvoicePeriod(?InvoicePeriod $invoicePeriod): static
     {
         $this->invoicePeriod = $invoicePeriod;
         return $this;
     }
 
-    /**
-     * @return OrderLineReference|null
-     */
     public function getOrderLineReference(): ?OrderLineReference
     {
         return $this->orderLineReference;
     }
 
-    /**
-     * @param ?OrderLineReference $orderLineReference
-     *
-     * @return static
-     */
-    public function setOrderLineReference(?OrderLineReference $orderLineReference)
+    public function setOrderLineReference(?OrderLineReference $orderLineReference): static
     {
         $this->orderLineReference = $orderLineReference;
         return $this;
     }
 
-    /**
-     * @return Item
-     */
     public function getItem(): ?Item
     {
         return $this->item;
     }
 
-    /**
-     * @param Item $item
-     *
-     * @return static
-     */
-    public function setItem(?Item $item)
+    public function setItem(?Item $item): static
     {
         $this->item = $item;
         return $this;
     }
 
-    /**
-     * @return Price
-     */
     public function getPrice(): ?Price
     {
         return $this->price;
     }
 
-    /**
-     * @param Price $price
-     *
-     * @return static
-     */
-    public function setPrice(?Price $price)
+    public function setPrice(?Price $price): static
     {
         $this->price = $price;
         return $this;
     }
 
-    /**
-     * @return string
-     */
-    public function getUnitCode(): ?string
+    public function getUnitCode(): string
     {
         return $this->unitCode;
     }
 
-    /**
-     * @param string $unitCode
-     *
-     * @return static
-     */
-    public function setUnitCode(?string $unitCode)
+    public function setUnitCode(string $unitCode): static
     {
         $this->unitCode = $unitCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getUnitCodeListId(): ?string
     {
         return $this->unitCodeListId;
     }
 
-    /**
-     * @param string $unitCodeListId
-     *
-     * @return static
-     */
-    public function setUnitCodeListId(?string $unitCodeListId)
+    public function setUnitCodeListId(?string $unitCodeListId): static
     {
         $this->unitCodeListId = $unitCodeListId;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getAccountingCostCode(): ?string
     {
         return $this->accountingCostCode;
     }
 
-    /**
-     * @param string $accountingCostCode
-     *
-     * @return static
-     */
-    public function setAccountingCostCode(?string $accountingCostCode)
+    public function setAccountingCostCode(?string $accountingCostCode): static
     {
         $this->accountingCostCode = $accountingCostCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getAccountingCost(): ?string
     {
         return $this->accountingCost;
     }
 
-    /**
-     * @param string $accountingCost
-     *
-     * @return static
-     */
-    public function setAccountingCost(?string $accountingCost)
+    public function setAccountingCost(?string $accountingCost): static
     {
         $this->accountingCost = $accountingCost;
         return $this;
     }
 
-    /**
-     * @return AllowanceCharge[]
-     */
+    /** @return AllowanceCharge[] */
     public function getAllowanceCharges(): ?array
     {
         return $this->allowanceCharges;
@@ -318,7 +212,7 @@ class InvoiceLine implements XmlSerializable, XmlDeserializable
      *
      * @return static
      */
-    public function setAllowanceCharges(array $allowanceCharges)
+    public function setAllowanceCharges(array $allowanceCharges): static
     {
         $this->allowanceCharges = $allowanceCharges;
         return $this;
@@ -334,10 +228,8 @@ class InvoiceLine implements XmlSerializable, XmlDeserializable
 
     /**
      * Set the reference to a previous invoice that this line relates to.
-     *
-     * @return static
      */
-    public function setBillingReference(?BillingReference $billingReference)
+    public function setBillingReference(?BillingReference $billingReference): static
     {
         $this->billingReference = $billingReference;
         return $this;
@@ -345,10 +237,6 @@ class InvoiceLine implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -444,24 +332,15 @@ class InvoiceLine implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
 
         return static::deserializedTag($mixedContent);
     }
 
-    /**
-     * @param array $mixedContent
-     *
-     * @return static
-     */
-    protected static function deserializedTag(array $mixedContent)
+    protected static function deserializedTag(array $mixedContent): static
     {
         $collection = new ArrayCollection($mixedContent);
 

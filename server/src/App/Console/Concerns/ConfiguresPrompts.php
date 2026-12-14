@@ -78,7 +78,7 @@ trait ConfiguresPrompts
             while (true) {
                 $result = $prompt();
 
-                if ($required && ($result === '' || $result === [] || $result === false)) {
+                if ($required && (in_array($result, ['', [], false], true))) {
                     $output->writeln(sprintf('<error>%s</error>', is_string($required) ? $required : 'Required.'));
 
                     if (Config::getEnv() === 'test') {

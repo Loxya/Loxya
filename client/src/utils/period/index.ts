@@ -3,7 +3,7 @@ import Day, { DayReadableFormat } from '@/utils/day';
 import invariant from 'invariant';
 import { PartReadableFormat, ReadableFormat } from './_constants';
 import DateTime, { DateTimeReadableFormat } from '@/utils/datetime';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 
 import type { SchemaInput } from '@/utils/validation';
 import type { ManipulateUnit as DayManipulateUnit } from '@/utils/day';
@@ -76,8 +76,7 @@ class Period<IsFullDays extends boolean = boolean> {
         const normalizedStart: DateTime = (
             !isFullDays
                 ? new DateTime(start as DateTime | Date | string)
-                : new Day(start as Day | string)
-                    .toDateTime()
+                : new Day(start).toDateTime()
         );
 
         invariant(
@@ -92,8 +91,7 @@ class Period<IsFullDays extends boolean = boolean> {
         const normalizedEnd: DateTime = (
             !isFullDays
                 ? new DateTime(end as DateTime | Date | string)
-                : new Day(end as Day | string)
-                    .toDateTime().endOfDay(true)
+                : new Day(end).toDateTime().endOfDay(true)
         );
 
         invariant(
@@ -311,7 +309,7 @@ class Period<IsFullDays extends boolean = boolean> {
             //   liés aux périodes qui chevauchent un changement d'heure.
             const startDateUtc = this._start.toRawDateTime().utc(true);
             const endDateUtc = this._end.toRawDateTime().utc(true);
-            return new Decimal(endDateUtc.diff(startDateUtc, 'hours', true));
+            return Decimal.of(endDateUtc.diff(startDateUtc, 'hours', true));
         }
 
         const start = this._start.startOf('hour');
@@ -736,7 +734,7 @@ class Period<IsFullDays extends boolean = boolean> {
      */
     public static tryFrom(value: unknown): Period | null {
         try {
-            return Period.from(value);
+            return this.from(value);
         } catch {
             return null;
         }
@@ -752,13 +750,13 @@ class Period<IsFullDays extends boolean = boolean> {
      * @throws Si la valeur n'a pas pû être convertie en période.
      */
     public static from(value: unknown): Period {
-        if (value instanceof Period) {
+        if (value instanceof this) {
             return new Period(value);
         }
 
         const maybeSerializedPeriod = SerializedPeriodSchema.safeParse(value);
         if (maybeSerializedPeriod.success) {
-            return Period.fromSerialized(maybeSerializedPeriod.data);
+            return this.fromSerialized(maybeSerializedPeriod.data);
         }
 
         throw new Error(`The value cannot be converted into a period.`);

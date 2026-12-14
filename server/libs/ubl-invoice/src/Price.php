@@ -12,107 +12,69 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class Price implements XmlSerializable, XmlDeserializable
 {
-    private $priceAmount;
+    private ?float $priceAmount = null;
 
-    private $baseQuantity;
+    private ?float $baseQuantity = null;
 
-    private $unitCode = UnitCode::UNIT;
+    private ?string $unitCode = UnitCode::UNIT;
 
-    private $unitCodeListId;
+    private ?string $unitCodeListId = null;
 
-    private $allowanceCharge;
+    private ?AllowanceCharge $allowanceCharge = null;
 
-    /**
-     * @return float
-     */
+    // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
+    final public function __construct() {}
+
     public function getPriceAmount(): ?float
     {
         return $this->priceAmount;
     }
 
-    /**
-     * @param float $priceAmount
-     *
-     * @return static
-     */
-    public function setPriceAmount(?float $priceAmount)
+    public function setPriceAmount(?float $priceAmount): static
     {
         $this->priceAmount = $priceAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getBaseQuantity(): ?float
     {
         return $this->baseQuantity;
     }
 
-    /**
-     * @param float $baseQuantity
-     *
-     * @return static
-     */
-    public function setBaseQuantity(?float $baseQuantity)
+    public function setBaseQuantity(?float $baseQuantity): static
     {
         $this->baseQuantity = $baseQuantity;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getUnitCode(): ?string
     {
         return $this->unitCode;
     }
 
-    /**
-     * @param string $unitCode
-     *                         See also: src/UnitCode.php
-     *
-     * @return static
-     */
-    public function setUnitCode(?string $unitCode)
+    public function setUnitCode(?string $unitCode): static
     {
         $this->unitCode = $unitCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getUnitCodeListId(): ?string
     {
         return $this->unitCodeListId;
     }
 
-    /**
-     * @param string $unitCodeListId
-     *
-     * @return static
-     */
-    public function setUnitCodeListId(?string $unitCodeListId)
+    public function setUnitCodeListId(?string $unitCodeListId): static
     {
         $this->unitCodeListId = $unitCodeListId;
         return $this;
     }
 
-    /**
-     * @return AllowanceCharge
-     */
     public function getAllowanceCharge(): ?AllowanceCharge
     {
         return $this->allowanceCharge;
     }
 
-    /**
-     * @param AllowanceCharge $allowanceCharge
-     *
-     * @return static
-     */
-    public function setAllowanceCharge(?AllowanceCharge $allowanceCharge)
+    public function setAllowanceCharge(?AllowanceCharge $allowanceCharge): static
     {
         $this->allowanceCharge = $allowanceCharge;
         return $this;
@@ -120,10 +82,6 @@ class Price implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -164,12 +122,8 @@ class Price implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);
@@ -178,7 +132,7 @@ class Price implements XmlSerializable, XmlDeserializable
         $baseQuantityTag = ReaderHelper::getTag(Schema::CBC . 'BaseQuantity', $collection);
         $allowanceChargeTag = ReaderHelper::getTag(Schema::CAC . 'AllowanceCharge', $collection);
 
-        return (new Price())
+        return (new static())
             ->setPriceAmount(isset($priceAmountTag) ? floatval($priceAmountTag['value']) : null)
             ->setBaseQuantity(isset($baseQuantityTag) ? floatval($baseQuantityTag['value']) : null)
             ->setUnitCode($baseQuantityTag['attributes']['unitCode'] ?? null)

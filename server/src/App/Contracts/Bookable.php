@@ -4,14 +4,13 @@ declare(strict_types=1);
 namespace Loxya\Contracts;
 
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Loxya\Models\User;
 
 interface Bookable extends PeriodInterface
 {
     /**
      * Permet de sauvegarder une nouvelle liste de matériel pour le bookable
-     * (événement ou réservation) représenté par l'instance courante.
+     * (événement) représenté par l'instance courante.
      *
      * @param array $materialsData La nouvelle liste de matériel pour le bookable actuel.
      *
@@ -56,10 +55,4 @@ interface Bookable extends PeriodInterface
      * @return static L'instance du bookable actualisée.
      */
     public function finishReturnInventory(User $author, ?CarbonInterface $date): static;
-
-    /**
-     * Permet de définir une période pendant laquelle on veut limiter
-     * la recherche des bookables.
-     */
-    public function scopeInPeriod(Builder $query, PeriodInterface $period): Builder;
 }

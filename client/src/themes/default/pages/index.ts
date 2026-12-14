@@ -80,6 +80,7 @@ const pages: RouteConfig[] = [
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
                 Group.READONLY_PLANNING_GENERAL,
             ],
         },
@@ -96,7 +97,12 @@ const pages: RouteConfig[] = [
         component: EventEdit,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
     {
@@ -105,7 +111,12 @@ const pages: RouteConfig[] = [
         component: EventDeparture,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
     {
@@ -114,7 +125,12 @@ const pages: RouteConfig[] = [
         component: EventReturn,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
     {
@@ -123,7 +139,12 @@ const pages: RouteConfig[] = [
         component: EventEdit,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
 
@@ -267,7 +288,12 @@ const pages: RouteConfig[] = [
         component: Materials,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
     {
@@ -294,7 +320,12 @@ const pages: RouteConfig[] = [
         component: MaterialView,
         meta: {
             requiresLogin: true,
-            requiresGroups: [Group.ADMINISTRATION, Group.SUPERVISION, Group.OPERATION],
+            requiresGroups: [
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+                Group.SCHEDULING,
+            ],
         },
     },
 
@@ -426,6 +457,7 @@ const pages: RouteConfig[] = [
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
                 Group.READONLY_PLANNING_GENERAL,
             ],
         },

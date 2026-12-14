@@ -1,9 +1,11 @@
+import WeightUnit from './weight-unit';
 import BillingMode from './billing-mode';
 import ReturnPolicy from './return-policy';
-import WeightUnit from './weight-unit';
+import InvoiceTransmissionMode from './invoice-transmission-mode';
 
 export {
     BillingMode,
     ReturnPolicy,
     WeightUnit,
+    InvoiceTransmissionMode,
 };

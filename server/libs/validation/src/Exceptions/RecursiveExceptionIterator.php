@@ -20,7 +20,7 @@ use UnexpectedValueException;
 final class RecursiveExceptionIterator implements RecursiveIterator, Countable
 {
     /** @var ArrayIterator<int, ValidationException> */
-    private $exceptions;
+    private \ArrayIterator $exceptions;
 
     public function __construct(NestedValidationException $parent)
     {
@@ -51,9 +51,6 @@ final class RecursiveExceptionIterator implements RecursiveIterator, Countable
         return new static($exception);
     }
 
-    /**
-     * @return ValidationException|NestedValidationException
-     */
     public function current(): ValidationException
     {
         return $this->exceptions->current();
@@ -61,7 +58,7 @@ final class RecursiveExceptionIterator implements RecursiveIterator, Countable
 
     public function key(): int
     {
-        return (int) $this->exceptions->key();
+        return $this->exceptions->key();
     }
 
     public function next(): void

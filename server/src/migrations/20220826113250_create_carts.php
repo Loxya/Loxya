@@ -148,7 +148,7 @@ final class CreateCarts extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(static fn ($exp) => (
                 $exp->in('key', [
                     'reservation.enabled',

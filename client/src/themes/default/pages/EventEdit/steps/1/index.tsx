@@ -160,7 +160,10 @@ const EventEditStepInfos = defineComponent({
         },
 
         allowBillingToggling(): boolean {
-            return config.billingMode === BillingMode.PARTIAL;
+            return (
+                config.billingMode === BillingMode.PARTIAL &&
+                !this.$store.getters['auth/is'](Group.SCHEDULING)
+            );
         },
 
         duration(): number | undefined {
@@ -635,6 +638,16 @@ const EventEditStepInfos = defineComponent({
                                 type="color"
                                 v-model={data.color}
                                 class="EventEditStepInfos__color"
+                                help={((): string | undefined => {
+                                    // - Dans le cas ou c'est défini au niveau du booking (= ici donc), on ne met
+                                    //   pas de placeholder + aide avec cette couleur vu que c'est censé être la
+                                    //   valeur du champ.
+                                    if (data.color !== null || colorDetails.reason === BookingColorReason.BOOKING_DEFINED) {
+                                        return undefined;
+                                    }
+
+                                    return __('color-on-calendar.help.default');
+                                })()}
                                 placeholder={((): string | undefined => {
                                     // - Dans le cas ou c'est défini au niveau du booking (= ici donc), on ne met
                                     //   pas de placeholder + aide avec cette couleur vu que c'est censé être la

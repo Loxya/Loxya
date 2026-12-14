@@ -8,7 +8,8 @@ use Loxya\Contracts\Serializable;
 
 final class LengthAwarePaginator extends LengthAwarePaginatorCore
 {
-    public function toArray()
+    #[\Override]
+    public function toArray(): array
     {
         return [
             'pagination' => [

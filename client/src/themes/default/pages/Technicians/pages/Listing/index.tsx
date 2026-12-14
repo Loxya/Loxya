@@ -403,7 +403,7 @@ const TechniciansListing = defineComponent({
                 text: isSoft
                     ? __('confirm-delete')
                     : __('confirm-permanently-delete'),
-                confirmButtonText: isSoft
+                action: isSoft
                     ? __('global.yes-trash')
                     : __('global.yes-permanently-delete'),
             });
@@ -430,7 +430,7 @@ const TechniciansListing = defineComponent({
 
             const isConfirmed = await confirm({
                 text: __('confirm-restore'),
-                confirmButtonText: __('global.yes-restore'),
+                action: __('global.yes-restore'),
             });
             if (!isConfirmed) {
                 return;

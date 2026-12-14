@@ -26,9 +26,9 @@
         font-weight: 600;
     }
 
-    &--past {
+    &--past:not(&--keep-color) {
         --background-color: #{$calendar-event-past-color} !important;
-        --color: $calendar-event-past-text-color !important;
+        --color: #{$calendar-event-past-text-color} !important;
 
         &#{$block}--ongoing-overdue {
             --color: #fff !important;
@@ -39,9 +39,9 @@
         }
     }
 
-    &--no-return-inventory {
+    &--no-return-inventory:not(&--keep-color) {
         --background-color: #{$calendar-event-no-return-inventory-color} !important;
-        --color: $calendar-event-no-return-inventory-text-color !important;
+        --color: #{$calendar-event-no-return-inventory-text-color} !important;
 
         &.vis-selected {
             $background-color: color.adjust($calendar-event-no-return-inventory-color, $lightness: 10%);
@@ -50,9 +50,15 @@
         }
     }
 
+    &--no-return-inventory + &--keep-color {
+        .fa-clock {
+            color: $text-danger-color;
+        }
+    }
+
     &--archived {
         --background-color: #{$calendar-event-archived-color} !important;
-        --color: $calendar-event-archived-text-color !important;
+        --color: #{$calendar-event-archived-text-color} !important;
 
         &.vis-selected {
             $background-color: color.adjust($calendar-event-archived-color, $lightness: 5%);

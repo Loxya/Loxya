@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Loxya\Config\Config;
@@ -9,6 +8,7 @@ use Loxya\Services\I18n;
 use Loxya\Services\View;
 use Loxya\Support\Address;
 use Loxya\Support\Country;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Pdf\Pdf;
 use Loxya\Support\Period;
 use Loxya\Support\Storage\StorageFactory;
@@ -41,11 +41,11 @@ final class FreezeInvoicing extends AbstractMigration
             ->update();
 
         foreach ($this->getInvoicesData() as $datum) {
-            $uuid = (string) Str::uuid();
+            $uuid = Str::rawUuid();
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('uuid', $uuid)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -96,11 +96,11 @@ final class FreezeInvoicing extends AbstractMigration
             ->update();
 
         foreach ($this->getEstimatesData() as $datum) {
-            $uuid = (string) Str::uuid();
+            $uuid = Str::rawUuid();
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set('uuid', $uuid)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -134,7 +134,7 @@ final class FreezeInvoicing extends AbstractMigration
             ->update();
     }
 
-    public function down(): void
+    public function down(): never
     {
         throw new \RuntimeException(
             "This migration cannot be reverted as sensitive " .
@@ -161,7 +161,7 @@ final class FreezeInvoicing extends AbstractMigration
 
         $rawInvoicesData = $this->getSelectBuilder()
             ->select('*')
-            ->from(sprintf('%sinvoices', $prefix))
+            ->from($prefix . 'invoices')
             ->execute()->fetchAll('assoc');
 
         if (empty($rawInvoicesData)) {
@@ -171,7 +171,7 @@ final class FreezeInvoicing extends AbstractMigration
         $rawInvoiceMaterialsData = array_reduce(
             $this->getSelectBuilder()
                 ->select('*')
-                ->from(sprintf('%sinvoice_materials', $prefix))
+                ->from($prefix . 'invoice_materials')
                 ->orderBy('id')
                 ->execute()->fetchAll('assoc'),
             static function (array $acc, array $row) {
@@ -185,7 +185,7 @@ final class FreezeInvoicing extends AbstractMigration
         $rawInvoiceExtrasData = array_reduce(
             $this->getSelectBuilder()
                 ->select('*')
-                ->from(sprintf('%sinvoice_extras', $prefix))
+                ->from($prefix . 'invoice_extras')
                 ->orderBy('id')
                 ->execute()->fetchAll('assoc'),
             static function (array $acc, array $row) {
@@ -474,7 +474,7 @@ final class FreezeInvoicing extends AbstractMigration
 
         $rawEstimatesData = $this->getSelectBuilder()
             ->select('*')
-            ->from(sprintf('%sestimates', $prefix))
+            ->from($prefix . 'estimates')
             ->execute()->fetchAll('assoc');
 
         if (empty($rawEstimatesData)) {
@@ -484,7 +484,7 @@ final class FreezeInvoicing extends AbstractMigration
         $rawEstimateMaterialsData = array_reduce(
             $this->getSelectBuilder()
                 ->select('*')
-                ->from(sprintf('%sestimate_materials', $prefix))
+                ->from($prefix . 'estimate_materials')
                 ->orderBy('id')
                 ->execute()->fetchAll('assoc'),
             static function (array $acc, array $row) {
@@ -498,7 +498,7 @@ final class FreezeInvoicing extends AbstractMigration
         $rawEstimateExtrasData = array_reduce(
             $this->getSelectBuilder()
                 ->select('*')
-                ->from(sprintf('%sestimate_extras', $prefix))
+                ->from($prefix . 'estimate_extras')
                 ->orderBy('id')
                 ->execute()->fetchAll('assoc'),
             static function (array $acc, array $row) {
@@ -783,7 +783,7 @@ final class FreezeInvoicing extends AbstractMigration
         $rawSettingsData = array_column(
             $this->getSelectBuilder()
                 ->select(['key', 'value'])
-                ->from(sprintf('%ssettings', $prefix))
+                ->from($prefix . 'settings')
                 ->where(['key LIKE' => sprintf('%s.%%', $type)])
                 ->execute()->fetchAll('assoc'),
             'value',
@@ -822,7 +822,7 @@ final class FreezeInvoicing extends AbstractMigration
         $categoriesData = array_column(
             $this->getSelectBuilder()
                 ->select(['id', 'name'])
-                ->from(sprintf('%scategories', $prefix))
+                ->from($prefix . 'categories')
                 ->execute()->fetchAll('assoc'),
             null,
             'id',
@@ -831,7 +831,7 @@ final class FreezeInvoicing extends AbstractMigration
         $subCategoriesData = array_column(
             $this->getSelectBuilder()
                 ->select(['id', 'category_id', 'name'])
-                ->from(sprintf('%ssub_categories', $prefix))
+                ->from($prefix . 'sub_categories')
                 ->execute()->fetchAll('assoc'),
             null,
             'id',
@@ -845,7 +845,7 @@ final class FreezeInvoicing extends AbstractMigration
                 'picture',
                 'description',
             ])
-            ->from(sprintf('%smaterials', $prefix))
+            ->from($prefix . 'materials')
             ->execute()->fetchAll('assoc');
 
         $result = [];
@@ -926,13 +926,13 @@ final class FreezeInvoicing extends AbstractMigration
                 'company_locality' => 'company.locality',
                 'company_country' => 'company.country',
             ])
-            ->from(['beneficiary' => sprintf('%sbeneficiaries', $prefix)])
+            ->from(['beneficiary' => $prefix . 'beneficiaries'])
             ->leftJoin(
-                ['person' => sprintf('%spersons', $prefix)],
+                ['person' => $prefix . 'persons'],
                 'beneficiary.person_id = person.id',
             )
             ->leftJoin(
-                ['company' => sprintf('%scompanies', $prefix)],
+                ['company' => $prefix . 'companies'],
                 'beneficiary.company_id = company.id',
             )
             ->execute()->fetchAll('assoc');
@@ -999,7 +999,7 @@ final class FreezeInvoicing extends AbstractMigration
                 'mobilization_start_date',
                 'mobilization_end_date',
             ])
-            ->from(sprintf('%sevents', $prefix))
+            ->from($prefix . 'events')
             ->whereInList('id', $ids)
             ->execute()->fetchAll('assoc');
 
@@ -1031,7 +1031,7 @@ final class FreezeInvoicing extends AbstractMigration
                 'mobilization_start_date',
                 'mobilization_end_date',
             ])
-            ->from(sprintf('%sreservations', $prefix))
+            ->from($prefix . 'reservations')
             ->whereInList('id', $ids)
             ->execute()->fetchAll('assoc');
 

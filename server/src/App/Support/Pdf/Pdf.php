@@ -7,6 +7,7 @@ use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Loxya\Config\Config;
 use Loxya\Services\I18n;
 use Loxya\Services\View;
+use Loxya\Support\File\File;
 use Loxya\Support\Str;
 use Pontedilana\PhpWeasyPrint\Pdf as PdfRenderer;
 use Psr\Http\Message\ResponseInterface;
@@ -16,10 +17,10 @@ use Slim\Psr7\Stream;
 class Pdf implements PdfInterface
 {
     /** Le nom du fichier physique du PDF. */
-    protected string $name;
+    protected readonly string $name;
 
     /** Le contenu HTML du PDF. */
-    protected string $html;
+    protected readonly string $html;
 
     /** La version binaire du PDF, lorsqu'elle aura été générée. */
     protected string|null $binary = null;
@@ -145,12 +146,12 @@ class Pdf implements PdfInterface
         return $response;
     }
 
-    public function asMailAttachment(): array
+    public function asFile(): File
     {
-        return [
-            'mimeType' => 'application/pdf',
-            'filename' => $this->getName(),
-            'content' => $this->asBinaryString(),
-        ];
+        return new File(
+            name: $this->getName(),
+            mimeType: 'application/pdf',
+            content: $this->asBinaryString(),
+        );
     }
 }

@@ -28,11 +28,6 @@ final class Token
         \DateTimeInterface $expiresAt,
         array $payload,
     ): string {
-        $secret = Config::get('JWTSecret');
-        if ($secret === null) {
-            throw new \LogicException('Token secret should be defined.');
-        }
-
         $payload = [
             'scope' => $scope->value,
             'iat' => CarbonImmutable::now()->getTimestamp(),
@@ -40,7 +35,7 @@ final class Token
             'fpt' => self::generateFingerprint($request),
             ...$payload,
         ];
-        return JWT::encode($payload, $secret, 'HS256');
+        return JWT::encode($payload, Config::getTokenSecret(), 'HS256');
     }
 
     /**
@@ -59,12 +54,7 @@ final class Token
         string $token,
         ?Validatable $schema = null,
     ): array {
-        $secret = Config::get('JWTSecret');
-        if ($secret === null) {
-            throw new \LogicException('Token secret should be defined.');
-        }
-
-        $key = new JWTKey($secret, 'HS256');
+        $key = new JWTKey(Config::getTokenSecret(), 'HS256');
         $decoded = (array) JWT::decode($token, $key);
 
         // - Scope

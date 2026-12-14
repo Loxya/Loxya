@@ -3,7 +3,7 @@ import Period from '@/utils/period';
 type Config = Record<string, any>;
 type Refs = unknown[];
 type Printer = (
-    val: unknown,
+    value: unknown,
     config: Config,
     indentation: string,
     depth: number,

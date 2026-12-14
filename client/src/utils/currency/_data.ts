@@ -1,8 +1,6 @@
 // -------------------------------------------------------------
 // -
-// -    Liste des devises communes
-// -
-// -    Source: https://gist.github.com/Fluidbyte/2973986
+// -    Liste des devises
 // -
 // -------------------------------------------------------------
 
@@ -68,6 +66,11 @@ const currencies: CurrencyData[] = [
         code: 'MAD',
         symbol: 'د.م.‏',
         name: 'Dirham Marocain',
+    },
+    {
+        code: 'MRU',
+        symbol: 'UM',
+        name: 'Ouguiya Mauritanien',
     },
     {
         code: 'RWF',
@@ -232,11 +235,6 @@ const currencies: CurrencyData[] = [
         name: 'Dominican Peso',
     },
     {
-        code: 'EEK',
-        symbol: 'kr',
-        name: 'Estonian Kroon',
-    },
-    {
         code: 'EGP',
         symbol: 'ج.م.‏',
         name: 'Egyptian Pound',
@@ -282,11 +280,6 @@ const currencies: CurrencyData[] = [
         name: 'Honduran Lempira',
     },
     {
-        code: 'HRK',
-        symbol: 'kn',
-        name: 'Croatian Kuna',
-    },
-    {
         code: 'HUF',
         symbol: 'Ft',
         name: 'Hungarian Forint',
@@ -303,7 +296,7 @@ const currencies: CurrencyData[] = [
     },
     {
         code: 'INR',
-        symbol: 'টকা',
+        symbol: '₹',
         name: 'Indian Rupee',
     },
     {
@@ -370,16 +363,6 @@ const currencies: CurrencyData[] = [
         code: 'LKR',
         symbol: 'SL Re',
         name: 'Sri Lankan Rupee',
-    },
-    {
-        code: 'LTL',
-        symbol: 'Lt',
-        name: 'Lithuanian Litas',
-    },
-    {
-        code: 'LVL',
-        symbol: 'Ls',
-        name: 'Latvian Lats',
     },
     {
         code: 'LYD',
@@ -513,7 +496,7 @@ const currencies: CurrencyData[] = [
     },
     {
         code: 'RUB',
-        symbol: '₽.',
+        symbol: '₽',
         name: 'Russian Ruble',
     },
     {
@@ -537,9 +520,24 @@ const currencies: CurrencyData[] = [
         name: 'Singapore Dollar',
     },
     {
+        code: 'SLE',
+        symbol: 'Le',
+        name: 'Sierra Leonean Leone',
+    },
+    {
         code: 'SOS',
         symbol: 'Ssh',
         name: 'Somali Shilling',
+    },
+    {
+        code: 'SSP',
+        symbol: 'SSP',
+        name: 'South Sudanese Pound',
+    },
+    {
+        code: 'STN',
+        symbol: 'Db',
+        name: 'São Tomé and Príncipe Dobra',
     },
     {
         code: 'SYP',
@@ -597,8 +595,8 @@ const currencies: CurrencyData[] = [
         name: 'Uzbekistan Som',
     },
     {
-        code: 'VEF',
-        symbol: 'Bs.F.',
+        code: 'VES',
+        symbol: 'Bs.S',
         name: 'Venezuelan Bolívar',
     },
     {
@@ -617,7 +615,7 @@ const currencies: CurrencyData[] = [
         name: 'South African Rand',
     },
     {
-        code: 'ZMK',
+        code: 'ZMW',
         symbol: 'ZK',
         name: 'Zambian Kwacha',
     },

@@ -1,7 +1,7 @@
 import './index.scss';
 import { defineComponent } from 'vue';
-import IconMessage from '@/themes/default/components/IconMessage';
 import Button from '@/themes/default/components/Button';
+import IconMessage from '@/themes/default/components/IconMessage';
 
 import type { PropType } from 'vue';
 import type { EventDetails } from '@/stores/api/events';
@@ -107,42 +107,34 @@ const EventReturnFooter = defineComponent({
                 <div class="EventReturnFooter__actions">
                     <Button
                         icon="save"
-                        type="primary"
-                        class="EventReturnFooter__action"
+                        type={!canTerminate ? 'primary' : 'default'}
                         onClick={handleClickSave}
                         disabled={isSaving}
                         loading={isSaving}
                     >
                         {isSaving ? __('global.saving') : __('global.save-draft')}
                     </Button>
-                    {canTerminate && (
-                        <Button
-                            icon="check"
-                            class="EventReturnFooter__action"
-                            onClick={handleClickTerminate}
-                            disabled={isSaving}
-                            loading={isSaving}
-                        >
-                            {isSaving ? __('global.saving') : __('global.terminate-inventory')}
-                        </Button>
-                    )}
+                    <Button
+                        icon="check"
+                        type="primary"
+                        onClick={handleClickTerminate}
+                        tooltip={(
+                            !canTerminate
+                                ? __('incomplete-inventory-help')
+                                : undefined
+                        )}
+                        disabled={isSaving || !canTerminate}
+                        loading={isSaving}
+                    >
+                        {isSaving ? __('global.saving') : __('global.terminate-inventory')}
+                    </Button>
                 </div>
-                {(!canTerminate || !hasStarted) && (
+                {!hasStarted && (
                     <div class="EventReturnFooter__warnings">
-                        {!canTerminate && (
-                            <IconMessage
-                                name="exclamation-triangle"
-                                message={__('alerts.not-finished-yet')}
-                                class="EventReturnFooter__warnings__item"
-                            />
-                        )}
-                        {!hasStarted && (
-                            <IconMessage
-                                name="exclamation-triangle"
-                                message={__('alerts.not-saved-yet')}
-                                class="EventReturnFooter__warnings__item"
-                            />
-                        )}
+                        <IconMessage
+                            name="exclamation-triangle"
+                            message={__('alerts.not-saved-yet')}
+                        />
                     </div>
                 )}
             </div>

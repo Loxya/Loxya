@@ -11,88 +11,56 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class TaxScheme implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
-    private $name;
+    private ?string $name = null;
 
-    private $taxTypeCode;
+    private ?string $taxTypeCode = null;
 
-    private $currencyCode;
+    private ?string $currencyCode = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
-    public function getId()
+    public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     *
-     * @return static
-     */
-    public function setName(?string $name)
+    public function setName(?string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getTaxTypeCode(): ?string
     {
         return $this->taxTypeCode;
     }
 
-    /**
-     * @param string $taxTypeCode
-     *
-     * @return static
-     */
-    public function setTaxTypeCode(?string $taxTypeCode)
+    public function setTaxTypeCode(?string $taxTypeCode): static
     {
         $this->taxTypeCode = $taxTypeCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getCurrencyCode(): ?string
     {
         return $this->currencyCode;
     }
 
-    /**
-     * @param string $currencyCode
-     *
-     * @return static
-     */
-    public function setCurrencyCode(?string $currencyCode)
+    public function setCurrencyCode(?string $currencyCode): static
     {
         $this->currencyCode = $currencyCode;
         return $this;
@@ -100,10 +68,6 @@ class TaxScheme implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -131,12 +95,8 @@ class TaxScheme implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

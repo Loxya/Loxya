@@ -73,6 +73,10 @@
         text-align: left;
     }
 
+    //
+    // - État: Actif.
+    //
+
     &--active {
         #{$block}__link {
             background-color: $submenu-item-background-active;
@@ -80,6 +84,29 @@
 
             &:hover {
                 background-color: $submenu-item-background-active;
+            }
+        }
+    }
+
+    //
+    // - État: Avertissement.
+    //
+
+    &--warning {
+        #{$block}__icon {
+            @include globals.icon('exclamation') {
+                position: absolute;
+                top: -7px;
+                right: -7px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 14px;
+                height: 14px;
+                border-radius: 50%;
+                background-color: globals.$text-warning-color;
+                color: #fff;
+                font-size: 8px;
             }
         }
     }

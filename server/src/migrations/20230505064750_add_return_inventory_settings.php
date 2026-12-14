@@ -21,7 +21,7 @@ final class AddReturnInventorySettings extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(['key' => 'returnInventory.mode'])
             ->execute();
     }

@@ -12,8 +12,8 @@ final class RemovesTagsFromCompanies extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%staggables', $prefix))
-            ->where(['taggable_type' => 'Loxya\Models\Company'])
+            ->delete($prefix . 'taggables')
+            ->where(['taggable_type' => \Loxya\Models\Company::class])
             ->execute();
     }
 
@@ -26,7 +26,7 @@ final class RemovesTagsFromCompanies extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $companies = $qb
             ->select(['id'])
-            ->from(sprintf('%scompanies', $prefix))
+            ->from($prefix . 'companies')
             ->execute()->fetchAll('assoc');
 
         if (empty($companies)) {
@@ -37,7 +37,7 @@ final class RemovesTagsFromCompanies extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $beneficiaryTag = $qb
             ->select(['id'])
-            ->from(sprintf('%stags', $prefix))
+            ->from($prefix . 'tags')
             ->where(['name' => $defaultTags['beneficiary'] ?? 'Bénéficiaire'])
             ->execute()->fetch('assoc');
 
@@ -48,12 +48,12 @@ final class RemovesTagsFromCompanies extends AbstractMigration
         $qb = $this->getInsertBuilder();
         $qb
             ->insert(['tag_id', 'taggable_type', 'taggable_id'])
-            ->into(sprintf('%staggables', $prefix));
+            ->into($prefix . 'taggables');
 
         foreach ($companies as $company) {
             $qb->values([
                 'tag_id' => $beneficiaryTag['id'],
-                'taggable_type' => 'Loxya\Models\Company',
+                'taggable_type' => \Loxya\Models\Company::class,
                 'taggable_id' => $company['id'],
             ]);
         }

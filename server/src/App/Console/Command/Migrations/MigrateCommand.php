@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Console\Command\Migrations;
 
 use Loxya\Config\Config;
+use Loxya\Support\Install;
 use Phinx\Console\Command\Migrate as CoreMigrateCommand;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -25,8 +26,9 @@ final class MigrateCommand extends CoreMigrateCommand
      * Note: Le code correspond au code `EX_CONFIG` de `sysexits.h`.
      *       (voir https://man7.org/linux/man-pages/man3/sysexits.h.3head.html)
      */
-    private const EXIT_CONFIG_UPDATE_REQUIRED = 78;
+    private const int EXIT_CONFIG_UPDATE_REQUIRED = 78;
 
+    #[\Override]
     protected function configure(): void
     {
         /* phpcs:disable Generic.Files.LineLength.TooLong */
@@ -38,11 +40,13 @@ final class MigrateCommand extends CoreMigrateCommand
                 "<info>bin/console migrate</info>",
                 "<info>bin/console migrate --target 20211024081132</info>",
                 "<info>bin/console migrate --date 20211024</info>",
+                "<info>bin/console migrate --count 2</info>",
                 "<info>bin/console migrate --date 20211024 --fake</info>",
                 "<info>bin/console migrate --dry-run</info>",
             ]))
             ->addOption('target', 't', InputOption::VALUE_REQUIRED, "Le numéro de migration jusqu'à laquelle migrer.")
             ->addOption('date', 'd', InputOption::VALUE_REQUIRED, "Le date jusqu'à laquelle vous souhaitez revenir.")
+            ->addOption('count', 'k', InputOption::VALUE_REQUIRED, "Le nombre de migrations à exécuter.")
             ->addOption('dry-run', 'x', InputOption::VALUE_NONE, "Affiche les requêtes au lieu de les exécuter.")
             ->addOption('fake', null, InputOption::VALUE_REQUIRED, "Marque les migrations sélectionnées comme exécutées, sans pour autant exécuter quoi que ce soit.");
         /* phpcs:enable Generic.Files.LineLength.TooLong */
@@ -60,6 +64,19 @@ final class MigrateCommand extends CoreMigrateCommand
         if (!Config::customConfigExists()) {
             $output->writeln("<error>L'application doit être configurée avant le lancement des migrations.</error>");
             $output->writeln("<comment>Installez l'application via `bin/console install`.</comment>");
+            return Command::FAILURE;
+        }
+
+        // - La mise à jour de la configuration fabriquerait un secret de scellement
+        //   neuf, ce qui rendrait invérifiable tout ce qui a déjà été scellé.
+        if (Install::hasLostIntegritySecret()) {
+            $output->writeln(
+                "<error>Le secret de scellement est absent alors que des données " .
+                "scellées existent.</error>",
+            );
+            $output->writeln(sprintf('<comment>%s</comment', (
+                "Restaurez le fichier `settings.json` depuis vos sauvegardes avant de poursuivre."
+            )));
             return Command::FAILURE;
         }
 

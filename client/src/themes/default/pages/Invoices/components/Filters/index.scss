@@ -1,0 +1,45 @@
+@use '~@/themes/default/style/globals';
+
+.InvoicesFilters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: globals.$spacing-small;
+
+    &__search {
+        flex: 1;
+        min-width: 0;
+    }
+
+    &__with-issues {
+        flex: none;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        gap: globals.$spacing-medium;
+
+        &__label {
+            white-space: nowrap;
+        }
+    }
+
+    //
+    // - Responsive
+    //
+
+    @media (min-width: globals.$screen-mobile) {
+        &__with-issues {
+            flex-direction: column;
+            justify-content: unset;
+            width: auto;
+            padding: 0 5px;
+            gap: globals.$spacing-thin;
+        }
+    }
+
+    @media (min-width: globals.$screen-desktop) {
+        flex-wrap: nowrap;
+    }
+}

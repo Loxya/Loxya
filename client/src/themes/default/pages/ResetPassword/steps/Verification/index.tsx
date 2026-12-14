@@ -376,7 +376,7 @@ const ResetPasswordPageVerificationStep = defineComponent({
             }
 
             const { value } = e.target as HTMLInputElement;
-            const normalizedValue = value.replaceAll(/[\s\u00A0]+/g, '');
+            const normalizedValue = value.replaceAll(/[\s\u{00A0}]+/gu, '');
             if (
                 !/^[0-9]{1,6}$/.test(normalizedValue) ||
                 normalizedValue.length > (CODE_LENGTH - editedIndex)

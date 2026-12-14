@@ -25,8 +25,7 @@ final class StartsWith extends AbstractRule
     /** @var mixed */
     private $startValue;
 
-    /** @var bool */
-    private $identical;
+    private bool $identical;
 
     /**
      * @param mixed $startValue

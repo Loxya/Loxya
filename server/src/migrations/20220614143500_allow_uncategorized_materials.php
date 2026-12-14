@@ -37,7 +37,7 @@ final class AllowUncategorizedMaterials extends AbstractMigration
         $qb = $this->getSelectBuilder();
         $category = $qb
             ->select(['id'])
-            ->from(sprintf('%scategories', $prefix))
+            ->from($prefix . 'categories')
             ->where(['name' => $noCategoryName])
             ->execute()->fetch('assoc');
 
@@ -48,7 +48,7 @@ final class AllowUncategorizedMaterials extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%smaterials', $prefix))
+            ->update($prefix . 'materials')
             ->set('category_id', $category['id'])
             ->whereNull('category_id')
             ->execute();

@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Validation\Rules;
 
-use Brick\Math\BigDecimal as DecimalNumber;
 use Loxya\Support\Assert;
+use Loxya\Support\Math\Decimal as DecimalNumber;
 use Respect\Validation\Rules\AbstractRule;
 
 final class Decimal extends AbstractRule

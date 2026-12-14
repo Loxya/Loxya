@@ -11,109 +11,69 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class AdditionalDocumentReference implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
-    private $documentType;
+    private ?string $documentType = null;
 
-    private $documentTypeCode;
+    private int|string|null $documentTypeCode = null;
 
-    private $documentDescription;
+    private ?string $documentDescription = null;
 
-    private $attachment;
+    private ?Attachment $attachment = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getDocumentType(): ?string
     {
         return $this->documentType;
     }
 
-    /**
-     * @param string $documentType
-     *
-     * @return static
-     */
-    public function setDocumentType(?string $documentType)
+    public function setDocumentType(?string $documentType): static
     {
         $this->documentType = $documentType;
         return $this;
     }
 
-    /**
-     * @return int|string|null
-     */
-    public function getDocumentTypeCode()
+    public function getDocumentTypeCode(): int|string|null
     {
         return $this->documentTypeCode;
     }
 
-    /**
-     * @param int|string $documentTypeCode
-     *
-     * @return static
-     */
-    public function setDocumentTypeCode($documentTypeCode)
+    public function setDocumentTypeCode(int|string|null $documentTypeCode): static
     {
         $this->documentTypeCode = $documentTypeCode;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getDocumentDescription(): ?string
     {
         return $this->documentDescription;
     }
 
-    /**
-     * @param string $documentDescription
-     *
-     * @return static
-     */
-    public function setDocumentDescription(?string $documentDescription)
+    public function setDocumentDescription(?string $documentDescription): static
     {
         $this->documentDescription = $documentDescription;
         return $this;
     }
 
-    /**
-     * @return Attachment
-     */
     public function getAttachment(): ?Attachment
     {
         return $this->attachment;
     }
 
-    /**
-     * @param Attachment $attachment
-     *
-     * @return static
-     */
-    public function setAttachment(?Attachment $attachment)
+    public function setAttachment(?Attachment $attachment): static
     {
         $this->attachment = $attachment;
         return $this;
@@ -121,10 +81,6 @@ class AdditionalDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -157,12 +113,8 @@ class AdditionalDocumentReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

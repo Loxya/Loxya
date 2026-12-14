@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Event;
 use Loxya\Models\Property;
 use Loxya\Models\User;
@@ -35,11 +35,13 @@ final class EventTest extends TestCase
                 'color' => null,
                 'is_confirmed' => false,
                 'is_archived' => true,
+                'is_editable' => false,
                 'location' => "Brousse",
                 'materials_count' => 23,
                 'is_billable' => false,
                 'currency' => 'EUR',
                 'total_without_global_discount' => null,
+                'global_discount_base' => null,
                 'global_discount_rate' => null,
                 'global_discount_breakdown' => null,
                 'total_global_discount' => null,
@@ -47,6 +49,7 @@ final class EventTest extends TestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => null,
                 'total_with_taxes' => null,
                 'is_departure_inventory_done' => true,
@@ -77,11 +80,13 @@ final class EventTest extends TestCase
                 'color' => null,
                 'is_confirmed' => false,
                 'is_archived' => false,
+                'is_editable' => false,
                 'location' => "Gap",
                 'materials_count' => 3,
                 'is_billable' => true,
                 'currency' => 'EUR',
                 'total_without_global_discount' => '422.54',
+                'global_discount_base' => '422.54',
                 'global_discount_breakdown' => [
                     [
                         'base' => '422.54',
@@ -99,11 +104,16 @@ final class EventTest extends TestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '380.29',
+                        'breakdown' => [
+                            'service' => ['base' => '380.29', 'total' => '76.06'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '76.06',
                     ],
                 ],
@@ -136,11 +146,13 @@ final class EventTest extends TestCase
                 'color' => '#ffba49',
                 'is_confirmed' => false,
                 'is_archived' => false,
+                'is_editable' => false,
                 'location' => "Lyon",
                 'materials_count' => 5,
                 'is_billable' => true,
                 'currency' => 'EUR',
                 'total_without_global_discount' => '2192.33',
+                'global_discount_base' => '2192.33',
                 'global_discount_breakdown' => [],
                 'global_discount_rate' => '0.0000',
                 'total_global_discount' => '0.00',
@@ -148,23 +160,36 @@ final class EventTest extends TestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '1880.33',
+                        'breakdown' => [
+                            'service' => ['base' => '1880.33', 'total' => '376.07'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '376.07',
                     ],
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '5.500',
                         'base' => '310.00',
+                        'breakdown' => [
+                            'service' => ['base' => '310.00', 'total' => '17.05'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '17.05',
                     ],
                     [
                         'type' => TaxRegime::EXEMPTED->value,
                         'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
                         'base' => '2.00',
+                        'breakdown' => [
+                            'service' => ['base' => '0.00', 'total' => '0.00'],
+                            'goods' => ['base' => '2.00', 'total' => '0.00'],
+                        ],
                     ],
                 ],
                 'total_with_taxes' => '2585.45',
@@ -227,6 +252,7 @@ final class EventTest extends TestCase
                 6 => 'Un événement sans inspiration',
                 7 => 'Médiévales de Machin-le-chateau 2023',
                 8 => 'Japan Festival 2024',
+                9 => 'Gala de bienfaisance 2025',
             ],
             Event::search('tain')
                 ->get()->pluck('title', 'id')->all(),
@@ -235,25 +261,25 @@ final class EventTest extends TestCase
 
     public function testMissingMaterials(): void
     {
-        // - No missing materials for event #3
+        // - Aucune pénurie pour l'événement #3.
         $result = Event::find(3)->missingMaterials();
         $this->assertTrue($result->isEmpty());
 
-        // - Get missing materials of event #1
+        // - Pénuries pour l'événement #1.
         $result = Event::find(1)->missingMaterials();
         $this->assertCount(1, $result);
         $this->assertEquals('DBXPA2', $result->get(0)['reference']);
         $this->assertEquals(1, $result->get(0)['quantity_missing']);
 
-        // - Get missing materials of event #4
+        // - Pénuries pour l'événement #4.
         $result = Event::find(4)->missingMaterials();
         $this->assertCount(1, $result);
         $this->assertEquals('V-1', $result->get(0)['reference']);
         $this->assertEquals(1, $result->get(0)['quantity_missing']);
 
-        // - Get missing materials of event #5
+        // - Aucune pénurie pour l'événement #5.
         $result = Event::find(5)->missingMaterials();
-        $this->assertCount(0, $result);
+        $this->assertTrue($result->isEmpty());
     }
 
     public function testHasMissingMaterials(): void
@@ -322,12 +348,12 @@ final class EventTest extends TestCase
 
     public function testTotalWithoutGlobalDiscount(): void
     {
-        $this->assertEquals('422.54', (string) Event::find(1)->total_without_global_discount);
+        $this->assertSameCanonicalize('422.54', Event::find(1)->total_without_global_discount);
     }
 
     public function testTotalReplacement(): void
     {
-        $this->assertEquals('19408.90', (string) Event::find(1)->total_replacement);
+        $this->assertSameCanonicalize('19408.90', Event::find(1)->total_replacement);
     }
 
     public function testGetParksAttribute(): void
@@ -552,16 +578,18 @@ final class EventTest extends TestCase
                 'reference' => null,
                 'description' => null,
                 'manager_id' => null,
-                'preparer_id' => null,
                 'request_id' => null,
+                'preparer_id' => null,
                 'materials_count' => 46,
                 'is_return_inventory_started' => false,
                 'has_missing_materials' => true,
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'currency' => 'EUR',
                 'total_without_global_discount' => null,
+                'global_discount_base' => null,
                 'global_discount_rate' => null,
                 'global_discount_breakdown' => null,
                 'total_global_discount' => null,
@@ -569,6 +597,7 @@ final class EventTest extends TestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => null,
                 'total_with_taxes' => null,
                 'total_replacement' => '158212.69',
@@ -617,8 +646,9 @@ final class EventTest extends TestCase
                         'company_id' => null,
                         'can_make_reservation' => 0,
                         'color' => null,
+                        'is_estimable' => true,
                         'is_invoiceable' => true,
-                        'is_deleted' => false,
+                        'is_trashed' => false,
                         'language' => null,
                         'note' => null,
                         'created_at' => '2018-01-01 00:02:00',
@@ -830,6 +860,13 @@ final class EventTest extends TestCase
         $this->assertEquals(2, count($event->beneficiaries));
         $this->assertEquals('Roger Rabbit', $event->beneficiaries[0]['full_name']);
         $this->assertEquals('Élise Faure', $event->beneficiaries[1]['full_name']);
+
+        // - Le ré-ordonnancement doit être persisté : Le premier bénéficiaire (= principal)
+        //   suit désormais l'ordre de la liste fournie, même à ensemble identique.
+        $event->syncBeneficiaries([3, 2]);
+        $this->assertEquals(2, count($event->beneficiaries));
+        $this->assertEquals('Élise Faure', $event->beneficiaries[0]['full_name']);
+        $this->assertEquals('Roger Rabbit', $event->beneficiaries[1]['full_name']);
     }
 
     public function testSyncTechnicians(): void
@@ -977,7 +1014,7 @@ final class EventTest extends TestCase
             'operation_period' => new Period('2021-08-01', '2021-08-02', true),
         ]);
         $expected = array_replace($originalData, [
-            'id' => 9,
+            'id' => 10,
             'mobilization_start_date' => '2021-08-01 00:00:00',
             'mobilization_end_date' => '2021-08-03 00:00:00',
             'operation_start_date' => '2021-08-01 00:00:00',
@@ -985,7 +1022,9 @@ final class EventTest extends TestCase
             'operation_is_full_days' => true,
             'is_confirmed' => false,
             'is_archived' => false,
+            'is_editable' => true,
             'total_without_global_discount' => '378.91',
+            'global_discount_base' => '378.91',
             'global_discount_rate' => '0.0000',
             'global_discount_breakdown' => [],
             'total_global_discount' => '0.00',
@@ -995,6 +1034,10 @@ final class EventTest extends TestCase
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '378.91',
+                    'breakdown' => [
+                        'service' => ['base' => '378.91', 'total' => '75.78'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '75.78',
                 ],
             ],
@@ -1009,7 +1052,7 @@ final class EventTest extends TestCase
             'materials' => [
                 array_replace($originalData['materials'][0], [
                     'id' => 18,
-                    'event_id' => 9,
+                    'event_id' => 10,
                     'name' => 'Console Yamaha CL3',
                     'reference' => 'CL3',
                     'unit_price' => '300.00',
@@ -1031,7 +1074,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][1], [
                     'id' => 19,
-                    'event_id' => 9,
+                    'event_id' => 10,
                     'name' => 'Processeur DBX PA2',
                     'reference' => 'DBXPA2',
                     'unit_price' => '25.50',
@@ -1053,7 +1096,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][2], [
                     'id' => 20,
-                    'event_id' => 9,
+                    'event_id' => 10,
                     'name' => 'Showtec SDS-6',
                     'reference' => 'SDS-6-01',
                     'unit_price' => '15.95',
@@ -1096,10 +1139,10 @@ final class EventTest extends TestCase
                 'mobilization_period' => new Period('2021-08-03', '2021-08-04', true),
                 'operation_period' => new Period('2021-08-03', '2021-08-04', true),
             ],
-            true,
+            keepBillingData: true,
         );
         $expected = array_replace($originalData, [
-            'id' => 10,
+            'id' => 11,
             'mobilization_start_date' => '2021-08-03 00:00:00',
             'mobilization_end_date' => '2021-08-05 00:00:00',
             'operation_start_date' => '2021-08-03 00:00:00',
@@ -1107,7 +1150,9 @@ final class EventTest extends TestCase
             'operation_is_full_days' => true,
             'is_confirmed' => false,
             'is_archived' => false,
+            'is_editable' => true,
             'total_without_global_discount' => '278.91',
+            'global_discount_base' => '278.91',
             'global_discount_rate' => '10.0000',
             'global_discount_breakdown' => [
                 [
@@ -1127,6 +1172,10 @@ final class EventTest extends TestCase
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '251.02',
+                    'breakdown' => [
+                        'service' => ['base' => '251.02', 'total' => '50.20'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '50.20',
                 ],
             ],
@@ -1141,7 +1190,7 @@ final class EventTest extends TestCase
             'materials' => [
                 array_replace($originalData['materials'][0], [
                     'id' => 21,
-                    'event_id' => 10,
+                    'event_id' => 11,
                     'name' => 'Console Yamaha CL3',
                     'reference' => 'CL3',
                     'degressive_rate' => '1.00',
@@ -1158,7 +1207,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][1], [
                     'id' => 22,
-                    'event_id' => 10,
+                    'event_id' => 11,
                     'name' => 'Processeur DBX PA2',
                     'reference' => 'DBXPA2',
                     'degressive_rate' => '2.00',
@@ -1175,7 +1224,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][2], [
                     'id' => 23,
-                    'event_id' => 10,
+                    'event_id' => 11,
                     'name' => 'Showtec SDS-6',
                     'reference' => 'SDS-6-01',
                     'unit_replacement_price' => '59.00',
@@ -1208,11 +1257,11 @@ final class EventTest extends TestCase
                 'mobilization_period' => new Period('2021-08-03', '2021-08-05', true),
                 'operation_period' => new Period('2021-08-03', '2021-08-05', true),
             ],
-            true,
-            User::findOrFail(1),
+            keepBillingData: true,
+            author: User::findOrFail(1),
         );
         $expected = array_replace($originalData, [
-            'id' => 11,
+            'id' => 12,
             'mobilization_start_date' => '2021-08-03 00:00:00',
             'mobilization_end_date' => '2021-08-06 00:00:00',
             'operation_start_date' => '2021-08-03 00:00:00',
@@ -1220,7 +1269,9 @@ final class EventTest extends TestCase
             'operation_is_full_days' => true,
             'is_confirmed' => false,
             'is_archived' => false,
+            'is_editable' => true,
             'total_without_global_discount' => '316.38',
+            'global_discount_base' => '316.38',
             'global_discount_rate' => '10.0000',
             'global_discount_breakdown' => [
                 [
@@ -1240,6 +1291,10 @@ final class EventTest extends TestCase
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '284.74',
+                    'breakdown' => [
+                        'service' => ['base' => '284.74', 'total' => '56.95'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '56.95',
                 ],
             ],
@@ -1254,7 +1309,7 @@ final class EventTest extends TestCase
             'materials' => [
                 array_replace($originalData['materials'][0], [
                     'id' => 24,
-                    'event_id' => 11,
+                    'event_id' => 12,
                     'name' => 'Console Yamaha CL3',
                     'reference' => 'CL3',
                     'degressive_rate' => '1.00',
@@ -1271,7 +1326,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][1], [
                     'id' => 25,
-                    'event_id' => 11,
+                    'event_id' => 12,
                     'name' => 'Processeur DBX PA2',
                     'reference' => 'DBXPA2',
                     'degressive_rate' => '3.00',
@@ -1288,7 +1343,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][2], [
                     'id' => 26,
-                    'event_id' => 11,
+                    'event_id' => 12,
                     'name' => 'Showtec SDS-6',
                     'reference' => 'SDS-6-01',
                     'degressive_rate' => '2.50',
@@ -1327,7 +1382,7 @@ final class EventTest extends TestCase
         ]);
 
         $expected = array_replace($originalData, [
-            'id' => 12,
+            'id' => 13,
             'mobilization_start_date' => '2021-08-06 00:00:00',
             'mobilization_end_date' => '2021-08-07 00:00:00',
             'operation_start_date' => '2021-08-06 00:00:00',
@@ -1335,7 +1390,9 @@ final class EventTest extends TestCase
             'operation_is_full_days' => true,
             'is_confirmed' => false,
             'is_archived' => false,
+            'is_editable' => true,
             'total_without_global_discount' => '341.45',
+            'global_discount_base' => '341.45',
             'global_discount_rate' => '0.0000',
             'global_discount_breakdown' => [],
             'total_global_discount' => '0.00',
@@ -1345,6 +1402,10 @@ final class EventTest extends TestCase
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '341.45',
+                    'breakdown' => [
+                        'service' => ['base' => '341.45', 'total' => '68.29'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '68.29',
                 ],
             ],
@@ -1359,7 +1420,7 @@ final class EventTest extends TestCase
             'materials' => [
                 array_replace($originalData['materials'][0], [
                     'id' => 27,
-                    'event_id' => 12,
+                    'event_id' => 13,
                     'name' => 'Console Yamaha CL3',
                     'reference' => 'CL3',
                     'unit_price' => '300.00',
@@ -1377,7 +1438,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][1], [
                     'id' => 28,
-                    'event_id' => 12,
+                    'event_id' => 13,
                     'name' => 'Processeur DBX PA2',
                     'reference' => 'DBXPA2',
                     'degressive_rate' => '1.00',
@@ -1394,7 +1455,7 @@ final class EventTest extends TestCase
                 ]),
                 array_replace($originalData['materials'][2], [
                     'id' => 29,
-                    'event_id' => 12,
+                    'event_id' => 13,
                     'name' => 'Showtec SDS-6',
                     'reference' => 'SDS-6-01',
                     'degressive_rate' => '1.00',

@@ -94,6 +94,7 @@ const BeneficiaryViewBorrowings = defineComponent({
             const formatter = bookingFormatterFactory(__, now, {
                 showEventLocation: calendarSettings.event?.showLocation ?? true,
                 showEventBorrower: calendarSettings.event?.showBorrower ?? false,
+                keepColorWhenPast: calendarSettings.keepColorWhenPast ?? false,
             });
 
             return bookings.map((lazy: LazyBooking): TimelineItem => {

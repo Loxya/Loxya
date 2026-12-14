@@ -6,6 +6,7 @@ namespace Loxya\Models;
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Traits\Serializer;
@@ -19,22 +20,19 @@ use Loxya\Support\Validation\Validator as V;
  * @property string $start_time
  * @property string $end_time
  */
+#[Table('opening_hours', timestamps: false)]
 final class OpeningHour extends BaseModel implements Serializable
 {
     use Serializer;
-
-    public $timestamps = false;
-
-    protected $table = 'opening_hours';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'weekday' => V::custom([$this, 'checkWeekDay']),
-            'start_time' => V::custom([$this, 'checkStartTime']),
-            'end_time' => V::custom([$this, 'checkEndTime']),
+            'weekday' => V::custom($this->checkWeekDay(...)),
+            'start_time' => V::custom($this->checkStartTime(...)),
+            'end_time' => V::custom($this->checkEndTime(...)),
         ];
     }
 
@@ -44,7 +42,7 @@ final class OpeningHour extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkWeekDay(mixed $value)
+    protected function checkWeekDay(mixed $value): mixed
     {
         return V::create()
             ->intVal()
@@ -52,7 +50,7 @@ final class OpeningHour extends BaseModel implements Serializable
             ->validate($value);
     }
 
-    public function checkStartTime(mixed $value)
+    protected function checkStartTime(mixed $value): mixed
     {
         $timeChecker = V::anyOf(V::time('H:i:s'), V::equals('24:00:00'));
         if (!$timeChecker->validate($value)) {
@@ -96,7 +94,7 @@ final class OpeningHour extends BaseModel implements Serializable
         return !$hasConflict ?: 'period-conflict-with-existing-one';
     }
 
-    public function checkEndTime(mixed $value)
+    protected function checkEndTime(mixed $value): mixed
     {
         $timeChecker = V::anyOf(V::time('H:i:s'), V::equals('24:00:00'));
         if (!$timeChecker->validate($value)) {

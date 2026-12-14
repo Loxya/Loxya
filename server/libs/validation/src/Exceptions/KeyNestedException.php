@@ -16,8 +16,8 @@ namespace Respect\Validation\Exceptions;
  */
 final class KeyNestedException extends NestedValidationException implements NonOmissibleException
 {
-    public const NOT_PRESENT = 'not_present';
-    public const INVALID = 'invalid';
+    public const string NOT_PRESENT = 'not_present';
+    public const string INVALID = 'invalid';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -30,6 +30,7 @@ final class KeyNestedException extends NestedValidationException implements NonO
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('hasReference') ? self::INVALID : self::NOT_PRESENT;

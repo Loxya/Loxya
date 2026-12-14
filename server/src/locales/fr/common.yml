@@ -21,12 +21,14 @@ inventory-for-park: "Inventaire du parc\_: «\_%s\_»"
 inventory-created-by: "Inventaire créé par %s"
 
 related-invoice: "Facture associée"
+related-credit-note: "Avoir associé"
 related-invoice-mention: "{number} ({date})"
 
 related-estimate: "Devis associé"
 related-estimate-mention: "Devis n°\_{number}"
 
 credit-note-on-invoice: "Avoir sur la facture n°\_{number}"
+invoice-on-credit-note: "Facture annulant l'avoir n°\_{number}"
 prepayment-invoice-on-estimate: "Facture d'acompte sur le devis n°\_{number}"
 
 document-draft:
@@ -70,6 +72,7 @@ previous-quantity: "Quantité précédente"
 recount-quantity: "Quantité recomptée"
 current-quantity: "Quantité actuelle"
 out-of-order-quantity: "Quantité en panne"
+available-quantity-for-period: "Quantité disponible (%s)"
 is-new: "Ajouté"
 is-lost: "Perdu"
 is-broken: "En panne"
@@ -100,6 +103,8 @@ total: "Total"
 total-vat: "Total T.V.A."
 subtotal: "Sous-total"
 subtotal-without-prepayments: "Sous-total (hors acomptes)"
+subtotal-without-deductions: "Sous-total (hors déductions)"
+other-deductions: "Autres déductions"
 prepayments-deduction: "Déduction acomptes"
 prepayments-recovery: "Reprise acomptes"
 total-excl-tax: "Total H.T."
@@ -110,6 +115,7 @@ total-credit: "Net à déduire"
 payment-informations: "Paiement"
 accepted-payment-methods: "Moyens de paiement acceptés"
 bank-details: "Coordonnées bancaires"
+bank: "Banque"
 bic: "BIC"
 account-holder: "Titulaire"
 estimate-acceptance-date: "Date d'acceptation du devis\_:"
@@ -163,6 +169,7 @@ optional: "(Optionnel)"
 date-dots: "Date\_:"
 signature: "Signature\_:"
 label: "Étiquette"
+labels: "Étiquettes"
 park-value: "Parc\_: %s"
 enable-javascript-message: "Veuillez activer JavaScript pour utiliser l'application."
 prepayment-line: "Acompte sur le devis n°\_{number}"
@@ -227,9 +234,16 @@ business-registration-id:
     generic: "N° d'entreprise\_: %s"
     "0002": "N° SIREN\_: %s"
     "0009": "N° SIRET\_: %s"
+    "0229": "N° TAHITI\_: %s"
+    "0228": "N° RIDET\_: %s"
     "0208": "N° d'entreprise\_: %s"
     "0183": "N° IDE\_: %s"
     "CD:RCCM": "N° RCCM\_: %s"
+
+# - Voir le enum `AssociationIdentifierScheme`
+association-identifier:
+    generic: "N° d'association\_: %s"
+    "FR:RNA": "N° RNA\_: %s"
 
 business-registration-id-full:
     generic: "Enregistré à %s / n° %s"
@@ -268,3 +282,55 @@ payment-method:
     card: Carte bancaire
     cheque: Chèque
     transfer: Virement bancaire
+
+reporting-reasons:
+    VAT_RATE_INCORRECT: Un taux de T.V.A. est erroné.
+    TOTAL_AMOUNT_INCORRECT: Le montant total est erroné.
+    CALCULATION_ERROR: Le document comporte une erreur de calcul.
+    LEGAL_INFORMATION_MISSING: Une mention légale obligatoire est manquante.
+    INCORRECT_RECIPIENT: Le document n'est pas adressé au bon destinataire.
+    EINVOICING_ADDRESS_INCORRECT: L'adresse de facturation électronique est erronée.
+    UNKNOWN_TRANSACTION: Le client ne reconnaît pas l'opération facturée.
+    PO_REFERENCE_INCORRECT_OR_MISSING: Le numéro de commande est erroné ou manquant.
+    CONTRACT_REFERENCE_MISSING: Référence de contrat manquante, alors qu'elle est nécessaire au traitement.
+    DUPLICATE_INVOICE: Le document a déjà été émis ou reçu.
+    DOUBLE_INVOICING: L'opération a déjà été facturée.
+    CONTRACT_TERMINATED: Le contrat est terminé.
+    UNKNOWN_ISSUER: Le client a indiqué ne pas vous connaître.
+    FINANCE_TERMS_INCORRECT: Les conditions financières sont erronées.
+    PRICES_INCORRECT: Les prix sont erronés.
+    SIRET_INCORRECT_OR_MISSING: Le numéro SIRET du client est erroné ou manquant.
+    ROUTING_CODE_INCORRECT: Le code de routage du client est erroné ou manquant.
+    REFERENCE_INCORRECT: Une référence est incorrecte.
+    UNIT_PRICE_INCORRECT: Un prix unitaire est erroné.
+    DISCOUNT_INCORRECT: Une remise est erronée.
+    QUANTITY_INCORRECT: Une quantité facturée est erronée.
+    ITEM_INCORRECT: Un article facturé est erroné.
+    ITEM_QUALITY_INSUFFICIENT: Un article livré est défectueux.
+    DELIVERY_ISSUE: La livraison est incomplète ou non conforme.
+    PAYMENT_TERMS_INCORRECT: Les conditions de paiement sont erronées.
+    BANK_DETAILS_INCORRECT: Les coordonnées bancaires sont erronées.
+    OTHER: Autre raison non motivée.
+    MISSING_DOCUMENTS: Un justificatif est manquant ou insuffisant.
+    VALIDATION_FAILURE: Certaines informations du document sont invalides.
+    INVALID_SIGNATURE: La signature électronique du document n'est pas valide.
+    ROUTING_FAILURE: Le document n'a pas pu être acheminé jusqu'au client.
+    DUPLICATED_INVOICE: Un document portant le même numéro a déjà été transmis cette année.
+    SENDING_FAILURE: L'envoi du document a échoué.
+    B2G_CHECKS_FAILURE: Les règles propres à la facturation du secteur public ne sont pas respectées.
+    ATTACHMENT_REFERENCE_ERROR: Une pièce jointe est mal référencée.
+    ATTACHMENT_ASSOCIATION_ERROR: Une pièce jointe n'a pas pu être rattachée au document.
+    EMPTY_FILE: Le fichier transmis est vide.
+    INVALID_FILE_TYPE: Le format du fichier transmis n'est pas accepté.
+    SYNTAX_ERROR: Le fichier transmis n'a pas pu être lu.
+    ATTACHMENT_SIZE_EXCEEDED: Une pièce jointe est trop volumineuse.
+    INVALID_ATTACHMENT_NAME: Le nom d'une pièce jointe contient des caractères interdits.
+    EMPTY_ATTACHMENT: Une pièce jointe est vide.
+    INVALID_ATTACHMENT_EXTENSION: Le format d'une pièce jointe n'est pas accepté.
+    FILE_SIZE_EXCEEDED: Le fichier transmis est trop volumineux.
+    ANTIVIRUS_FAILURE: Le fichier transmis a été bloqué par le contrôle anti-virus.
+    CORRECTION_REJECTED: La correction de la déclaration n'a pas pu être appliquée.
+    "@UNHANDLED_REASON": "Raison non reconnue ({code})."
+    NON_TRANSMISE: >-
+        Le client n'a pas d'adresse de facturation électronique active,
+        le document ne lui a pas été remis.

@@ -4,6 +4,15 @@ import Icon from '@/themes/default/components/Icon';
 
 import type { PropType } from 'vue';
 
+/** Origine d'un changement de valeur du champ de quantité. */
+export enum QuantityChangeSource {
+    /** Saisie clavier directe dans le champ texte. */
+    INPUT = 'input',
+
+    /** Action sur les boutons d'incrément / décrément. */
+    BUTTON = 'button',
+}
+
 type Props = {
     /** La valeur actuelle du champ de quantité. */
     value: number,
@@ -24,9 +33,19 @@ type Props = {
     inline?: boolean,
 
     /**
-     * Fonction appelée lorsque la valeur du champ change.
+     * Fonction appelée immédiatement lorsque la valeur du
+     * champ change suite à une action utilisateur.
      *
-     * @param newValue - La nouvelle valeur du bloc-note.
+     * @param newValue - La nouvelle valeur du champ.
+     * @param source - L'origine du changement (saisie clavier ou bouton +/-).
+     */
+    onInput?(newValue: number, source: QuantityChangeSource): void,
+
+    /**
+     * Fonction appelée lorsque la valeur du champ a changé,
+     * lorsque le champ perd le focus.
+     *
+     * @param newValue - La nouvelle valeur du champ.
      */
     onChange?(newValue: number): void,
 };
@@ -51,12 +70,17 @@ const InputQuantity = defineComponent({
             default: false,
         },
         // eslint-disable-next-line vue/no-unused-properties
+        onInput: {
+            type: Function as PropType<Props['onInput']>,
+            default: undefined,
+        },
+        // eslint-disable-next-line vue/no-unused-properties
         onChange: {
             type: Function as PropType<Props['onChange']>,
             default: undefined,
         },
     },
-    emits: ['change'],
+    emits: ['change', 'input'],
     computed: {
         min(): number {
             return typeof this.limit === 'object'
@@ -77,22 +101,35 @@ const InputQuantity = defineComponent({
         // -
         // ------------------------------------------------------
 
-        handleInputChange(e: InputEvent) {
+        handleInputInput(e: InputEvent) {
             let value = Number.parseInt((e.target! as HTMLInputElement).value, 10);
-
             if ((!value && value !== 0) || Number.isNaN(value) || !Number.isFinite(value)) {
                 value = this.min;
             }
-
             if (value < this.min) {
                 value = this.min;
             }
-
             if (undefined !== this.max && value > this.max) {
                 value = this.max!;
             }
+            this.$emit('input', value, QuantityChangeSource.INPUT);
+        },
 
+        handleInputChange(e: InputEvent) {
+            let value = Number.parseInt((e.target! as HTMLInputElement).value, 10);
+            if ((!value && value !== 0) || Number.isNaN(value) || !Number.isFinite(value)) {
+                value = this.min;
+            }
+            if (value < this.min) {
+                value = this.min;
+            }
+            if (undefined !== this.max && value > this.max) {
+                value = this.max!;
+            }
             this.$emit('change', value);
+
+            // - On force la resynchronisation du champ.
+            this.$forceUpdate();
         },
 
         handleDecrement() {
@@ -100,6 +137,7 @@ const InputQuantity = defineComponent({
             if (value < this.min) {
                 return;
             }
+            this.$emit('input', value, QuantityChangeSource.BUTTON);
             this.$emit('change', value);
         },
 
@@ -108,6 +146,7 @@ const InputQuantity = defineComponent({
             if (undefined !== this.max && value > this.max) {
                 return;
             }
+            this.$emit('input', value, QuantityChangeSource.BUTTON);
             this.$emit('change', value);
         },
     },
@@ -119,6 +158,7 @@ const InputQuantity = defineComponent({
             value,
             handleDecrement,
             handleIncrement,
+            handleInputInput,
             handleInputChange,
         } = this;
 
@@ -144,7 +184,8 @@ const InputQuantity = defineComponent({
                     min={min}
                     max={max}
                     value={value}
-                    onInput={handleInputChange}
+                    onInput={handleInputInput}
+                    onChange={handleInputChange}
                     onFocus={(e: FocusEvent) => {
                         (e.target as HTMLInputElement).select();
                     }}

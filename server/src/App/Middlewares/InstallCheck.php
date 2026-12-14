@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Middlewares;
 
 use Loxya\Errors\Exception\HttpServiceUnavailableException;
+use Loxya\Http\Request;
 use Loxya\Services\View;
 use Loxya\Support\Install;
 use Psr\Http\Message\ResponseFactoryInterface;
@@ -25,7 +26,7 @@ final class InstallCheck implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandler $handler): ResponseInterface
     {
-        if (!($request instanceof \Loxya\Http\Request)) {
+        if (!($request instanceof Request)) {
             throw new \InvalidArgumentException('Not a Loxya request.');
         }
 

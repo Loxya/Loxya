@@ -29,16 +29,24 @@ enum BillingFormat: int
      * facturation électronique (FacturX / UBL).
      *
      * Les taxes à prix fixe ne sont plus supportées par ce format.
+     *
+     * Les motifs d'exemption de T.V.A. partageant un même régime
+     * sont regroupés sur une seule ligne de taxe.
      */
     case V3 = 3;
 
     /**
+     * Identique au format V3, mais chaque motif d'exemption de
+     * T.V.A. dispose de sa propre ligne de taxe (ventilation),
+     * au lieu d'être regroupé par régime.
+     */
+    case V4 = 4;
+
+    /**
      * Permet de récupérer la version en vigueur.
-     *
-     * @return self
      */
     public static function current(): self
     {
-        return self::V3;
+        return self::V4;
     }
 }

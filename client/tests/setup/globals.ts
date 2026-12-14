@@ -1,11 +1,14 @@
 import {
+    WeightUnit,
     BillingMode,
     ReturnPolicy,
-    WeightUnit,
+    InvoiceTransmissionMode,
 } from '@/globals/config/@enums';
 
 global.__SERVER_CONFIG__ = {
     baseUrl: 'http://loxya.test',
+    hasMonitoring: false,
+    hasSubscription: true,
     isSslEnabled: false,
     version: '__DEV__',
     mainCountry: 'FR',
@@ -17,9 +20,11 @@ global.__SERVER_CONFIG__ = {
     },
     features: {
         technicians: true,
+        eInvoicing: true,
     },
     organization: {
         name: 'Testing corp.',
+        isAuthenticated: true,
         isVatExempted: false,
         vatExemptionCode: null,
         vatExemptionReason: null,
@@ -30,6 +35,7 @@ global.__SERVER_CONFIG__ = {
     },
     invoices: {
         paymentTermDays: 15,
+        transmissionMode: InvoiceTransmissionMode.AUTO,
     },
     defaultPaginationLimit: 100,
     maxConcurrentFetches: 2,

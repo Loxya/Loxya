@@ -6,11 +6,13 @@ namespace Loxya\Controllers;
 use DI\Container;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Loxya\Config\Config;
+use Loxya\Config\Enums\Feature;
 use Loxya\Http\Request;
 use Loxya\Models\Event;
 use Loxya\Models\Material;
 use Loxya\Services\Auth;
 use Loxya\Services\I18n;
+use Loxya\Services\Monitoring;
 use Loxya\Services\View;
 use Odan\Session\FlashInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -27,12 +29,15 @@ final class EntryController extends BaseController
 
     private Auth $auth;
 
+    private Monitoring $monitoring;
+
     public function __construct(
         Container $container,
         I18n $i18n,
         View $view,
         FlashInterface $flash,
         Auth $auth,
+        Monitoring $monitoring,
     ) {
         parent::__construct($container);
 
@@ -40,6 +45,7 @@ final class EntryController extends BaseController
         $this->flash = $flash;
         $this->i18n = $i18n;
         $this->auth = $auth;
+        $this->monitoring = $monitoring;
     }
 
     public function default(Request $request, Response $response): ResponseInterface
@@ -58,8 +64,8 @@ final class EntryController extends BaseController
         }
 
         $lastUpdate = max([
-            Material::orderBy('updated_at', 'DESC')->first()?->updated_at,
-            Event::orderBy('updated_at', 'DESC')->first()?->updated_at,
+            Material::orderBy('updated_at', \SortDirection::Descending)->first()?->updated_at,
+            Event::orderBy('updated_at', \SortDirection::Descending)->first()?->updated_at,
         ]);
 
         return $response->withJson(['last_update' => $lastUpdate?->format('Y-m-d H:i:s')], StatusCode::STATUS_OK);
@@ -78,10 +84,13 @@ final class EntryController extends BaseController
         return [
             'baseUrl' => Config::getBaseUrl(),
             'isSslEnabled' => Config::isSslEnabled(),
+            'hasSubscription' => Config::hasSubscription(),
             'mainCountry' => $rawConfig['mainCountry'],
+            'hasMonitoring' => $this->monitoring->isEnabled(),
             'version' => Config::getVersion(),
             'features' => [
-                'technicians' => $rawConfig['features']['technicians'],
+                'technicians' => isFeatureEnabled(Feature::TECHNICIANS),
+                'eInvoicing' => isFeatureEnabled(Feature::EINVOICING),
             ],
             'auth' => [
                 'cookie' => $rawConfig['auth']['cookie'],
@@ -89,6 +98,7 @@ final class EntryController extends BaseController
             ],
             'organization' => [
                 'name' => $rawConfig['organization']['name'],
+                'isAuthenticated' => Config::isOrganizationIdentityVerified(),
                 'isVatExempted' => $rawConfig['organization']['isVatExempted'],
                 'vatExemptionCode' => $rawConfig['organization']['vatExemptionCode'],
                 'vatExemptionReason' => $rawConfig['organization']['vatExemptionReason'],
@@ -106,6 +116,7 @@ final class EntryController extends BaseController
             ],
             'invoices' => [
                 'paymentTermDays' => $rawConfig['invoices']['paymentTermDays'],
+                'transmissionMode' => $rawConfig['invoices']['transmissionMode']->value,
             ],
             'maxFileUploadSize' => $rawConfig['maxFileUploadSize'],
             'allowedFileTypes' => Config::ALLOWED_FILE_TYPES,
@@ -124,7 +135,7 @@ final class EntryController extends BaseController
         $messages = [];
         $rawMessageTypes = $this->flash->all();
         foreach ($rawMessageTypes as $type => $rawMessages) {
-            foreach ($rawMessages as $rawMessage) {
+            foreach ((array) $rawMessages as $rawMessage) {
                 $message = $this->i18n->translate(sprintf('flash.%s', $rawMessage));
                 $messages[] = compact('type', 'message');
             }

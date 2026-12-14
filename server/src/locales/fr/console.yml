@@ -18,6 +18,10 @@ commands:
         change-wizard-language:
             "Préférez-vous utiliser le français avec cet assistant ?"
 
+        has-subscription:
+            label: "Disposez-vous d'un abonnement Loxya Cloud\_?"
+            hint: "Augmentez les capacités de Loxya avec Loxya Cloud, voir https://loxya.cloud"
+
         database-updated-continue:
             "La base de données va être mise à jour, appuyez sur entrée pour continuer ..."
 
@@ -36,6 +40,7 @@ commands:
 
         statuses:
             settings-saved: Configuration enregistrée.
+            checking-cloud-credentials: Vérification des identifiants Loxya Cloud ...
             updating-database: Mise à jour de la base de données en cours ...
             database-updated: Base de données mise à jour.
             installation-completed: "Installation terminée, accédez à votre application via :"
@@ -54,6 +59,24 @@ commands:
                 label: Pays d'utilisation principal
                 hint: |-
                     Cette information permet d'adapter Loxya à votre zone géographique.
+
+            cloud:
+                key:
+                    label: Votre clé Loxya Cloud
+                    hint: |-
+                        Elle vous a été communiquée au moment de votre souscription.
+                secret:
+                    label: Votre clé secrète Loxya Cloud liée
+                    hint: |-
+                        Elle vous a été communiquée au moment de votre souscription.
+                    update:
+                        placeholder: "- Clé secrète actuelle -"
+                        hint: Laissez vide pour conserver la clé secrète actuelle.
+                errors:
+                    bad-credentials:
+                        Ces clés ont été refusées, veuillez les vérifier.
+                    unreachable:
+                        Impossible de joindre Loxya Cloud pour vérifier les clés, veuillez réessayer.
 
             jwt-secret:
                 label: Jeton de sécurité
@@ -147,6 +170,8 @@ commands:
                     CH: "Numéro IDE"
                     CA: "Numéro d'entreprise"
                     CD: "Numéro RCCM"
+                    PF: "Numéro TAHITI"
+                    NC: "Numéro RIDET"
                 trade-registry-city:
                     label: Ville du registre du commerce de l'organisation
                     hint: |-
@@ -265,6 +290,10 @@ commands:
                             details:
                                 iban: "IBAN du compte bancaire"
                                 bic: "BIC / SWIFT"
+                                bank:
+                                    label: "Nom de la banque"
+                                    hint: |-
+                                        Optionnel. Sans nom de banque, le BIC sera affiché seul.
                                 holder:
                                     label: "Nom du titulaire du compte"
                                     hint: |-

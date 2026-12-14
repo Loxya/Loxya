@@ -15,25 +15,17 @@ use function Sabre\Xml\Deserializer\keyValue;
  */
 class OrderLineReference implements XmlSerializable, XmlDeserializable
 {
-    private $lineId;
+    private ?string $lineId = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getLineId(): ?string
     {
         return $this->lineId;
     }
 
-    /**
-     * @param string $lineId
-     *
-     * @return static
-     */
-    public function setLineId(?string $lineId)
+    public function setLineId(?string $lineId): static
     {
         $this->lineId = $lineId;
         return $this;
@@ -42,17 +34,18 @@ class OrderLineReference implements XmlSerializable, XmlDeserializable
     /**
      * The validate function that is called during xml writing to valid the data of the object.
      *
-     * @return void
-     *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->lineId === null) {
             throw new InvalidArgumentException('Missing OrderLineReference LineID');
         }
     }
 
+    /**
+     * The xmlSerialize method is called during xml writing.
+     */
     public function xmlSerialize(Writer $writer): void
     {
         $this->validate();
@@ -64,12 +57,8 @@ class OrderLineReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

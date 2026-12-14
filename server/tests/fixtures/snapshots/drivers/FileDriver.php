@@ -25,7 +25,7 @@ class FileDriver implements Driver
         return $this->extension;
     }
 
-    public function match($expected, $actual)
+    public function match($expected, $actual): void
     {
         // - Pour les PDFs, vu les différences de génération sur le CI,
         //   on vérifie uniquement que la sortie est non vide.

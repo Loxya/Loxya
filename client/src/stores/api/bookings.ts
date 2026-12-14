@@ -12,9 +12,9 @@ import {
 } from './events';
 
 import type { Raw } from 'vue';
-import type Decimal from 'decimal.js';
-import type Period from '@/utils/period';
 import type { ZodRawShape } from 'zod';
+import type Period from '@/utils/period';
+import type Decimal from '@/utils/decimal';
 import type { Tax } from '@/stores/api/taxes';
 import type TaxRegime from '@/utils/invoicing/tax-regime';
 import type VatExemptionCode from '@/utils/invoicing/vat-exemption-code';
@@ -72,6 +72,7 @@ export const BookingExcerptSchema = (() => z.strictObject({
     technicians: z.lazy(() => EventTechnicianSchema.array()),
     is_confirmed: z.boolean(),
     is_archived: z.boolean(),
+    is_editable: z.boolean(),
     is_departure_inventory_done: z.boolean(),
     is_return_inventory_done: z.boolean(),
     return_inventory_datetime: z.datetime().nullable(),
@@ -103,6 +104,7 @@ export const createBookingSummarySchema = <T extends ZodRawShape>(augmentation: 
     is_confirmed: z.boolean(),
     is_billable: z.boolean(),
     is_archived: z.boolean(),
+    is_editable: z.boolean(),
     is_departure_inventory_done: z.boolean(),
     is_return_inventory_done: z.boolean(),
     return_inventory_datetime: z.datetime().nullable(),

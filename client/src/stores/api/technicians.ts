@@ -59,8 +59,14 @@ export const TechnicianSchema = z.strictObject({
 
 export const TechnicianDetailsSchema = TechnicianSchema;
 
-export const TechnicianWithEventsSchema = TechnicianSchema.extend({
+export const TechnicianWithAssignmentsSchema = TechnicianSchema.extend({
     events: TechnicianEventSchema.array(),
+});
+
+export const TechnicianSummarySchema = z.strictObject({
+    id: z.number(),
+    full_name: z.string(),
+    email: z.email().nullable(),
 });
 
 // ------------------------------------------------------
@@ -71,10 +77,12 @@ export const TechnicianWithEventsSchema = TechnicianSchema.extend({
 
 export type Technician = SchemaInfer<typeof TechnicianSchema>;
 
+export type TechnicianSummary = SchemaInfer<typeof TechnicianSummarySchema>;
+
 export type TechnicianDetails = SchemaInfer<typeof TechnicianDetailsSchema>;
 
 export type TechnicianEvent = SchemaInfer<typeof TechnicianEventSchema>;
-export type TechnicianWithEvents = SchemaInfer<typeof TechnicianWithEventsSchema>;
+export type TechnicianWithAssignments = SchemaInfer<typeof TechnicianWithAssignmentsSchema>;
 
 //
 // - Edition
@@ -134,27 +142,25 @@ type GetAllWithAssignmentsPaginatedParams = (
 // ------------------------------------------------------
 
 const all = async ({ availabilityPeriod, ...otherParams }: GetAllParams = {}): Promise<PaginatedData<Technician[]>> => {
-    const params: Record<string, unknown> = Object.assign(otherParams, {
-        ...availabilityPeriod?.toQueryParams('availabilityPeriod'),
-    });
+    const params: Record<string, unknown> = { ...otherParams, ...availabilityPeriod?.toQueryParams('availabilityPeriod') };
     const response = await requester.get('/technicians', { params });
     return withPaginationEnvelope(TechnicianSchema).parse(response);
 };
 
-const allWhileEvent = async (eventId: Event['id'], params?: GetAllWhileEventParams): Promise<TechnicianWithEvents[]> => {
+const allWhileEvent = async (eventId: Event['id'], params?: GetAllWhileEventParams): Promise<TechnicianWithAssignments[]> => {
     const response = await requester.get(`/technicians/while-event/${eventId}`, { params });
-    return TechnicianWithEventsSchema.array().parse(response);
+    return TechnicianWithAssignmentsSchema.array().parse(response);
 };
 
-async function allWithAssignments(params: GetAllWithAssignmentsParams): Promise<TechnicianWithEvents[]>;
-async function allWithAssignments(params: GetAllWithAssignmentsPaginatedParams): Promise<PaginatedData<TechnicianWithEvents[]>>;
+async function allWithAssignments(params: GetAllWithAssignmentsParams): Promise<TechnicianWithAssignments[]>;
+async function allWithAssignments(params: GetAllWithAssignmentsPaginatedParams): Promise<PaginatedData<TechnicianWithAssignments[]>>;
 async function allWithAssignments({ period, ...params }: GetAllWithAssignmentsParams | GetAllWithAssignmentsPaginatedParams): Promise<unknown> {
     const normalizedParams = { paginated: true, ...params, ...period?.toQueryParams('period') };
     const response = await requester.get('/technicians/with-assignments', { params: normalizedParams });
 
     return normalizedParams.paginated
-        ? withPaginationEnvelope(TechnicianWithEventsSchema).parse(response)
-        : TechnicianWithEventsSchema.array().parse(response);
+        ? withPaginationEnvelope(TechnicianWithAssignmentsSchema).parse(response)
+        : TechnicianWithAssignmentsSchema.array().parse(response);
 }
 
 const one = async (id: Technician['id']): Promise<TechnicianDetails> => {

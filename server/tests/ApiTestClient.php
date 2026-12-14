@@ -40,7 +40,7 @@ final class ApiTestClient
         $this->app = $app;
     }
 
-    public function __call($method, $arguments): Body
+    public function __call(string $method, array $arguments): Body
     {
         $rawUri = array_shift($arguments);
         Assert::string($rawUri, 'Endpoint URI should be specified.');
@@ -113,7 +113,7 @@ final class ApiTestClient
         return is_array($response) ? $response : null;
     }
 
-    public function getResponseAsDotArray(): ?DotArray
+    public function getResponseAsDotArray(): DotArray
     {
         return new DotArray($this->getResponseAsArray());
     }

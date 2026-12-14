@@ -1,0 +1,82 @@
+title-create: Nouvelle société
+title-edit: "Modifier la société «\_{name}\_»"
+saved: Société sauvegardée.
+
+#
+# - Formulaire
+#
+
+is-public-entity: "Entité publique\_?"
+is-association: "Association\_?"
+is-unregistered: "Non immatriculée\_?"
+is-vat-exempted:
+    default: "Non assujetti\_?"
+    standalone: "Non assujetti à la T.V.A.\_?"
+service-code: Code de service
+
+reporting-notice:
+    foreign:
+        in-ue:
+            "Cette société étant établie dans un autre pays de l'Union européenne, ses factures
+            ne pourront pas lui être transmises par voie électronique. Comme pour les
+            particuliers, leur envoi restera à votre charge."
+        default:
+            "Cette société étant établie dans un autre pays, ses factures ne pourront pas lui
+            être transmises par voie électronique. Comme pour les particuliers, leur envoi
+            restera à votre charge."
+    unregistered:
+        domestic:
+            default:
+                "Cette société étant marquée comme non immatriculée, ses factures ne pourront
+                pas lui être transmises par voie électronique. Comme pour les particuliers,
+                leur envoi restera à votre charge."
+            with-reporting:
+                "Cette société étant marquée comme non immatriculée, ses factures ne pourront
+                pas lui être transmises par voie électronique. Comme pour les particuliers,
+                leur envoi restera à votre charge.\n\n
+                Les données de ces factures, ainsi que celles des encaissements correspondants,
+                resteront en revanche déclarées à l'administration."
+        foreign:
+            in-ue:
+                "Cette société étant établie dans un autre pays de l'Union européenne, ses
+                factures ne pourront pas lui être transmises par voie électronique. Comme pour
+                les particuliers, leur envoi restera à votre charge.\n\n
+                De plus, cette société étant marquée comme non immatriculée, les opérations la
+                concernant seront déclarées à l'administration comme des ventes à un client non
+                assujetti, et non comme des échanges entre entreprises."
+            default:
+                "Cette société étant établie dans un autre pays, ses factures ne pourront pas
+                lui être transmises par voie électronique. Comme pour les particuliers, leur
+                envoi restera à votre charge.\n\n
+                De plus, cette société étant marquée comme non immatriculée, les opérations la
+                concernant seront déclarées à l'administration comme des ventes à un client non
+                assujetti, et non comme des échanges entre entreprises."
+    vat-exempted:
+        foreign:
+            in-ue:
+                "Cette société étant établie dans un autre pays de l'Union européenne, ses factures
+                ne pourront pas lui être transmises par voie électronique. Comme pour les
+                particuliers, leur envoi restera à votre charge.\n\n
+                De plus, cette société étant marquée comme non assujettie à la T.V.A., les
+                opérations la concernant seront déclarées à l'administration comme des ventes à un
+                client non assujetti, et non comme des échanges entre entreprises."
+            default:
+                "Cette société étant établie dans un autre pays de votre zone de T.V.A., ses
+                factures ne pourront pas lui être transmises par voie électronique. Comme pour les
+                particuliers, leur envoi restera à votre charge.\n\n
+                De plus, cette société étant marquée comme non assujettie à la T.V.A., les
+                opérations la concernant seront déclarées à l'administration comme des ventes à un
+                client non assujetti, et non comme des échanges entre entreprises."
+
+invoice-routing-identifier-customize:
+    label: "Personnaliser l'identifiant e-facturation\_?"
+    help: >-
+        Par défaut, l'identifiant de routage e-facturation est déduit automatiquement de
+        l'identifiant de société. Si le client vous a communiqué un identifiant spécifique
+        (ex. avec un suffixe de routage), vous pouvez le renseigner ici.
+
+invoice-routing-identifier:
+    label: Identifiant de routage e-facturation
+    help: |-
+        Identifiant utilisé pour acheminer les factures électroniques vers le bon destinataire.
+        Vous pouvez obtenir cette information directement auprès du client.

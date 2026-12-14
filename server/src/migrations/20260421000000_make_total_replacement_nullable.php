@@ -27,7 +27,7 @@ final class MakeTotalReplacementNullable extends AbstractMigration
         foreach (['estimates', 'invoices'] as $tableName) {
             // - On met à `0` les valeurs `null` avant de rendre la colonne non-nullable.
             $this->getUpdateBuilder()
-                ->update(sprintf('%s%s', $prefix, $tableName))
+                ->update($prefix . $tableName)
                 ->set('total_replacement', 0)
                 ->where(['total_replacement IS' => null])
                 ->execute();

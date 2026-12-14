@@ -20,14 +20,12 @@ use function is_scalar;
  */
 abstract class AbstractRelated extends AbstractRule
 {
-    /** @var bool */
-    private $mandatory = true;
+    private bool $mandatory;
 
     /** @var mixed */
     private $reference;
 
-    /** @var Validatable|null */
-    private $rule;
+    private ?Validatable $rule;
 
     /**
      * @param mixed $input
@@ -70,6 +68,7 @@ abstract class AbstractRelated extends AbstractRule
         return $this->mandatory;
     }
 
+    #[\Override]
     public function setName(string $name): Validatable
     {
         parent::setName($name);
@@ -84,6 +83,7 @@ abstract class AbstractRelated extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $hasReference = $this->hasReference($input);
@@ -109,6 +109,7 @@ abstract class AbstractRelated extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         $hasReference = $this->hasReference($input);

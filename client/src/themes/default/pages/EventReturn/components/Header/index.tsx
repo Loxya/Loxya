@@ -1,12 +1,12 @@
 import './index.scss';
+import { defineComponent } from 'vue';
 import Day, { DayReadableFormat } from '@/utils/day';
 import { DateTimeReadableFormat } from '@/utils/datetime';
-import { defineComponent } from 'vue';
 import MultiSwitch from '@/themes/default/components/MultiSwitch';
 import { DisplayGroup } from '../Inventory';
 
-import type DateTime from '@/utils/datetime';
 import type { PropType } from 'vue';
+import type DateTime from '@/utils/datetime';
 import type { EventDetails } from '@/stores/api/events';
 import type { Beneficiary } from '@/stores/api/beneficiaries';
 
@@ -56,10 +56,6 @@ const EventReturnHeader = defineComponent({
     },
     emits: ['displayGroupChange'],
     computed: {
-        // hasMultipleParks(): boolean {
-        //     return this.$store.state.parks.list.length > 1;
-        // },
-
         endDate(): DateTime | Day {
             // NOTE: On utilise la date de fin d'événement pour la date de
             //       fin prévue (et non la date de fin de mobilisation).
@@ -73,9 +69,6 @@ const EventReturnHeader = defineComponent({
                 ? ([...event.beneficiaries].shift() ?? null)
                 : null;
         },
-    },
-    created() {
-        // this.$store.dispatch('parks/fetch');
     },
     methods: {
         // ------------------------------------------------------
@@ -113,7 +106,6 @@ const EventReturnHeader = defineComponent({
             mainBeneficiary,
             displayGroup,
             showDisplayGroupSelector,
-            // hasMultipleParks,
             handleDisplayGroupChange,
         } = this;
 
@@ -164,7 +156,6 @@ const EventReturnHeader = defineComponent({
                             <MultiSwitch
                                 options={[
                                     { value: DisplayGroup.CATEGORIES, label: __('global.categories') },
-                                    // { value: DisplayGroup.PARKS, label: __('global.parks'), isDisplayed: hasMultipleParks },
                                     { value: DisplayGroup.NONE, label: __('global.not-grouped') },
                                 ]}
                                 value={displayGroup}

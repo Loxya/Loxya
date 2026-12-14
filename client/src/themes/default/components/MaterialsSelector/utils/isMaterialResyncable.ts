@@ -4,7 +4,7 @@ import type { UnsyncedDataValue } from './getUnsyncedData';
 import type { SourceMaterial } from '../_types';
 
 const isMaterialResyncable = (material: SourceMaterial, withBilling: boolean): boolean => {
-    if (material.is_deleted) {
+    if (material.is_trashed) {
         return false;
     }
 

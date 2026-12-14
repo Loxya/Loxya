@@ -20,7 +20,6 @@ enum UblSpecification: string
      */
     public function supportsMultipleNotes(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::EXTENDED_CTC_FR => true,
             self::PEPPOL_BIS_BILLING_3 => false,
@@ -34,7 +33,22 @@ enum UblSpecification: string
      */
     public function supportsLineExemptionReason(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
+        return match ($this) {
+            self::EXTENDED_CTC_FR => true,
+            self::PEPPOL_BIS_BILLING_3 => false,
+        };
+    }
+
+    /**
+     * Le profil autorise-t-il le code de type propre
+     * à l'avoir d'une facture d'acompte ?
+     *
+     * @return bool `true` si le profil autorise ce code, `false` sinon.
+     */
+    public function supportsPrepaymentCreditNoteTypeCode(): bool
+    {
+        // - Peppol restreint les codes d'avoir à un sous-ensemble
+        //   dont celui de l'avoir d'acompte ne fait pas partie.
         return match ($this) {
             self::EXTENDED_CTC_FR => true,
             self::PEPPOL_BIS_BILLING_3 => false,
@@ -49,7 +63,6 @@ enum UblSpecification: string
      */
     public function supportsBillingReferenceTypeCode(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::EXTENDED_CTC_FR => true,
             self::PEPPOL_BIS_BILLING_3 => false,
@@ -64,7 +77,6 @@ enum UblSpecification: string
      */
     public function supportsLineLevelBillingReferences(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::EXTENDED_CTC_FR => true,
             self::PEPPOL_BIS_BILLING_3 => false,
@@ -79,10 +91,23 @@ enum UblSpecification: string
      */
     public function supportsMultiplePartyIdentification(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::EXTENDED_CTC_FR => true,
             self::PEPPOL_BIS_BILLING_3 => false,
+        };
+    }
+
+    /**
+     * Code de qualification (BT-123) à utiliser pour la pièce jointe
+     * contenant la version lisible (PDF) de la facture.
+     *
+     * @return string|null Le code à utiliser, ou `null` si le profil n'en prévoit pas.
+     */
+    public function getReadableAttachmentCode(): string|null
+    {
+        return match ($this) {
+            self::EXTENDED_CTC_FR => 'LISIBLE',
+            self::PEPPOL_BIS_BILLING_3 => null,
         };
     }
 }

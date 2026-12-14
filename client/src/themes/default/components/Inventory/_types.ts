@@ -5,6 +5,7 @@ import type { Material } from '@/stores/api/materials';
 import type { Category } from '@/stores/api/categories';
 import type { ParkSummary as Park } from '@/stores/api/parks';
 import type { SubCategory } from '@/stores/api/subcategories';
+import type { PropertyWithValue } from '@/stores/api/properties';
 
 /** Les différents verrous possibles pour les inventaires. */
 export enum InventoryLock {
@@ -37,6 +38,7 @@ export type AwaitedMaterial<
         category_id: Category['id'] | null,
         sub_category_id: SubCategory['id'] | null,
         tags: Tag[],
+        properties: PropertyWithValue[],
         park_id: Park['id'] | null,
         awaitedQuantity: number,
         /* eslint-enable @typescript-eslint/naming-convention */

@@ -23,7 +23,13 @@ const MaterialsSelectorListAvailability = defineComponent({
             const { material } = this;
 
             const quantityUsed: number = store.getters.getQuantity(material.id);
-            const availableQuantity = (material.available_quantity ?? 0) - quantityUsed;
+            const rawAvailableQuantity = material.available_quantity ?? 0;
+            const rawGlobalAvailableQuantity = (
+                typeof rawAvailableQuantity !== 'number'
+                    ? rawAvailableQuantity.global
+                    : rawAvailableQuantity
+            );
+            const availableQuantity = rawGlobalAvailableQuantity - quantityUsed;
             const surplus = Math.min(Math.abs(Math.min(0, availableQuantity)), quantityUsed);
 
             return { stock: Math.max(availableQuantity, 0), surplus };

@@ -63,7 +63,7 @@ const TechnicianViewDocuments = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('page.technician-view.documents.confirm-permanently-delete'),
-                confirmButtonText: __('yes-permanently-delete'),
+                action: __('yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 return;

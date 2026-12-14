@@ -32,7 +32,7 @@ type TaxEdit = Simplify<(
 )>;
 
 type Props = {
-    /** La taxe à éditer. */
+    /** La taxe à modifier. */
     tax?: Tax,
 
     /**

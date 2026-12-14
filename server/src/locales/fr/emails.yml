@@ -1,1 +1,53 @@
 password-reset: "Demande de réinitialisation de mot de passe"
+
+reporting-issues-notification:
+    - "Une facture nécessite votre attention"
+    - "Des factures nécessitent votre attention"
+
+reporting-issue:
+    titles:
+        payment-failed:
+            invoice: "Échec de déclaration d'un règlement"
+            credit-note: "Échec de déclaration d'un remboursement"
+        not-delivered:
+            invoice: "Facture non acheminée"
+            credit-note: "Avoir non acheminé"
+        rejected:
+            invoice: "Facture rejetée"
+            credit-note: "Avoir rejeté"
+        refused:
+            invoice: "Facture refusée"
+            credit-note: "Avoir refusé"
+        suspended:
+            invoice: "Facture suspendue"
+            credit-note: "Avoir suspendu"
+        partially-approved:
+            invoice: "Facture partiellement validée"
+            credit-note: "Avoir partiellement validé"
+        disputed:
+            invoice: "Facture en litige"
+            credit-note: "Avoir en litige"
+        unexpected:
+            invoice: "Facture à vérifier"
+            credit-note: "Avoir à vérifier"
+    explanations:
+        payment-failed:
+            "La déclaration d'un règlement de ce document a échoué. Contactez le
+            support Loxya pour obtenir de l'aide à ce sujet."
+        not-delivered:
+            "Ce document a bien été déclaré à l'administration, mais il n'a pas pu
+            être remis à {client}\_: c'est donc à vous de le lui transmettre."
+        rejected:
+            "Ce document a été rejeté lors de sa transmission électronique.
+            Contactez le support Loxya pour obtenir de l'aide à ce sujet."
+        refused: "Le client {client} a refusé ce document."
+        suspended:
+            "Le client {client} a suspendu le traitement de ce document, dans
+            l'attente de justificatifs complémentaires."
+        partially-approved:
+            "Le client {client} n'a validé qu'une partie de ce document\_: le reste
+            demande à être réglé avec lui."
+        disputed: "Le client {client} conteste tout ou partie de ce document."
+        unexpected:
+            "La déclaration de ce document a rencontré une anomalie. Contactez le
+            support Loxya pour obtenir de l'aide à ce sujet."

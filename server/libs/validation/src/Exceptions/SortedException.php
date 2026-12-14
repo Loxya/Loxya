@@ -15,8 +15,8 @@ use Respect\Validation\Rules\Sorted;
  */
 final class SortedException extends ValidationException
 {
-    public const ASCENDING = 'ascending';
-    public const DESCENDING = 'descending';
+    public const string ASCENDING = 'ascending';
+    public const string DESCENDING = 'descending';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -29,6 +29,7 @@ final class SortedException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('direction') === Sorted::ASCENDING ? self::ASCENDING : self::DESCENDING;

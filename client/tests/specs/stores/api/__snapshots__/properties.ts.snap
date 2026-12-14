@@ -75,7 +75,7 @@ exports[`Properties Api all() parse the returned data correctly 1`] = `
     "entities": [
       "material",
     ],
-    "id": 6,
+    "id": 8,
     "is_totalisable": true,
     "name": "Prix d'achat",
     "type": "float",
@@ -86,7 +86,7 @@ exports[`Properties Api all() parse the returned data correctly 1`] = `
     "entities": [
       "material",
     ],
-    "id": 7,
+    "id": 9,
     "name": "Lieu d'usage",
     "options": [
       "Intérieur",
@@ -181,13 +181,13 @@ exports[`Properties Api create() parse the returned data correctly (with #5) 1`]
 }
 `;
 
-exports[`Properties Api create() parse the returned data correctly (with #6) 1`] = `
+exports[`Properties Api create() parse the returned data correctly (with #8) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 6,
+  "id": 8,
   "is_totalisable": true,
   "name": "Prix d'achat",
   "type": "float",
@@ -195,13 +195,13 @@ exports[`Properties Api create() parse the returned data correctly (with #6) 1`]
 }
 `;
 
-exports[`Properties Api create() parse the returned data correctly (with #7) 1`] = `
+exports[`Properties Api create() parse the returned data correctly (with #9) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 7,
+  "id": 9,
   "name": "Lieu d'usage",
   "options": [
     "Intérieur",
@@ -295,13 +295,13 @@ exports[`Properties Api one() parse the returned data correctly (with #5) 1`] = 
 }
 `;
 
-exports[`Properties Api one() parse the returned data correctly (with #6) 1`] = `
+exports[`Properties Api one() parse the returned data correctly (with #8) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 6,
+  "id": 8,
   "is_totalisable": true,
   "name": "Prix d'achat",
   "type": "float",
@@ -309,13 +309,13 @@ exports[`Properties Api one() parse the returned data correctly (with #6) 1`] = 
 }
 `;
 
-exports[`Properties Api one() parse the returned data correctly (with #7) 1`] = `
+exports[`Properties Api one() parse the returned data correctly (with #9) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 7,
+  "id": 9,
   "name": "Lieu d'usage",
   "options": [
     "Intérieur",
@@ -409,13 +409,13 @@ exports[`Properties Api update() parse the returned data correctly (with #5) 1`]
 }
 `;
 
-exports[`Properties Api update() parse the returned data correctly (with #6) 1`] = `
+exports[`Properties Api update() parse the returned data correctly (with #8) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 6,
+  "id": 8,
   "is_totalisable": true,
   "name": "Prix d'achat",
   "type": "float",
@@ -423,13 +423,13 @@ exports[`Properties Api update() parse the returned data correctly (with #6) 1`]
 }
 `;
 
-exports[`Properties Api update() parse the returned data correctly (with #7) 1`] = `
+exports[`Properties Api update() parse the returned data correctly (with #9) 1`] = `
 {
   "categories": [],
   "entities": [
     "material",
   ],
-  "id": 7,
+  "id": 9,
   "name": "Lieu d'usage",
   "options": [
     "Intérieur",

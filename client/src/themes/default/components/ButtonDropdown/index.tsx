@@ -145,11 +145,30 @@ type Props = {
     disabled?: boolean,
 
     /**
+     * Le bouton doit-il afficher un indicateur de chargement ?
+     *
+     * Si `true` et que le bouton dispose d'une icône, celle-ci sera
+     * "remplacée" par l'indicateur de chargement. Le bouton continuera
+     * de réagir au clics lorsque `loading` est à `true`.
+     *
+     * @default false
+     */
+    loading?: boolean,
+
+    /**
      * Un tableau d'objets décrivant toutes les actions présentes dans le dropdown.
      *
      * Voir le type {@link Action} pour plus de détails.
      */
     actions: Action[],
+
+    /**
+     * Fonction appelée lors d'un clic sur le bouton principal
+     * (lorsque celui-ci n'est pas un lien).
+     *
+     * @param event - L'événement d'origine.
+     */
+    onClick?(event: MouseEvent): void,
 };
 
 type InstanceProperties = {
@@ -210,6 +229,10 @@ const ButtonDropdown = defineComponent({
             type: Boolean as PropType<Required<Props>['disabled']>,
             default: false,
         },
+        loading: {
+            type: Boolean as PropType<Required<Props>['loading']>,
+            default: false,
+        },
         actions: {
             type: Array as PropType<Props['actions']>,
             required: true,
@@ -217,7 +240,13 @@ const ButtonDropdown = defineComponent({
                 Array.isArray(values) && values.length > 0
             ),
         },
+        // eslint-disable-next-line vue/no-unused-properties
+        onClick: {
+            type: Function as PropType<Props['onClick']>,
+            default: undefined,
+        },
     },
+    emits: ['click'],
     setup(props): InstanceProperties {
         invariant(
             !props.download || !props.external,
@@ -267,11 +296,12 @@ const ButtonDropdown = defineComponent({
         // -
         // ------------------------------------------------------
 
-        handleClickMain() {
+        handleClickMain(e: MouseEvent) {
             if (this.disabled) {
                 return;
             }
             this.isOpen = false;
+            this.$emit('click', e);
         },
 
         handleToggle() {
@@ -357,6 +387,7 @@ const ButtonDropdown = defineComponent({
         const {
             isOpen,
             disabled,
+            loading,
             menuPosition,
             icon,
             type,
@@ -384,8 +415,9 @@ const ButtonDropdown = defineComponent({
                         type={type}
                         external={inheritedExternal}
                         download={download}
+                        loading={loading}
                         onClick={handleClickMain}
-                        disabled={disabled}
+                        disabled={disabled || loading}
                         class="ButtonDropdown__button__main"
                     >
                         {label}
@@ -394,7 +426,7 @@ const ButtonDropdown = defineComponent({
                         type={type}
                         onClick={handleToggle}
                         class="ButtonDropdown__button__toggle"
-                        disabled={disabled}
+                        disabled={disabled || loading}
                     >
                         <Icon name="ellipsis-h" />
                     </Button>

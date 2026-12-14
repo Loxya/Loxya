@@ -26,7 +26,7 @@ final class CreateOpeningHourTable extends AbstractMigration
             $qb = $this->getInsertBuilder();
             $qb
                 ->insert(['weekday', 'start_time', 'end_time'])
-                ->into(sprintf('%sopening_hours', $prefix))
+                ->into($prefix . 'opening_hours')
                 ->values([
                     'weekday' => $weekday,
                     'start_time' => '00:00:00',

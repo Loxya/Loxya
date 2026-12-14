@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Config\Config;
 use Loxya\Http\Request;
 use Loxya\Models\User;
@@ -19,7 +19,7 @@ final class JWTTest extends TestCase
         $now = Carbon::create(2025, 4, 13, 11, 25, 0);
         static::setNow($now);
 
-        $generateTokenRequest = static function ($payload, $secret = null, $algorithm = 'HS256') {
+        $generateTokenRequest = static function (array $payload, ?string $secret = null, ?string $algorithm = 'HS256') {
             $token = JWTCore::encode($payload, $secret ?? Config::get('JWTSecret'), $algorithm);
             return new Request(
                 (new ServerRequestFactory())
@@ -58,7 +58,7 @@ final class JWTTest extends TestCase
         ];
 
         // - Avec un secret invalide.
-        $request = $generateTokenRequest($validPayloadUser, '__WHATEVER__');
+        $request = $generateTokenRequest($validPayloadUser, '__THIS_IS_A_TOTALLY_UNKNOWN_SECRET__');
         $this->assertNull((new JWT())->getUser($request));
 
         // - Avec un algorithm invalide.

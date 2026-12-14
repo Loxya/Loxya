@@ -5,11 +5,11 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\BillingMode;
 use Loxya\Contracts\Serializable;
@@ -20,6 +20,7 @@ use Loxya\Support\Addressing\AddressField;
 use Loxya\Support\Arr;
 use Loxya\Support\Assert;
 use Loxya\Support\Country;
+use Loxya\Support\Str;
 use Loxya\Support\Validation\Validator as V;
 
 /**
@@ -28,7 +29,11 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read ?int $id
  * @property string $legal_name
  * @property bool $is_public_entity
+ * @property bool $is_association
+ * @property bool $is_unregistered
+ * @property bool $is_vat_exempted
  * @property string|null $registration_id
+ * @property string|null $association_identifier
  * @property string|null $vat_number
  * @property string|null $service_code
  * @property string|null $invoice_identifier
@@ -47,15 +52,23 @@ use Loxya\Support\Validation\Validator as V;
  *
  * @property-read Collection<array-key, Beneficiary> $beneficiaries
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('companies')]
 final class Company extends BaseModel implements Serializable
 {
     use Serializer;
     use SoftDeletes;
 
+    // - Types de sérialisation.
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_SUMMARY = 'summary';
+
     protected $attributes = [
         'is_public_entity' => false,
+        'is_association' => false,
+        'is_unregistered' => false,
+        'is_vat_exempted' => false,
     ];
 
     public function __construct(array $attributes = [])
@@ -65,17 +78,21 @@ final class Company extends BaseModel implements Serializable
         $this->validation = fn () => [
             'legal_name' => V::notEmpty()->length(2, 191),
             'is_public_entity' => V::boolType(),
-            'registration_id' => V::custom([$this, 'checkRegistrationId']),
-            'vat_number' => V::custom([$this, 'checkVatNumber']),
+            'is_association' => V::boolType(),
+            'is_unregistered' => V::custom($this->checkIsUnregistered(...)),
+            'is_vat_exempted' => V::custom($this->checkIsVatExempted(...)),
+            'registration_id' => V::custom($this->checkRegistrationId(...)),
+            'association_identifier' => V::custom($this->checkAssociationIdentifier(...)),
+            'vat_number' => V::custom($this->checkVatNumber(...)),
             'service_code' => V::nullable(V::alnum('-_/@')->length(null, 50)),
-            'invoice_identifier' => V::custom([$this, 'checkInvoiceIdentifier']),
-            'street' => V::custom([$this, 'checkStreet']),
-            'additional_street' => V::custom([$this, 'checkAdditionalStreet']),
-            'postal_code' => V::custom([$this, 'checkPostalCode']),
-            'administrative_area' => V::custom([$this, 'checkAdministrativeArea']),
-            'locality' => V::custom([$this, 'checkLocality']),
+            'invoice_identifier' => V::custom($this->checkInvoiceIdentifier(...)),
+            'street' => V::custom($this->checkStreet(...)),
+            'additional_street' => V::custom($this->checkAdditionalStreet(...)),
+            'postal_code' => V::custom($this->checkPostalCode(...)),
+            'administrative_area' => V::custom($this->checkAdministrativeArea(...)),
+            'locality' => V::custom($this->checkLocality(...)),
             'country' => V::notEmpty()->countryCode(),
-            'phone' => V::custom([$this, 'checkPhone']),
+            'phone' => V::custom($this->checkPhone(...)),
         ];
     }
 
@@ -85,35 +102,46 @@ final class Company extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkRegistrationId(mixed $value)
+    protected function checkIsUnregistered(mixed $value): mixed
     {
-        V::nullable(V::stringVal()->length(null, 50))->check($value);
+        V::boolType()->check($value);
 
-        // - Si le pays n'est pas valide, on ne peut pas aller plus loin.
-        $countryCode = $this->getAttributeFromArray('country');
-        if (!V::countryCode()->validate($countryCode)) {
+        // - Si la valeur est `false`, on est de toute façon bons.
+        if ($value === false) {
             return true;
         }
 
-        // - Si la valeur est vide, on vérifie si elle est requise pour la facturation.
-        if ($value === null) {
-            // - Si la facturation n'est pas activée, on n'impose pas le remplissage.
-            if (Config::get('billingMode') === BillingMode::NONE) {
-                return true;
-            }
-
-            $sellerCountry = Config::getOrganizationCountry();
-            return !$sellerCountry->requireBuyerRegistrationId($countryCode)
-                ?: 'mandatory-field';
+        // - Si on ne peut pas savoir si c'est une entité
+        //   publique, on ne peut pas aller plus loin.
+        $isPublicEntity = $this->getAttributeUnsafeValue('is_public_entity');
+        if (!V::boolType()->validate($isPublicEntity)) {
+            return true;
         }
 
-        // - Pour une entité publique, on exige l'identifiant le
-        //   plus précis (ex. SIRET en France, pas SIREN).
-        $isPublicEntity = (bool) $this->getAttributeFromArray('is_public_entity');
-        return V::registrationId($countryCode, preciseOnly: $isPublicEntity);
+        // - Une entité publique est toujours immatriculée.
+        return !$isPublicEntity;
     }
 
-    public function checkVatNumber(mixed $value)
+    protected function checkIsVatExempted(mixed $value): mixed
+    {
+        V::boolType()->check($value);
+
+        // - Si la valeur est `true`, on est de toute façon bons.
+        if ($value === true) {
+            return true;
+        }
+
+        // - Une entité sans immatriculation n'a pas de numéro de T.V.A.,
+        //   elle est donc nécessairement non assujettie.
+        $rawIsUnregistered = $this->getAttributeUnsafeValue('is_unregistered');
+        $isUnregistered = V::boolType()->validate($rawIsUnregistered)
+            ? $rawIsUnregistered
+            : false;
+
+        return !$isUnregistered;
+    }
+
+    protected function checkRegistrationId(mixed $value): mixed
     {
         V::nullable(V::stringVal()->length(null, 50))->check($value);
 
@@ -128,12 +156,101 @@ final class Company extends BaseModel implements Serializable
             return true;
         }
 
+        // - Une entité sans immatriculation ne peut pas avoir de numéro d'immatriculation.
+        $rawIsUnregistered = $this->getAttributeUnsafeValue('is_unregistered');
+        $isUnregistered = V::boolType()->validate($rawIsUnregistered)
+            ? $rawIsUnregistered
+            : false;
+        if ($isUnregistered) {
+            return V::nullType();
+        }
+
+        // - Pour une entité publique, on exige l'identifiant le
+        //   plus précis (ex. SIRET en France, pas SIREN).
+        $rawIsPublicEntity = $this->getAttributeUnsafeValue('is_public_entity');
+        $isPublicEntity = V::boolType()->validate($rawIsPublicEntity)
+            ? $rawIsPublicEntity
+            : false;
+        return V::registrationId($countryCode, preciseOnly: $isPublicEntity);
+    }
+
+    protected function checkAssociationIdentifier(mixed $value): mixed
+    {
+        V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - L'identifiant d'association ne concerne que les associations.
+        $rawIsAssociation = $this->getAttributeUnsafeValue('is_association');
+        $isAssociation = V::boolType()->validate($rawIsAssociation)
+            ? $rawIsAssociation
+            : false;
+        if (!$isAssociation) {
+            return V::nullType();
+        }
+
+        // - L'identifiant d'association est facultatif.
+        if ($value === null) {
+            return true;
+        }
+
+        // - Si le pays n'est pas valide, on ne peut pas aller plus loin.
+        $countryCode = $this->getAttributeFromArray('country');
+        if (!V::countryCode()->validate($countryCode)) {
+            return true;
+        }
+        $country = new Country($countryCode);
+
+        // - Certains pays ne disposent pas d'identifiant d'association.
+        if (!$country->hasAssociationIdentifier()) {
+            return V::nullType();
+        }
+
+        return $country->isValidAssociationIdentifier($value);
+    }
+
+    protected function checkVatNumber(mixed $value): mixed
+    {
+        V::nullable(V::stringVal()->length(null, 50))->check($value);
+
+        // - Si la valeur est vide, on ne va pas plus loin.
+        if ($value === null) {
+            return true;
+        }
+
+        // - Une entité sans immatriculation, ou déclarée sans numéro de T.V.A.,
+        //   ne doit pas en avoir un.
+        $rawIsUnregistered = $this->getAttributeUnsafeValue('is_unregistered');
+        $isUnregistered = V::boolType()->validate($rawIsUnregistered)
+            ? $rawIsUnregistered
+            : false;
+        $rawIsVatExempted = $this->getAttributeUnsafeValue('is_vat_exempted');
+        $isVatExempted = V::boolType()->validate($rawIsVatExempted)
+            ? $rawIsVatExempted
+            : false;
+        if ($isUnregistered || $isVatExempted) {
+            return V::nullType();
+        }
+
+        // - Si le pays n'est pas valide, on ne peut pas aller plus loin.
+        $countryCode = $this->getAttributeFromArray('country');
+        if (!V::countryCode()->validate($countryCode)) {
+            return true;
+        }
+
         return V::vatNumber($countryCode);
     }
 
-    public function checkInvoiceIdentifier(mixed $value)
+    protected function checkInvoiceIdentifier(mixed $value): mixed
     {
         V::nullable(V::stringVal())->check($value);
+
+        // - Une entité sans immatriculation n'a pas d'identifiant de routage de facturation.
+        $rawIsUnregistered = $this->getAttributeUnsafeValue('is_unregistered');
+        $isUnregistered = V::boolType()->validate($rawIsUnregistered)
+            ? $rawIsUnregistered
+            : false;
+        if ($isUnregistered) {
+            return V::nullType();
+        }
 
         // - Si la facturation est désactivée, ce champ doit être à `null`.
         $isBillingEnabled = Config::get('billingMode') !== BillingMode::NONE;
@@ -171,32 +288,32 @@ final class Company extends BaseModel implements Serializable
         return V::invoiceRoutingIdentifier($country);
     }
 
-    public function checkStreet()
+    protected function checkStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkAddressField'],
+                $this->checkAddressField(...),
                 AddressField::ADDRESS_LINE1,
             );
     }
 
-    public function checkAdditionalStreet()
+    protected function checkAdditionalStreet(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkAddressField'],
+                $this->checkAddressField(...),
                 AddressField::ADDRESS_LINE2,
             );
     }
 
-    public function checkPostalCode(mixed $value)
+    protected function checkPostalCode(mixed $value): mixed
     {
         V::create()
             ->nullable(V::length(null, 10))
             ->custom(
-                [$this, 'checkAddressField'],
+                $this->checkAddressField(...),
                 AddressField::POSTAL_CODE,
             )
             ->check($value);
@@ -215,27 +332,27 @@ final class Company extends BaseModel implements Serializable
         return V::postalCode($countryCode);
     }
 
-    public function checkAdministrativeArea()
+    protected function checkAdministrativeArea(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkAddressField'],
+                $this->checkAddressField(...),
                 AddressField::ADMINISTRATIVE_AREA,
             );
     }
 
-    public function checkLocality()
+    protected function checkLocality(): mixed
     {
         return V::create()
             ->nullable(V::length(null, 191))
             ->custom(
-                [$this, 'checkAddressField'],
+                $this->checkAddressField(...),
                 AddressField::LOCALITY,
             );
     }
 
-    public function checkAddressField(mixed $value, AddressField $field)
+    protected function checkAddressField(mixed $value, AddressField $field): mixed
     {
         // - Si la valeur est non nulle, on est bon.
         if ($value !== null) {
@@ -250,7 +367,7 @@ final class Company extends BaseModel implements Serializable
         // - Si l'adresse n'est pas requise pour les acheteur dans le pays de
         //   l'organisation, on n'impose pas le remplissage.
         $sellerCountry = Config::getOrganizationCountry();
-        if (!$sellerCountry->requireBuyerAddress(true)) {
+        if (!$sellerCountry->requireBuyerAddress(isCompany: true)) {
             return true;
         }
 
@@ -265,7 +382,7 @@ final class Company extends BaseModel implements Serializable
             ?: 'mandatory-field';
     }
 
-    public function checkPhone(mixed $value)
+    protected function checkPhone(mixed $value): mixed
     {
         V::nullable(V::phone())->check($value);
 
@@ -295,6 +412,7 @@ final class Company extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<Beneficiary, $this> */
     public function beneficiaries(): HasMany
     {
         return $this->hasMany(Beneficiary::class)
@@ -314,7 +432,11 @@ final class Company extends BaseModel implements Serializable
     protected $casts = [
         'legal_name' => 'string',
         'is_public_entity' => 'boolean',
+        'is_association' => 'boolean',
+        'is_unregistered' => 'boolean',
+        'is_vat_exempted' => 'boolean',
         'registration_id' => 'string',
+        'association_identifier' => 'string',
         'vat_number' => 'string',
         'service_code' => 'string',
         'invoice_identifier' => 'string',
@@ -331,7 +453,16 @@ final class Company extends BaseModel implements Serializable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getAddressAttribute(): Address
+    protected function getIsVatExemptedAttribute(mixed $value): bool
+    {
+        $value = $this->castAttribute('is_vat_exempted', $value);
+
+        // - Une société sans immatriculation n'a pas de numéro de T.V.A., elle
+        //   n'est donc pas assujettie, quelle que soit la valeur en base.
+        return $this->is_unregistered || $value;
+    }
+
+    protected function getAddressAttribute(): Address
     {
         if ($this->country === null) {
             throw new \LogicException("Country should always be defined.");
@@ -354,7 +485,11 @@ final class Company extends BaseModel implements Serializable
     protected $fillable = [
         'legal_name',
         'is_public_entity',
+        'is_association',
+        'is_unregistered',
+        'is_vat_exempted',
         'registration_id',
+        'association_identifier',
         'vat_number',
         'service_code',
         'invoice_identifier',
@@ -368,7 +503,65 @@ final class Company extends BaseModel implements Serializable
         'note',
     ];
 
-    public function setRegistrationIdAttribute(mixed $rawValue): void
+    protected function setIsPublicEntityAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['is_public_entity'] = $value;
+
+        // - Le code de service ne concerne que les entités publiques.
+        if (!$value && !$this->isDirty('service_code')) {
+            $this->attributes['service_code'] = null;
+        }
+    }
+
+    protected function setIsAssociationAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['is_association'] = $value;
+
+        // - L'identifiant d'association ne concerne que les associations.
+        if (!$value && !$this->isDirty('association_identifier')) {
+            $this->attributes['association_identifier'] = null;
+        }
+    }
+
+    protected function setIsUnregisteredAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['is_unregistered'] = $value;
+
+        // - Une entité sans immatriculation n'a ni numéro d'immatriculation,
+        //   ni numéro de T.V.A., ni identifiant de routage de facturation.
+        if ($value) {
+            if (!$this->isDirty('is_vat_exempted')) {
+                $this->attributes['is_vat_exempted'] = true;
+            }
+            if (!$this->isDirty('registration_id')) {
+                $this->attributes['registration_id'] = null;
+            }
+            if (!$this->isDirty('vat_number')) {
+                $this->attributes['vat_number'] = null;
+            }
+            if (!$this->isDirty('invoice_identifier')) {
+                $this->attributes['invoice_identifier'] = null;
+            }
+        }
+    }
+
+    protected function setIsVatExemptedAttribute(mixed $value): void
+    {
+        $value = (bool) $value;
+        $this->attributes['is_vat_exempted'] = $value;
+
+        // - Une entité exemptée de T.V.A. n'a pas numéro de T.V.A.
+        if ($value) {
+            if (!$this->isDirty('vat_number')) {
+                $this->attributes['vat_number'] = null;
+            }
+        }
+    }
+
+    protected function setRegistrationIdAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -401,7 +594,40 @@ final class Company extends BaseModel implements Serializable
         );
     }
 
-    public function setVatNumberAttribute(mixed $rawValue): void
+    protected function setAssociationIdentifierAttribute(mixed $rawValue): void
+    {
+        // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
+        if (!is_string($rawValue)) {
+            $this->attributes['association_identifier'] = $rawValue;
+            return;
+        }
+        $rawValue = trim($rawValue);
+
+        // - Si la valeur est vide, on ne va pas plus loin.
+        if ($rawValue === '') {
+            $this->attributes['association_identifier'] = null;
+            return;
+        }
+
+        $rawCountryCode = $this->getAttributeFromArray('country');
+        $country = V::countryCode()->validate($rawCountryCode)
+            ? new Country($rawCountryCode)
+            : null;
+
+        // - Si le pays n'est pas défini, on ne peut pas normaliser.
+        if ($country === null) {
+            $this->attributes['association_identifier'] = $rawValue;
+            return;
+        }
+
+        $this->attributes['association_identifier'] = (
+            $country->isValidAssociationIdentifier($rawValue)
+                ? $country->normalizeAssociationIdentifier($rawValue)
+                : $rawValue
+        );
+    }
+
+    protected function setVatNumberAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -434,7 +660,7 @@ final class Company extends BaseModel implements Serializable
         );
     }
 
-    public function setInvoiceIdentifierAttribute(mixed $rawValue): void
+    protected function setInvoiceIdentifierAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -467,7 +693,7 @@ final class Company extends BaseModel implements Serializable
         );
     }
 
-    public function setPhoneAttribute(mixed $rawValue): void
+    protected function setPhoneAttribute(mixed $rawValue): void
     {
         // - Si ce n'est pas une chaîne (`null` ou valeur invalide) => On ne va pas plus loin.
         if (!is_string($rawValue)) {
@@ -509,7 +735,7 @@ final class Company extends BaseModel implements Serializable
         );
     }
 
-    public function setCountryAttribute(mixed $rawValue): void
+    protected function setCountryAttribute(mixed $rawValue): void
     {
         $this->attributes['country'] = $rawValue instanceof Country
             ? $rawValue->getCode()
@@ -535,6 +761,20 @@ final class Company extends BaseModel implements Serializable
                     ? $country->normalizeCompanyIdentifier($rawRegistrationId)
                     : $rawRegistrationId
             );
+        }
+
+        // - Identifiant d'association
+        if (!$country->hasAssociationIdentifier() && !$this->isDirty('association_identifier')) {
+            $this->attributes['association_identifier'] = null;
+        } else {
+            $rawAssociationIdentifier = $this->getAttributeFromArray('association_identifier');
+            if ($rawAssociationIdentifier !== null) {
+                $this->attributes['association_identifier'] = (
+                    $country->isValidAssociationIdentifier($rawAssociationIdentifier)
+                        ? $country->normalizeAssociationIdentifier($rawAssociationIdentifier)
+                        : $rawAssociationIdentifier
+                );
+            }
         }
 
         // - Numéro de T.V.A.
@@ -565,6 +805,7 @@ final class Company extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function fill(array $attributes)
     {
         // - On met le pays en premier dans la liste des attributs,
@@ -588,7 +829,13 @@ final class Company extends BaseModel implements Serializable
         'legal_name',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -604,11 +851,19 @@ final class Company extends BaseModel implements Serializable
 
         $safeTerm = addcslashes($term, '%_');
         $normalizedTerm = Str::remove([' ', '-', '.'], $safeTerm);
+
+        // - La recherche est-elle potentiellement un numéro de téléphone ?
+        $hasPhoneTerm = (bool) preg_match(
+            '/^\+?0*(?<digits>[1-9]\d{2,})$/',
+            Str::remove([' ', '-', '.'], trim($term)),
+            $phoneTermMatches,
+        );
+
         return $query->where(static fn (Builder $subQuery) => (
             $subQuery
-                ->orWhere('legal_name', 'LIKE', sprintf('%%%s%%', $safeTerm))
-                ->when(!empty($normalizedTerm), static fn (Builder $subQuery) => (
-                    $subQuery
+                ->whereLike('legal_name', sprintf('%%%s%%', $safeTerm))
+                ->when(!empty($normalizedTerm), static fn (Builder $subSubQuery) => (
+                    $subSubQuery
                         ->orWhereRaw(
                             "REPLACE(REPLACE(REPLACE(registration_id, ' ', ''), '-', ''), '.', '') LIKE ?",
                             [sprintf('%s%%', $normalizedTerm)],
@@ -617,6 +872,11 @@ final class Company extends BaseModel implements Serializable
                             "REPLACE(REPLACE(REPLACE(vat_number, ' ', ''), '-', ''), '.', '') LIKE ?",
                             [sprintf('%s%%', $normalizedTerm)],
                         )
+                ))
+                ->when($hasPhoneTerm, static fn (Builder $subSubQuery) => (
+                    $subSubQuery->orWhereRaw('phone REGEXP ?', [
+                        sprintf('^\+[0-9]{0,3}%s', $phoneTermMatches['digits']),
+                    ])
                 ))
         ));
     }
@@ -627,9 +887,22 @@ final class Company extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function serialize(): array
+    public function serialize(string $format = self::SERIALIZE_DEFAULT): array
     {
-        return (new DotArray($this->attributesForSerialization()))
+        $data = new DotArray($this->attributesForSerialization());
+
+        if ($format === self::SERIALIZE_SUMMARY) {
+            return Arr::only($data->all(), [
+                'id',
+                'legal_name',
+                'registration_id',
+                'vat_number',
+                'address',
+                'country',
+            ]);
+        }
+
+        return $data
             ->delete(['created_at', 'updated_at', 'deleted_at'])
             ->all();
     }

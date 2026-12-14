@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Models\Enums\CustomFieldType;
@@ -20,19 +21,17 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Property $property
  * @property mixed $value
  */
+#[Table('material_properties', timestamps: false)]
 final class MaterialProperty extends BaseModel
 {
-    protected $table = 'material_properties';
-    public $timestamps = false;
-
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'material_id' => V::custom([$this, 'checkMaterialId']),
-            'property_id' => V::custom([$this, 'checkPropertyId']),
-            'value' => V::custom([$this, 'checkValue']),
+            'material_id' => V::custom($this->checkMaterialId(...)),
+            'property_id' => V::custom($this->checkPropertyId(...)),
+            'value' => V::custom($this->checkValue(...)),
         ];
     }
 
@@ -42,7 +41,7 @@ final class MaterialProperty extends BaseModel
     // -
     // ------------------------------------------------------
 
-    public function checkMaterialId(mixed $value)
+    protected function checkMaterialId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -61,7 +60,7 @@ final class MaterialProperty extends BaseModel
             : true;
     }
 
-    public function checkPropertyId(mixed $value)
+    protected function checkPropertyId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -100,7 +99,7 @@ final class MaterialProperty extends BaseModel
         return !$alreadyExists;
     }
 
-    public function checkValue(mixed $value)
+    protected function checkValue(mixed $value): mixed
     {
         // - Si la valeur est `null` ou que la propriété parente n'est
         //   pas récupérable, on laisse passer.
@@ -110,9 +109,12 @@ final class MaterialProperty extends BaseModel
 
         // - Si la valeur est json encodée, on décode, sinon on
         //   l'utilise telle quelle.
-        $decodedValue = $this->fromJson($value);
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            $decodedValue = $value;
+        $decodedValue = $value;
+        if (!is_array($value)) {
+            $decodedValue = $this->fromJson($value);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $decodedValue = $value;
+            }
         }
 
         switch ($this->property->type) {
@@ -171,11 +173,14 @@ final class MaterialProperty extends BaseModel
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Material, $this> */
     public function material(): BelongsTo
     {
-        return $this->belongsTo(Material::class);
+        return $this->belongsTo(Material::class)
+            ->withTrashed();
     }
 
+    /** @return BelongsTo<Property, $this> */
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
@@ -193,7 +198,7 @@ final class MaterialProperty extends BaseModel
         'value' => 'json',
     ];
 
-    public function getValueAttribute(string|null $rawValue): mixed
+    protected function getValueAttribute(string|null $rawValue): mixed
     {
         $rawValue = $this->castAttribute('value', $rawValue);
 
@@ -233,7 +238,7 @@ final class MaterialProperty extends BaseModel
         'value',
     ];
 
-    public function setValueAttribute(mixed $value): void
+    protected function setValueAttribute(mixed $value): void
     {
         if (!$this->property) {
             throw new \LogicException(

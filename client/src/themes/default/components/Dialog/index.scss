@@ -1,0 +1,88 @@
+@use '~@/themes/default/style/globals';
+
+.Dialog {
+    $block: &;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 30px;
+    text-align: center;
+
+    &__icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 72px;
+        height: 72px;
+        margin-bottom: 18px;
+        border: 4px solid currentColor;
+        border-radius: 50%;
+        font-size: 2rem;
+    }
+
+    &__title {
+        margin: 0;
+        color: globals.$text-base-color;
+        font-size: 1.4rem;
+        font-weight: 600;
+    }
+
+    &__message {
+        margin: 10px 0 0;
+        color: globals.$text-soft-color;
+        white-space: pre-line;
+    }
+
+    &__actions {
+        display: flex;
+        justify-content: center;
+        margin-top: 25px;
+        gap: 10px;
+    }
+
+    &__timer {
+        overflow: hidden;
+        width: 100%;
+        height: 4px;
+        margin-top: 25px;
+        border-radius: 2px;
+        background: rgb(255 255 255 / 10%);
+
+        &__bar {
+            width: 100%;
+            height: 100%;
+            background: globals.$text-soft-color;
+            transition-property: width;
+            transition-timing-function: linear;
+        }
+    }
+
+    //
+    // - Variantes
+    //
+
+    &--info {
+        #{$block}__icon {
+            color: globals.$label-info-color;
+        }
+    }
+
+    &--warning {
+        #{$block}__icon {
+            color: globals.$text-warning-color;
+        }
+    }
+
+    &--danger {
+        #{$block}__icon {
+            color: globals.$text-danger-color;
+        }
+    }
+
+    &--success {
+        #{$block}__icon {
+            color: globals.$text-success-color;
+        }
+    }
+}

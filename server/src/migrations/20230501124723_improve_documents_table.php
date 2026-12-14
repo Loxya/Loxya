@@ -62,7 +62,7 @@ final class ImproveDocumentsTable extends AbstractMigration
         foreach ($documentsData as $documentData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sdocuments', $prefix))
+                ->update($prefix . 'documents')
                 ->set(['file' => $documentData['name']])
                 ->where(['id' => $documentData['id']])
                 ->execute();
@@ -112,7 +112,7 @@ final class ImproveDocumentsTable extends AbstractMigration
         foreach ($documentsData as $documentData) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sdocuments', $prefix))
+                ->update($prefix . 'documents')
                 ->set(['file' => $documentData['name']])
                 ->where(['id' => $documentData['id']])
                 ->execute();

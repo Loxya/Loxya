@@ -19,6 +19,7 @@ class AllOf extends AbstractComposite
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $exceptions = $this->getAllThrownExceptions($input);
@@ -41,6 +42,7 @@ class AllOf extends AbstractComposite
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         foreach ($this->getRules() as $rule) {

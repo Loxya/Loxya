@@ -114,7 +114,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sproperties', $prefix))
+                ->update($prefix . 'properties')
                 ->set('config', json_encode($config))
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -171,7 +171,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_properties', $prefix))
+                ->update($prefix . 'material_properties')
                 ->set('value', (
                     $value !== null
                         ? json_encode($value, \JSON_PRESERVE_ZERO_FRACTION)
@@ -237,7 +237,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_unit_properties', $prefix))
+                ->update($prefix . 'material_unit_properties')
                 ->set('value', (
                     $value !== null
                         ? json_encode($value, \JSON_PRESERVE_ZERO_FRACTION)
@@ -327,7 +327,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sproperties', $prefix))
+                ->update($prefix . 'properties')
                 ->set($data)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -383,7 +383,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_properties', $prefix))
+                ->update($prefix . 'material_properties')
                 ->set('value', $value !== null ? (string) $value : null)
                 ->where(['id' => $datum['id']])
                 ->execute();
@@ -438,7 +438,7 @@ final class CreateRequestsCustomFields extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%smaterial_unit_properties', $prefix))
+                ->update($prefix . 'material_unit_properties')
                 ->set('value', $value !== null ? (string) $value : null)
                 ->where(['id' => $datum['id']])
                 ->execute();

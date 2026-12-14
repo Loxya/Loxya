@@ -123,7 +123,7 @@ const EventDetailsEstimates = defineComponent({
         isCreationAvailable(): boolean {
             return (
                 this.mainBeneficiary !== null &&
-                this.mainBeneficiary.is_invoiceable &&
+                this.mainBeneficiary.is_estimable &&
                 this.hasBilledLines
             );
         },
@@ -169,6 +169,7 @@ const EventDetailsEstimates = defineComponent({
                     updatedEstimate = updated;
                 },
                 onDeleted: () => { isDeleted = true; },
+                onEdited: () => { shouldRefetch = true; },
                 onInvoiceCreated: () => { shouldRefetch = true; },
                 onRequestOpen: (kind, id): void => {
                     nextOpen = { kind, id };
@@ -280,7 +281,7 @@ const EventDetailsEstimates = defineComponent({
             }
 
             // - Si le bénéficiaire n'est pas complet...
-            if (mainBeneficiary !== null && !mainBeneficiary.is_invoiceable) {
+            if (mainBeneficiary !== null && !mainBeneficiary.is_estimable) {
                 const beneficiaryName = mainBeneficiary.company !== null
                     ? mainBeneficiary.company.legal_name
                     : mainBeneficiary.full_name;

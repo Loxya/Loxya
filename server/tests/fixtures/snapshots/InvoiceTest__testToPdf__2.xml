@@ -238,16 +238,6 @@
       <ram:SpecifiedTradeSettlementPaymentMeans>
         <ram:TypeCode>20</ram:TypeCode>
       </ram:SpecifiedTradeSettlementPaymentMeans>
-      <ram:SpecifiedTradeSettlementPaymentMeans>
-        <ram:TypeCode>58</ram:TypeCode>
-        <ram:PayeePartyCreditorFinancialAccount>
-          <ram:IBANID>FR7630006000011234567890189</ram:IBANID>
-          <ram:AccountName>Testing corp.</ram:AccountName>
-        </ram:PayeePartyCreditorFinancialAccount>
-        <ram:PayeeSpecifiedCreditorFinancialInstitution>
-          <ram:BICID>BNPAFRPPXXX</ram:BICID>
-        </ram:PayeeSpecifiedCreditorFinancialInstitution>
-      </ram:SpecifiedTradeSettlementPaymentMeans>
       <ram:ApplicableTradeTax>
         <ram:CalculatedAmount>476.10</ram:CalculatedAmount>
         <ram:TypeCode>VAT</ram:TypeCode>

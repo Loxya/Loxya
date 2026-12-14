@@ -15,8 +15,8 @@ use function count;
  */
 class GroupedValidationException extends NestedValidationException
 {
-    public const NONE = 'none';
-    public const SOME = 'some';
+    public const string NONE = 'none';
+    public const string SOME = 'some';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -29,6 +29,7 @@ class GroupedValidationException extends NestedValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         $numRules = $this->getParam('passed');

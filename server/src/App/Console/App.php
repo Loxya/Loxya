@@ -9,8 +9,10 @@ use Loxya\Console\Command\Core\HelpCommand;
 use Loxya\Console\Command\Core\ListCommand;
 use Loxya\Kernel;
 use Loxya\Services\I18n;
+use Loxya\Services\Monitoring;
 use Symfony\Component\Console\Application as BaseApplication;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleExceptionInterface;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
 use Symfony\Component\Console\Input\InputInterface;
@@ -25,8 +27,10 @@ final class App extends BaseApplication
 
     private Container $container;
 
-    private $commandsRegistered = false;
-    private $registrationErrors = [];
+    private bool $commandsRegistered = false;
+
+    /** @var \Throwable[] */
+    private array $registrationErrors = [];
 
     public function __construct()
     {
@@ -35,7 +39,8 @@ final class App extends BaseApplication
         parent::__construct('Loxya', Config::getVersion());
     }
 
-    public function doRun(InputInterface $input, OutputInterface $output)
+    #[\Override]
+    public function doRun(InputInterface $input, OutputInterface $output): int
     {
         $this->registerCommands();
 
@@ -48,32 +53,54 @@ final class App extends BaseApplication
         return parent::doRun($input, $output);
     }
 
-    public function find(string $name)
+    #[\Override]
+    public function renderThrowable(\Throwable $e, OutputInterface $output): void
+    {
+        // - Si ce n'est pas une erreur propre à la console (e.g. commande inconnue),
+        //   on capture l'exception pour le monitoring (remontée uniquement si le
+        //   monitoring est activé).
+        if (!$e instanceof ConsoleExceptionInterface) {
+            $monitoring = $this->container->get(Monitoring::class);
+            if ($monitoring->isEnabled()) {
+                $monitoring->captureException($e);
+            }
+        }
+        parent::renderThrowable($e, $output);
+    }
+
+    #[\Override]
+    public function find(string $name): Command
     {
         $this->registerCommands();
 
         return parent::find($name);
     }
 
-    public function get(string $name)
+    #[\Override]
+    public function get(string $name): Command
     {
         $this->registerCommands();
 
         return parent::get($name);
     }
 
-    public function all(?string $namespace = null)
+    /**
+     * @return Command[]
+     */
+    #[\Override]
+    public function all(?string $namespace = null): array
     {
         $this->registerCommands();
 
         return parent::all($namespace);
     }
 
-    public function add(Command $command)
+    #[\Override]
+    public function addCommand(callable|Command $command): ?Command
     {
         $this->registerCommands();
 
-        return parent::add($command);
+        return parent::addCommand($command);
     }
 
     // ------------------------------------------------------
@@ -82,7 +109,8 @@ final class App extends BaseApplication
     // -
     // ------------------------------------------------------
 
-    protected function doRunCommand(Command $command, InputInterface $input, OutputInterface $output)
+    #[\Override]
+    protected function doRunCommand(Command $command, InputInterface $input, OutputInterface $output): int
     {
         if (!$command instanceof ListCommand) {
             if ($this->registrationErrors) {
@@ -103,6 +131,7 @@ final class App extends BaseApplication
         return $returnCode;
     }
 
+    #[\Override]
     protected function getDefaultInputDefinition(): InputDefinition
     {
         $translate = function (string $key): string {
@@ -120,6 +149,7 @@ final class App extends BaseApplication
         ]);
     }
 
+    #[\Override]
     protected function getDefaultCommands(): array
     {
         return [
@@ -138,7 +168,7 @@ final class App extends BaseApplication
         if ($this->container->has('console.commands')) {
             foreach ($this->container->get('console.commands') as $command) {
                 try {
-                    $this->add($command);
+                    $this->addCommand($command);
                 } catch (\Throwable $e) {
                     $this->registrationErrors[] = $e;
                 }

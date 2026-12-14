@@ -55,7 +55,7 @@ const MaterialsPageFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         quantitiesPeriodValue: {

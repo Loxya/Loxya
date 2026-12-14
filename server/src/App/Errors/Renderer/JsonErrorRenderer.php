@@ -20,7 +20,14 @@ final class JsonErrorRenderer implements ErrorRendererInterface
             'success' => false,
             'error' => static::format($exception, $displayErrorDetails),
         ];
-        return (string) \json_encode($output, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+        return (string) \json_encode($output, (
+            // - Sans cette option, un message d'erreur contenant de l'UTF-8
+            //   invalide ferait échouer l'encodage et renverrait un corps vide.
+            JSON_INVALID_UTF8_SUBSTITUTE |
+            JSON_PRETTY_PRINT |
+            JSON_UNESCAPED_SLASHES
+        ));
     }
 
     // ------------------------------------------------------

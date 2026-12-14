@@ -35,6 +35,7 @@ final class SettingTest extends TestCase
                     'uuid' => 'dfe7cd82-52b9-4c9b-aaed-033df210f23b',
                     'displayedPeriod' => 'operation',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-empty',
@@ -61,7 +62,7 @@ final class SettingTest extends TestCase
         $this->assertSameCanonicalize($expected, $result);
 
         // - Si `withSensitive = false`, les données sensibles ne sont pas retournées.
-        $result = Setting::getList(false);
+        $result = Setting::getList(withSensitive: false);
         $expected = [
             'eventSummary' => [
                 'materialDisplayMode' => 'categories',
@@ -80,6 +81,7 @@ final class SettingTest extends TestCase
                     'enabled' => true,
                     'displayedPeriod' => 'operation',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-empty',
@@ -123,6 +125,10 @@ final class SettingTest extends TestCase
             [
                 'key' => 'calendar.event.showLocation',
                 'value' => true,
+            ],
+            [
+                'key' => 'calendar.keepColorWhenPast',
+                'value' => false,
             ],
             [
                 'key' => 'calendar.public.displayedPeriod',
@@ -301,6 +307,7 @@ final class SettingTest extends TestCase
                     'uuid' => 'dfe7cd82-52b9-4c9b-aaed-033df210f23b',
                     'displayedPeriod' => 'both',
                 ],
+                'keepColorWhenPast' => false,
             ],
             'returnInventory' => [
                 'mode' => 'start-empty',

@@ -1,0 +1,100 @@
+@use '~@/themes/default/style/globals';
+
+.EventEditStepBeneficiariesDirectory {
+    $block: &;
+
+    display: flex;
+    flex-direction: column;
+    gap: globals.$spacing-medium;
+
+    &__heading {
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-small;
+
+        &__search {
+            flex: 1;
+        }
+    }
+
+    &__state {
+        display: flex;
+        justify-content: center;
+        padding: globals.$spacing-large 0;
+    }
+
+    &__list {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        gap: globals.$spacing-medium;
+        list-style: none;
+    }
+
+    &__group {
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-small;
+
+        &__letter {
+            position: sticky;
+            z-index: 1;
+            top: 0;
+            display: flex;
+            align-items: center;
+            margin: 0;
+            padding: globals.$spacing-small 0 globals.$spacing-thin;
+            background-color: globals.$bg-color-body;
+            color: globals.$text-soft-color;
+            font-size: 1.3rem;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.08em;
+            gap: globals.$spacing-medium;
+            text-transform: uppercase;
+
+            &::before,
+            &::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                background-color: globals.$divider-color;
+            }
+        }
+
+        &__list {
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+            padding: 0;
+            gap: globals.$spacing-small;
+            list-style: none;
+        }
+    }
+
+    &__sentinel {
+        display: flex;
+        justify-content: center;
+        min-height: 1px;
+
+        &:not(:empty) {
+            padding: globals.$spacing-medium 0;
+        }
+    }
+
+    //
+    // - Responsive
+    //
+
+    @media (min-width: globals.$screen-tablet) {
+        #{$block}__heading {
+            flex-direction: row;
+            align-items: center;
+
+            &__create {
+                flex: 0 0 auto;
+            }
+        }
+    }
+}

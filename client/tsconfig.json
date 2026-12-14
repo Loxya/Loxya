@@ -1,6 +1,5 @@
 {
     "compilerOptions": {
-        "baseUrl": ".",
         "allowJs": true,
         "allowArbitraryExtensions": true,
         "allowImportingTsExtensions": false,
@@ -9,7 +8,8 @@
         "exactOptionalPropertyTypes": false,
         "forceConsistentCasingInFileNames": true,
         "jsx": "preserve",
-        "lib": ["esnext", "dom", "dom.iterable"],
+        "types": ["*"],
+        "lib": ["esnext", "dom"],
         "isolatedModules": true,
         "module": "esnext",
         "moduleDetection": "auto",

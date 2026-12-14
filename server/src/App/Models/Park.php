@@ -4,9 +4,8 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,6 +18,8 @@ use Loxya\Support\Address;
 use Loxya\Support\Arr;
 use Loxya\Support\Assert;
 use Loxya\Support\Country;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Validation\Validator as V;
 
 /**
@@ -45,27 +46,28 @@ use Loxya\Support\Validation\Validator as V;
  *
  * @property-read Collection<array-key, Material> $materials
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('parks')]
 final class Park extends BaseModel implements Serializable
 {
     use Serializer;
     use SoftDeletes;
 
     // - Types de sérialisation.
-    public const SERIALIZE_DEFAULT = 'default';
-    public const SERIALIZE_SUMMARY = 'summary';
-    public const SERIALIZE_DETAILS = 'details';
+    public const string SERIALIZE_DEFAULT = 'default';
+    public const string SERIALIZE_SUMMARY = 'summary';
+    public const string SERIALIZE_DETAILS = 'details';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
+            'name' => V::custom($this->checkName(...)),
             'street' => V::nullable(V::length(null, 191)),
             'additional_street' => V::nullable(V::length(null, 191)),
-            'postal_code' => V::custom([$this, 'checkPostalCode']),
+            'postal_code' => V::custom($this->checkPostalCode(...)),
             'administrative_area' => V::nullable(V::length(null, 191)),
             'locality' => V::nullable(V::length(null, 191)),
             'country' => V::notEmpty()->countryCode(),
@@ -79,7 +81,7 @@ final class Park extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(2, 96)
@@ -96,7 +98,7 @@ final class Park extends BaseModel implements Serializable
         return !$alreadyExists ?: 'park-name-already-in-use';
     }
 
-    public function checkPostalCode(mixed $value)
+    protected function checkPostalCode(mixed $value): mixed
     {
         V::nullable(V::length(null, 10))->check($value);
 
@@ -124,6 +126,7 @@ final class Park extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<Material, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class)
@@ -155,7 +158,7 @@ final class Park extends BaseModel implements Serializable
         'deleted_at' => 'immutable_datetime',
     ];
 
-    public function getAddressAttribute(): Address
+    protected function getAddressAttribute(): Address
     {
         if ($this->country === null) {
             throw new \LogicException("Country should always be defined.");
@@ -169,12 +172,12 @@ final class Park extends BaseModel implements Serializable
             ->withLocality($this->locality);
     }
 
-    public function getTotalItemsAttribute(): int
+    protected function getTotalItemsAttribute(): int
     {
         return $this->materials()->count();
     }
 
-    public function getTotalStockQuantityAttribute(): int
+    protected function getTotalStockQuantityAttribute(): int
     {
         $total = 0;
 
@@ -186,7 +189,7 @@ final class Park extends BaseModel implements Serializable
         return $total;
     }
 
-    public function getTotalAmountAttribute(): Decimal
+    protected function getTotalAmountAttribute(): Decimal
     {
         return Material::getParkAll($this->id)
             ->reduce(
@@ -201,7 +204,7 @@ final class Park extends BaseModel implements Serializable
             ->toScale(2, RoundingMode::UNNECESSARY);
     }
 
-    public function getHasOngoingBookingAttribute(): bool
+    protected function getHasOngoingBookingAttribute(): bool
     {
         if (!$this->exists || !$this->id) {
             return false;
@@ -241,6 +244,7 @@ final class Park extends BaseModel implements Serializable
         'note',
     ];
 
+    #[\Override]
     public function delete()
     {
         if ($this->total_items > 0) {
@@ -262,7 +266,13 @@ final class Park extends BaseModel implements Serializable
         'name',
     ];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -277,7 +287,7 @@ final class Park extends BaseModel implements Serializable
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
         $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where('name', 'LIKE', $term);
+        return $query->whereLike('name', $term);
     }
 
     // ------------------------------------------------------
@@ -305,7 +315,7 @@ final class Park extends BaseModel implements Serializable
         });
 
         $data = (new DotArray($park->attributesForSerialization()))
-            ->delete(['created_at', 'updated_at', 'deleted_at'])
+            ->delete(['created_at', 'updated_at', 'deleted_at', 'referent_technician_id'])
             ->all();
 
         return $format === self::SERIALIZE_SUMMARY

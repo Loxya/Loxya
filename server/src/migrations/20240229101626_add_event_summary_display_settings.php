@@ -47,7 +47,7 @@ final class AddEventSummaryDisplaySettings extends AbstractMigration
         foreach ($keys as $key) {
             $qb = $this->getDeleteBuilder();
             $qb
-                ->delete(sprintf('%ssettings', $prefix))
+                ->delete($prefix . 'settings')
                 ->where(compact('key'))
                 ->execute();
         }

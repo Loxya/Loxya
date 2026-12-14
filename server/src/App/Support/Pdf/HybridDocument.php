@@ -9,6 +9,7 @@ use Slim\Http\Response;
 
 final class HybridDocument extends HybridPdf
 {
+    #[\Override]
     public function getHtml(): string
     {
         if (env('DEBUG_EXPORT') === true || Config::getEnv() === 'test') {
@@ -27,6 +28,7 @@ final class HybridDocument extends HybridPdf
         return $this->html;
     }
 
+    #[\Override]
     public function asResponseHtml(Response $response): ResponseInterface
     {
         $content = parent::getHtml();

@@ -20,10 +20,10 @@ use function preg_match;
  */
 final class PolishIdCard extends AbstractRule
 {
-    private const ASCII_CODE_0 = 48;
-    private const ASCII_CODE_7 = 55;
-    private const ASCII_CODE_9 = 57;
-    private const ASCII_CODE_A = 65;
+    private const int ASCII_CODE_0 = 48;
+    private const int ASCII_CODE_7 = 55;
+    private const int ASCII_CODE_9 = 57;
+    private const int ASCII_CODE_A = 65;
 
     /**
      * {@inheritDoc}

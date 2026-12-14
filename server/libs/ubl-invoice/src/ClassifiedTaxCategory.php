@@ -13,28 +13,25 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class ClassifiedTaxCategory implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
-    private $name;
+    private ?string $name = null;
 
-    private $percent;
+    private ?float $percent = null;
 
-    private $taxScheme;
+    private ?TaxScheme $taxScheme = null;
 
-    private $taxExemptionReason;
+    private ?string $taxExemptionReason = null;
 
-    private $taxExemptionReasonCode;
+    private ?string $taxExemptionReasonCode = null;
 
-    private $schemeID;
+    private ?string $schemeID = null;
 
-    private $schemeName;
+    private ?string $schemeName = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getId(): ?string
     {
         if (!empty($this->id)) {
@@ -50,145 +47,84 @@ class ClassifiedTaxCategory implements XmlSerializable, XmlDeserializable
         return null;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return static
-     */
-    public function setId(?string $id)
+    public function setId(?string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     *
-     * @return static
-     */
-    public function setName(?string $name)
+    public function setName(?string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getPercent(): ?float
     {
         return $this->percent;
     }
 
-    /**
-     * @param float $percent
-     *
-     * @return static
-     */
-    public function setPercent(?float $percent)
+    public function setPercent(?float $percent): static
     {
         $this->percent = $percent;
         return $this;
     }
 
-    /**
-     * @return TaxScheme
-     */
     public function getTaxScheme(): ?TaxScheme
     {
         return $this->taxScheme;
     }
 
-    /**
-     * @param TaxScheme $taxScheme
-     *
-     * @return static
-     */
-    public function setTaxScheme(?TaxScheme $taxScheme)
+    public function setTaxScheme(?TaxScheme $taxScheme): static
     {
         $this->taxScheme = $taxScheme;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getSchemeId(): ?string
     {
         return $this->schemeID;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return static
-     */
-    public function setSchemeId(?string $id)
+    public function setSchemeId(?string $id): static
     {
         $this->schemeID = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getSchemeName(): ?string
     {
         return $this->schemeName;
     }
 
-    /**
-     * @param string $name
-     *
-     * @return static
-     */
-    public function setSchemeName(?string $name)
+    public function setSchemeName(?string $name): static
     {
         $this->schemeName = $name;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getTaxExemptionReason(): ?string
     {
         return $this->taxExemptionReason;
     }
 
-    /**
-     * @param string $taxExemptionReason
-     *
-     * @return static
-     */
-    public function setTaxExemptionReason(?string $taxExemptionReason)
+    public function setTaxExemptionReason(?string $taxExemptionReason): static
     {
         $this->taxExemptionReason = $taxExemptionReason;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getTaxExemptionReasonCode(): ?string
     {
         return $this->taxExemptionReasonCode;
     }
 
-    /**
-     * @param string $taxExemptionReasonCode
-     *
-     * @return static
-     */
-    public function setTaxExemptionReasonCode(?string $taxExemptionReasonCode)
+    public function setTaxExemptionReasonCode(?string $taxExemptionReasonCode): static
     {
         $this->taxExemptionReasonCode = $taxExemptionReasonCode;
         return $this;
@@ -198,10 +134,8 @@ class ClassifiedTaxCategory implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->getId() === null) {
             throw new InvalidArgumentException('Missing taxcategory id');
@@ -210,10 +144,6 @@ class ClassifiedTaxCategory implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -266,12 +196,8 @@ class ClassifiedTaxCategory implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

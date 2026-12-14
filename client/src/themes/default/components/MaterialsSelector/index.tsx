@@ -41,7 +41,7 @@ type Props = {
     defaultValues?: SelectedMaterial[],
 
     /**
-     * Le bookable ({@see {@link Bookable}}) dans lequel le matériel va être ajouté.
+     * Le bookable (voir {@link Bookable}) dans lequel le matériel va être ajouté.
      *
      * Si spécifié, le comportement du component changera comme suit:
      * - Si la valeur de `withBilling` est non spécifiée, c'est la valeur du
@@ -404,7 +404,7 @@ const MaterialsSelector = defineComponent({
                 const { id, quantity } = eventMaterial;
 
                 const material = this.materials.find(({ id: _id }: SourceMaterial) => _id === id);
-                if (!material || material.is_deleted || quantity <= 0) {
+                if (!material || material.is_trashed || quantity <= 0) {
                     return;
                 }
 

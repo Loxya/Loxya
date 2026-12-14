@@ -63,7 +63,7 @@ final class AddMobilizationDatesToBookable extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sevents', $prefix))
+                ->update($prefix . 'events')
                 ->set('mobilization_start_date', $mobilizationStartDate->format('Y-m-d H:i:s'))
                 ->set('mobilization_end_date', $mobilizationEndDate->format('Y-m-d H:i:s'))
                 ->where(['id' => $datum['id']])
@@ -131,7 +131,7 @@ final class AddMobilizationDatesToBookable extends AbstractMigration
 
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set('mobilization_start_date', $mobilizationStartDate->format('Y-m-d H:i:s'))
                 ->set('mobilization_end_date', $mobilizationEndDate->format('Y-m-d H:i:s'))
                 ->where(['id' => $datum['id']])

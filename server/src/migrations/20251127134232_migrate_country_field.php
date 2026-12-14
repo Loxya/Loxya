@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
 final class MigrateCountryField extends AbstractMigration
 {
-    private const TABLES = ['companies', 'parks', 'pending_users', 'persons'];
+    private const array TABLES = ['companies', 'parks', 'pending_users', 'persons'];
 
     public function up(): void
     {
@@ -20,7 +21,7 @@ final class MigrateCountryField extends AbstractMigration
         $countriesMap = array_column(
             $qb
                 ->select(['id', 'code'])
-                ->from(sprintf('%scountries', $prefix))
+                ->from($prefix . 'countries')
                 ->execute()->fetchAll('assoc'),
             'code',
             'id',
@@ -95,7 +96,7 @@ final class MigrateCountryField extends AbstractMigration
             ])
             ->create();
 
-        $now = date('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
         $data = array_map(
             static fn ($country) => array_replace($country, [
                 'name' => $country['name']['fr'],
@@ -114,7 +115,7 @@ final class MigrateCountryField extends AbstractMigration
         $countriesMap = array_column(
             $qb
                 ->select(['id', 'code'])
-                ->from(sprintf('%scountries', $prefix))
+                ->from($prefix . 'countries')
                 ->execute()->fetchAll('assoc'),
             'id',
             'code',

@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import formatAmount from '@/utils/formatAmount';
 import Icon from '@/themes/default/components/Icon';
@@ -51,12 +51,12 @@ const MaterialsSortedExtrasItem = defineComponent({
     computed: {
         unitPrice(): Decimal {
             if (!this.withBilling) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return 'unit_price' in this.extra
                 ? this.extra.unit_price
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         quantity(): number {
@@ -66,7 +66,7 @@ const MaterialsSortedExtrasItem = defineComponent({
         discountRate(): Decimal {
             return 'discount_rate' in this.extra
                 ? this.extra.discount_rate
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         hasDiscount(): boolean {
@@ -76,7 +76,7 @@ const MaterialsSortedExtrasItem = defineComponent({
         totalWithoutTaxes(): Decimal {
             return 'total_without_taxes' in this.extra
                 ? this.extra.total_without_taxes
-                : new Decimal(0);
+                : Decimal.zero();
         },
     },
     render() {

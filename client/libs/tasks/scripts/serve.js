@@ -31,9 +31,9 @@ const executor = async () => {
         let compiler;
         try {
             compiler = wrapServeCompiler(webpack(config));
-        } catch (err) {
+        } catch (error) {
             console.log(colors.red('Erreur lors de la compilation.\n'));
-            console.log(err.message || err);
+            console.log(error.message || error);
             console.log();
             process.exit(1);
         }
@@ -51,9 +51,9 @@ const executor = async () => {
             await devServer.stop();
             process.exit();
         });
-    } catch (err) {
-        if (err && err.message) {
-            console.log(err.message);
+    } catch (error) {
+        if (error && error.message) {
+            console.log(error.message);
         }
         process.exit(1);
     }

@@ -4,6 +4,49 @@ Tous les changements notables sur le projet sont documentés dans ce fichier.
 
 Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.4.0 (2026-12-14)
+
+- __[CHANGEMENT CRITIQUE]__ Loxya requiert maintenant au minimum PHP 8.3 pour fonctionner.
+- Ajoute le support PHP 8.4 et PHP 8.5.
+- Depuis l'étape de sélection des bénéficiaires d'un événement, ajoute la possibilité de 
+  créer un bénéficiaire à la volée, sans quitter la page. De la même manière, il est 
+  maintenant possible de rattacher une société à un bénéficiaire en la créant en direct.
+- Améliore l'affichage de l'application sur les petits terminaux, en particulier
+  les smartphones.
+- Ajoute la possibilité de rechercher les personnes (utilisateurs, bénéficiaires et techniciens)
+  et les sociétés par leur numéro de téléphone. Dans la recherche des bénéficiaires, on peut
+  maintenant rechercher aussi par le numéro d'enregistrement de la société.
+- Le tri des données dans les listes a été amélioré en le rendant plus naturel: quand un nom ou une
+  référence contient un nombre, ces champs sont correctement triés (1, 2, 11 au lieu de 1, 11, 2).
+- Ajoute, sur les sociétés, deux nouvelles options à côté de "Entité publique" :
+  "Association" et "Sans immatriculation", afin de mieux tenir compte des différents
+  types de clients. Une association peut renseigner son numéro RNA (en France), et une
+  société sans immatriculation n'a plus besoin de numéro d'immatriculation. Le numéro RNA
+  est affiché sur les devis et factures lorsqu'il est renseigné.
+- Les sociétés peuvent dorénavant être enregistrées sans leur numéro d'immatriculation ni
+  leur numéro de T.V.A., ce qui permet de créer rapidement une fiche client. Ces informations
+  restent nécessaires pour facturer : tant qu'elles manquent, le bénéficiaire est signalé
+  comme non facturable, et un message propose d'ouvrir sa fiche pour la compléter.
+- Un devis peut dorénavant être établi pour un client dont le numéro d'immatriculation ou
+  le numéro de T.V.A. n'est pas encore renseigné. La transformation du devis en facture
+  reste impossible jusqu'à ce que toutes les informations requises soient présentes.
+- Le nom de la banque peut désormais être indiqué et s'affiche alors dans les coordonnées
+  bancaires présentes sur les factures et les devis.
+- Dans la liste principale du matériel, ajoute les colonnes « Poids », « Pays d'origine » et une colonne
+  par caractéristique spéciale, toutes masquées par défaut. Elles peuvent être rendues visibles en
+  utilisant le bouton « Configurer les colonnes » situé dans le menu trois-points en haut à droite de
+  la page.
+- Le style des e-mails a été révisé pour corriger l'affichage en blanc sur fond blanc dans les boîtes
+  de réception d'e-mails qui ne respectent pas le thème sombre de l'utilisateur.
+- Ajoute un réglage dans les paramètres du calendrier permettant de conserver la couleur d'origine
+  des événements et réservations alors qu'ils sont passés (ils ne devienne plus gris).
+- Ajoute le niveau d'accès "Planification", qui permet aux utilisateurs concernés de gérer le
+  planning (création et modification des événements et réservations), et de consulter le matériel
+  (en lecture seule). Ils n'ont pas accès aux devis et factures, aux bénéficiaires, aux techniciens,
+  aux utilisateurs ni aux paramètres. Ils peuvent traiter les demandes de réservation portant sur
+  le matériel dont ils sont approbateurs (comme pour le niveau "Opération").
+- Les devis en brouillon peuvent maintenant être modifiés.
+
 ## 1.3.0 (2026-05-19)
 
 - Le logiciel requiert désormais la présence de `weasyprint` pour la génération des PDF.  
@@ -121,7 +164,7 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 - Dans les fiches de sorties, la période de mobilisation (dates d'enlèvement et de retour prévues)
   est affichée en haut de la première page (uniquement dans le cas où elle est différente de la
   période de l'événement).
-- Les factures avec un montant total négatif contiennent maintenant le terme "Avoir" (#529).
+- Les factures avec un montant total négatif contiennent maintenant le terme "Avoir".
 
 ## 1.1.2 (2025-05-02)
 
@@ -156,7 +199,7 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 - [Premium] Une couleur peut maintenant être assignée aux bénéficiaires.  
   Cette couleur, en plus d'apparaître à côté du nom du bénéficiaire partout dans l'application, sera aussi utilisée pour les 
   événements et réservations où le bénéficiaire est affecté en tant que bénéficiaire principal, sauf si une couleur spécifique 
-  leur a déjà été attribuée (#487).
+  leur a déjà été attribuée.
 - Ajoute la notion de "rôles des techniciens" : une page de gestion des rôles est accessible depuis le
   menu "trois points" de la liste des techniciens. Dans la page d'édition d'un technicien, un nouveau
   champ "rôles du technicien" permet d'assigner un ou plusieurs rôles au technicien. Les rôles de chaque
@@ -413,7 +456,7 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
   pour les événements / réservations avec retour / départ le même jour)
 - Corrige une incohérence au niveau de la limitation de la remise applicable aux événements contenant du
   matériel non remisable. Le système proposait de définir un pourcentage de remise sur la totalité du prix
-  (en fonction du matériel remisable) mais limitait l'application de ce pourcentage à la partie remisable (#402).
+  (en fonction du matériel remisable) mais limitait l'application de ce pourcentage à la partie remisable.
   Seuls les nouveaux devis / factures utiliseront ce nouveau mode de fonctionnement, plus logique, les anciens
   devis / factures ne seront évidemment pas modifies (les données étant de toute façon figées).
 - Corrige une erreur 403 qui s'affichait lorsqu'un serveur HTTP de type Apache était utilisé pour "servir" l'application.
@@ -453,9 +496,9 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 ## 0.22.2 (2023-08-11)
 
 - Enlève le tri par liste dans les fiches de sorties classées par parc (Premium).
-- Supprime la contrainte d'unicité sur l'e-mail de la table `persons` (#394).
+- Supprime la contrainte d'unicité sur l'e-mail de la table `persons`.
 - Ajoute des observers qui suppriment automatiquement les enregistrements "orphelins"
-  de la table `persons` (#394).
+  de la table `persons`.
 - Corrige un problème d'affichage impactant les quantités dans le sélecteur de 
   matériel lors de la suppression d'un matériel de la liste.
 
@@ -622,11 +665,11 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.19.3 (2022-10-28)
 
-- Améliore le temps de chargement des événements dans le calendrier (#210).
+- Améliore le temps de chargement des événements dans le calendrier.
 
 ## 0.19.2 (2022-07-29)
 
-- Un problème lors de la création du premier utilisateur dans le wizard d'installation a été corrigé (#367).
+- Un problème lors de la création du premier utilisateur dans le wizard d'installation a été corrigé.
 - Dans la liste du matériel, le clic sur la référence ou le nom d'un matériel ouvre à nouveau sa page.
 - La génération des factures fonctionne même si tout le matériel de la liste a une valeur de remplacement totale de 0.
 - Il est possible de cliquer sur les noms des techniciens dans la liste pour voir leur fiche.
@@ -635,16 +678,16 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 - Corrige le titre de la page d'édition d'événement.
 - Corrige les erreurs de validation pour la création des devis et du matériel en mode prêt.
-- Corrige l'affichage des horaires de techniciens sur la fiche de sortie (#366).
+- Corrige l'affichage des horaires de techniciens sur la fiche de sortie.
 
 ## 0.19.0 (2022-07-18)
 
-- Empêche la suppression des parcs qui contiennent du matériel (#362).
-- Le nom et le prénom des utilisateurs sont maintenant obligatoires (#356).
+- Empêche la suppression des parcs qui contiennent du matériel.
+- Le nom et le prénom des utilisateurs sont maintenant obligatoires.
 - Pour le matériel, la catégorie est devenue une donnée facultative. Un matériel sans catégorie est donc classé sous le label 
   "Non catégorisé" dans les listes. Lors de la suppression d'une catégorie, le matériel qui lui était assigné devient donc "non catégorisé".
 - Quand la liste du matériel des fiches de sortie est triée par catégories, celles-ci apparaissent maintenant par ordre alphabétique.
-- Un problème a été corrigé dans l'agenda ICS "public", qui rendait impossible son utilisation dans certains cas (notamment Google Agenda) (#360).
+- Un problème a été corrigé dans l'agenda ICS "public", qui rendait impossible son utilisation dans certains cas (notamment Google Agenda).
 
 ## 0.18.1 (2022-03-29)
 
@@ -652,22 +695,22 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.18.0 (2022-03-28)
 
-- __[CHANGEMENT CRITIQUE]__ Robert2 requiert maintenant au minimum PHP 7.4 pour fonctionner (#327).
-- Augmente la taille du champ `degressive_rate` des tables `bills` et `estimates` pour qu'il accepte une valeur jusqu'à 99999,99 (quand un événement est très long), au lieu de juste 99,99 (#329).
+- __[CHANGEMENT CRITIQUE]__ Robert2 requiert maintenant au minimum PHP 7.4 pour fonctionner.
+- Augmente la taille du champ `degressive_rate` des tables `bills` et `estimates` pour qu'il accepte une valeur jusqu'à 99999,99 (quand un événement est très long), au lieu de juste 99,99.
 - Ajoute la possibilité de configurer les données affichées dans les événements du calendrier 
   via la page des paramètres de l'application (fin du ticket #302).
 - Il est maintenant possible de s'abonner depuis votre application de calendrier préférée (Google Agenda, Apple Calendrier, etc.) au calendrier Robert2 / Loxya. 
-  Pour plus d'informations, rendez-vous dans les paramètres de votre instance Robert2 / Loxya, onglet "Calendrier" (#326).
-- Corrige un problème de formatage des données de configuration lors de l'installation (#100).
-- Ajoute une limite de taille des fichiers uploadés dans la configuration générale (valeur par défaut 25 Mo) (#332).
-- Ouvre le détail du matériel au clic sur son nom ou sa référence dans la liste (#331).
-- Sur la fiche de sortie, supprime la mention inutile "autre matériel" de la liste du matériel triée par sous-catégories, quand la catégorie n'a aucune sous-catégorie (#319).
-- Sur la fiche de sortie, affiche l'adresse de la société du bénéficiaire (si elle existe), à la place de celle de la personne (#341).
-- Enlève la possibilité de trier sur la colonne "quantité restante" dans la liste du matériel (#324).
-- Corrige le comportement du sélecteur de la société associée au bénéficiaire, dans le formulaire d'édition, pour qu'il fonctionne avec un grand nombre de sociétés existantes (#340).
-- Corrige le tri des bénéficiaires par nom de la société (#342).
-- Corrige le problème de rafraîchissement du calcul du matériel disponible après changement des quantités dans l'édition des événements (#348).
-- Conserve la sélection des colonnes affichées dans les listings, même après un rechargement de la page (#144).
+  Pour plus d'informations, rendez-vous dans les paramètres de votre instance Robert2 / Loxya, onglet "Calendrier".
+- Corrige un problème de formatage des données de configuration lors de l'installation.
+- Ajoute une limite de taille des fichiers uploadés dans la configuration générale (valeur par défaut 25 Mo).
+- Ouvre le détail du matériel au clic sur son nom ou sa référence dans la liste.
+- Sur la fiche de sortie, supprime la mention inutile "autre matériel" de la liste du matériel triée par sous-catégories, quand la catégorie n'a aucune sous-catégorie.
+- Sur la fiche de sortie, affiche l'adresse de la société du bénéficiaire (si elle existe), à la place de celle de la personne.
+- Enlève la possibilité de trier sur la colonne "quantité restante" dans la liste du matériel.
+- Corrige le comportement du sélecteur de la société associée au bénéficiaire, dans le formulaire d'édition, pour qu'il fonctionne avec un grand nombre de sociétés existantes.
+- Corrige le tri des bénéficiaires par nom de la société.
+- Corrige le problème de rafraîchissement du calcul du matériel disponible après changement des quantités dans l'édition des événements.
+- Conserve la sélection des colonnes affichées dans les listings, même après un rechargement de la page.
 
 ## 0.17.1 (2022-01-06)
 
@@ -675,17 +718,17 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.17.0 (2022-01-05)
 
-- Enlève la limite de caractères du champ "lieu" des événements (#300).
-- Google Maps est maintenant utilisé à la place de OpenStreetMap pour ouvrir les adresses (#300).
-- Utilise une période plutôt qu'une simple date pour le calcul des quantités disponibles du matériel (#301).
-- Il est maintenant possible de choisir ce qui est affiché ou non dans les événements sur le calendrier (#302).
+- Enlève la limite de caractères du champ "lieu" des événements.
+- Google Maps est maintenant utilisé à la place de OpenStreetMap pour ouvrir les adresses.
+- Utilise une période plutôt qu'une simple date pour le calcul des quantités disponibles du matériel.
+- Il est maintenant possible de choisir ce qui est affiché ou non dans les événements sur le calendrier.
 - Affiche le nom de l'utilisateur qui a créé l'événement dans la fenêtre d'événement.
-- Supprime automatiquement la sous-catégorie quand la catégorie change lors de la sauvegarde du matériel (#306).
-- Permet la création des inventaires de retour dès le premier jour des événements, sans pouvoir les terminer avant leur dernier jour (#307).
-- Ajoute un paramètre permettant d'afficher ou non les numéros légaux sur les fiches de sortie (#310).
-- Ajoute une colonne vide "Qté retour" dans la liste du matériel des fiches de sortie (#313).
-- Trie les listes de matériel imprimées selon la catégorie (en affichant leur nom) en plus des sous-catégories (#315).
-- Améliore les performances du chargement des événements du calendrier (de ~4 secondes à ~150 millisecondes sur un calendrier rempli) (#32).
+- Supprime automatiquement la sous-catégorie quand la catégorie change lors de la sauvegarde du matériel.
+- Permet la création des inventaires de retour dès le premier jour des événements, sans pouvoir les terminer avant leur dernier jour.
+- Ajoute un paramètre permettant d'afficher ou non les numéros légaux sur les fiches de sortie.
+- Ajoute une colonne vide "Qté retour" dans la liste du matériel des fiches de sortie.
+- Trie les listes de matériel imprimées selon la catégorie (en affichant leur nom) en plus des sous-catégories.
+- Améliore les performances du chargement des événements du calendrier (de ~4 secondes à ~150 millisecondes sur un calendrier rempli).
 
 ## 0.16.2 (2021-11-04)
 
@@ -698,42 +741,42 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 ## 0.16.0 (2021-11-02)
 
 - Commence l'amélioration du code front-end : réécriture en TypeScript, et utilisation de la nouvelle "composition API" de Vue.js.
-- Corrige le comportement de la modale d'assignation de technicien (étape 3 de l'édition d'événement) en cas d'erreur serveur (#294).
-- Corrige le comportement du calendrier principal quand un technicien a été supprimé (#293).
-- Permet l'affichage des techniciens mis à la corbeille (#293).
-- Corrige le problème d'assignation de technicien avec MySQL 5.7 (#294).
-- À l'étape 4 de l'édition d'événement, ajoute la possibilité de sélectionner un autre événement pour réutiliser sa liste de matériel (#291).
+- Corrige le comportement de la modale d'assignation de technicien (étape 3 de l'édition d'événement) en cas d'erreur serveur.
+- Corrige le comportement du calendrier principal quand un technicien a été supprimé.
+- Permet l'affichage des techniciens mis à la corbeille.
+- Corrige le problème d'assignation de technicien avec MySQL 5.7.
+- À l'étape 4 de l'édition d'événement, ajoute la possibilité de sélectionner un autre événement pour réutiliser sa liste de matériel.
 
 ## 0.15.1 (2021-09-21)
 
-- Corrige une migration avec l'utilisation de préfixe de table (#288).
+- Corrige une migration avec l'utilisation de préfixe de table.
 
 ## 0.15.0 (2021-09-08)
 
-- Change l'étape 3 de création / modification d'événement : ajoute une frise temporelle permettant de visualiser les assignations de tous les techniciens pour la période de l'événement, et d'assigner les techniciens à des horaires précis (#193).
-- Ajoute une page qui affiche les informations d'un technicien (#188).
-- Ajoute un onglet "Agenda" dans la page des techniciens qui montre un calendrier avec toutes les assignations du technicien (#188).
-- Ajoute un filtre dans la liste des techniciens permettant de n'afficher que ceux qui sont disponibles dans une période donnée (#189).
+- Change l'étape 3 de création / modification d'événement : ajoute une frise temporelle permettant de visualiser les assignations de tous les techniciens pour la période de l'événement, et d'assigner les techniciens à des horaires précis.
+- Ajoute une page qui affiche les informations d'un technicien.
+- Ajoute un onglet "Agenda" dans la page des techniciens qui montre un calendrier avec toutes les assignations du technicien.
+- Ajoute un filtre dans la liste des techniciens permettant de n'afficher que ceux qui sont disponibles dans une période donnée.
 - Ajoute la possibilité d'afficher un logo sur les PDF (en ajoutant une clé `company.logo` dans les `settings.json` et un fichier dans `public/img/`).
-- Affiche le détail des horaires des techniciens dans les fiches de sortie (#190).
-- Adapte l'affichage de la liste des techniciens dans la fenêtre d'événement et à l'étape 5 de l'édition d'événement (#191).
-- Ajoute un onglet "Techniciens" dans la fenêtre d'événement qui affiche une frise temporelle des assignations (#192).
-- Corrige le comportement des champs de quantité à l'étape 4 de l'édition d'événement (#213).
+- Affiche le détail des horaires des techniciens dans les fiches de sortie.
+- Adapte l'affichage de la liste des techniciens dans la fenêtre d'événement et à l'étape 5 de l'édition d'événement.
+- Ajoute un onglet "Techniciens" dans la fenêtre d'événement qui affiche une frise temporelle des assignations.
+- Corrige le comportement des champs de quantité à l'étape 4 de l'édition d'événement.
 - Corrige le comportement du bouton "Afficher les quantités à date..." de la page de listing du matériel.
-- Sécurise le fichier `progress.json` de l'assistant d'installation si on saute l'étape de création des catégories (#169).
-- Conserve en mémoire les données des formulaires en cours de remplissage pour les nouveaux bénéficiaires, techniciens, matériel, parcs et utilisateurs (#173).
+- Sécurise le fichier `progress.json` de l'assistant d'installation si on saute l'étape de création des catégories.
+- Conserve en mémoire les données des formulaires en cours de remplissage pour les nouveaux bénéficiaires, techniciens, matériel, parcs et utilisateurs.
 - Uniformise l'affichage des principaux formulaires.
 - Ferme la fenêtre automatiquement et centre la frise temporelle sur le nouvel événement qui vient d'être créé après une duplication.
-- Ajoute une infobulle au dessus des événements lors de leur déplacement dans les frises temporelles pour mieux visualiser les nouvelles dates avant de valider le déplacement (#247).
+- Ajoute une infobulle au dessus des événements lors de leur déplacement dans les frises temporelles pour mieux visualiser les nouvelles dates avant de valider le déplacement.
 - Améliore l'utilisation des caractéristiques spéciales dans la page d'ajout / modification du matériel.
 - Rend les catégories non-supprimables quand du matériel leur est assigné.
 - Affiche systématiquement l'option par défaut dans les listes de sélection, même vides, plutôt qu'aucune option.
-- Ajoute des messages d'aide dans l'encart de création de devis et factures, concernant les remises quand du matériel non-remisable est présent dans l'événement (#253).
+- Ajoute des messages d'aide dans l'encart de création de devis et factures, concernant les remises quand du matériel non-remisable est présent dans l'événement.
 - Corrige l'étape "3 - société" de l'assistant d'installation.
 
 ## 0.14.3 (2021-07-12)
 
-- Corrige la migration qui posait problème avec les préfixes de table (#198).
+- Corrige la migration qui posait problème avec les préfixes de table.
 
 ## 0.14.2 (2021-07-09)
 
@@ -741,35 +784,35 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.14.1 (2021-07-08)
 
-- Corrige une migration qui posait problème (#196).
+- Corrige une migration qui posait problème.
 
 ## 0.14.0 (2021-07-07)
 
-- Ajoute la possibilité de vérifier que tout le matériel est bien retourné à la fin d'un événement (#4).
+- Ajoute la possibilité de vérifier que tout le matériel est bien retourné à la fin d'un événement.
 - Simplifie la signification des couleurs des événements dans le calendrier.
 - Désactive le cache des routes d'API pour l'environnement de développement.
 - Désactive quelques règles ESlint pour faciliter le développement.
 - Améliore et corrige le système d'affichage du titre des pages.
 - Utilise des icônes cohérents pour le statut des événements dans le calendrier et la fenêtre d'événement.
-- Ajoute une petite légende sous le calendrier pour expliquer les couleurs et icônes des événements (#155).
-- Affiche les caractéristiques spéciales du matériel dans les fiches de sortie (#147).
-- Ajoute la possibilité d'imprimer (en PDF) une liste de tout le matériel (ou de chaque parc séparément), à des fins d'inventaire (#149).
-- Ajoute la possibilité d'archiver un événement, s'il est passé et que son inventaire de retour a été effectué (#152) (👏 @adamlarat).
-- Ajoute la gestion des paramètres des fiches de sortie (#150), permettant de :
+- Ajoute une petite légende sous le calendrier pour expliquer les couleurs et icônes des événements.
+- Affiche les caractéristiques spéciales du matériel dans les fiches de sortie.
+- Ajoute la possibilité d'imprimer (en PDF) une liste de tout le matériel (ou de chaque parc séparément), à des fins d'inventaire.
+- Ajoute la possibilité d'archiver un événement, s'il est passé et que son inventaire de retour a été effectué (👏 @adamlarat).
+- Ajoute la gestion des paramètres des fiches de sortie, permettant de :
   - Choisir le type de classement pour la liste du matériel (par catégories, sous-catégories, par parc ou bien non classé).
   - Mettre un texte personnalisé en bas de page des fiches de sortie.
-- Permet la suppression des utilisateurs qui ont déjà créé des événements (#159).
-- À la création d'un matériel, le champ "parc" est pré-rempli uniquement si il n'existe qu'un seul parc dans la liste (#162).
-- Met en valeur les champs qui ont des erreurs de validation avec une bordure rouge (#161).
+- Permet la suppression des utilisateurs qui ont déjà créé des événements.
+- À la création d'un matériel, le champ "parc" est pré-rempli uniquement si il n'existe qu'un seul parc dans la liste.
+- Met en valeur les champs qui ont des erreurs de validation avec une bordure rouge.
 - Regroupe les boutons d'actions secondaires de la fenêtre des événements dans un menu.
 - Ajoute une action secondaire dans la fenêtre des événements pour supprimer l'événement.
-- Ajoute une action secondaire dans la fenêtre des événements pour cloner l'événement avec de nouvelles dates (#120).
-- Optimise le chargement de la liste des parcs en ajoutant un bouton qui récupère le montant total du parc (#171).
+- Ajoute une action secondaire dans la fenêtre des événements pour cloner l'événement avec de nouvelles dates.
+- Optimise le chargement de la liste des parcs en ajoutant un bouton qui récupère le montant total du parc.
 - Affiche les totaux du parc dans son formulaire de modification.
 
 ## 0.13.2 (2021-05-31)
 
-- Corrige l'affichage de la valeur de remplacement du matériel dans les fiches de sortie en mode "flat" (#156).
+- Corrige l'affichage de la valeur de remplacement du matériel dans les fiches de sortie en mode "flat".
 
 ## 0.13.1 (2021-05-25)
 
@@ -777,56 +820,56 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.13.0 (2021-05-14)
 
-- Corrige un problème avec le nom de la base de données de test (#128 et #129).
-- Ajoute la création / suppression de devis pour les événements (#5).
-- __[CHANGEMENT CRITIQUE]__ Robert2 requiert maintenant au minimum PHP 7.3 pour fonctionner (#78).
-- Ajoute le support de la version 8.0 de PHP (#71).
-- Ajoute la possibilité de renseigner une référence (numéro client) aux bénéficiaires (#122).
+- Corrige un problème avec le nom de la base de données de testet #129).
+- Ajoute la création / suppression de devis pour les événements.
+- __[CHANGEMENT CRITIQUE]__ Robert2 requiert maintenant au minimum PHP 7.3 pour fonctionner.
+- Ajoute le support de la version 8.0 de PHP.
+- Ajoute la possibilité de renseigner une référence (numéro client) aux bénéficiaires.
 - Améliore les données affichées dans les PDF (fiches de sortie, devis et factures), en y ajoutant la référence
   (numéro client) du bénéficiaire (voir #122) et les numéros de téléphone des techniciens et des bénéficiaires.
 - Corrige l'affichage des numéros légaux de l'entreprise (SIRET, etc.) sur les devis et factures.
-- Corrige le nom des fichiers uploadés comme documents du matériel pour qu'il conserve son extension (#132).
-- N'affiche plus les tags protégés (tags système) dans la page des étiquettes, pour éviter les confusions (#134).
-- Accorde en nombre le terme "durée X jour(s)" dans les événements (#135).
-- Corrige les problèmes d'affichage de la page de gestion des caractéristiques spéciales de matériel (#133).
-- Empêche la suppression d'un événement si celui-ci est confirmé, même si la poubelle est affichée (#137).
-- Corrige le problème d'affichage des titres des pages quand on change d'onglet (#142).
+- Corrige le nom des fichiers uploadés comme documents du matériel pour qu'il conserve son extension.
+- N'affiche plus les tags protégés (tags système) dans la page des étiquettes, pour éviter les confusions.
+- Accorde en nombre le terme "durée X jour(s)" dans les événements.
+- Corrige les problèmes d'affichage de la page de gestion des caractéristiques spéciales de matériel.
+- Empêche la suppression d'un événement si celui-ci est confirmé, même si la poubelle est affichée.
+- Corrige le problème d'affichage des titres des pages quand on change d'onglet.
 - Affiche la description de l'événement dans la fiche de sortie en PDF et améliore son affichage à
-  l'étape 5 de la modification d'événement (#139).
+  l'étape 5 de la modification d'événement.
 - Permet la configuration du type d'affichage du matériel dans les fiches de sortie, pour le classer soit par
-  sous-catégories, soit par parcs, ou bien sans classement particulier (#139).
-- Ajoute la possibilité de renseigner un poste occupé pour chaque technicien d'un événement (#140).
-- Permet l'ajout d'une photo associée au matériel (#138).
+  sous-catégories, soit par parcs, ou bien sans classement particulier.
+- Ajoute la possibilité de renseigner un poste occupé pour chaque technicien d'un événement.
+- Permet l'ajout d'une photo associée au matériel.
 
 ## 0.12.0 (2021-03-29)
 
 - Améliore le calcul du matériel restant dans les événements.
-- Ajoute la possibilité de limiter les caractéristiques spéciales du matériel par catégorie (#91).
-- Ajoute le type "date" aux caractéristiques spéciales du matériel (#90).
-- Permet l'envoi de documents (fichiers PDF, images JPEG ou PNG) associés à du matériel (#92).
-- Ajoute la possibilité d'afficher les quantités de matériel disponibles pour une date donnée, dans le listing du matériel (#93).
-- Corrige le lien vers le repo (Github au lieu de Gitlab) dans la modale des détails d'erreur (#97).
-- Dans l'édition d'un événement, la modification de la date de début ne change plus la date de fin automatiquement (#99).
+- Ajoute la possibilité de limiter les caractéristiques spéciales du matériel par catégorie.
+- Ajoute le type "date" aux caractéristiques spéciales du matériel.
+- Permet l'envoi de documents (fichiers PDF, images JPEG ou PNG) associés à du matériel.
+- Ajoute la possibilité d'afficher les quantités de matériel disponibles pour une date donnée, dans le listing du matériel.
+- Corrige le lien vers le repo (Github au lieu de Gitlab) dans la modale des détails d'erreur.
+- Dans l'édition d'un événement, la modification de la date de début ne change plus la date de fin automatiquement.
 - Affiche certains messages d'aide sur plusieurs lignes, et corrige quelques fautes dans ces messages.
 - Améliore l'affichage de la page du calendrier.
-- Permet la suppression des caractéristiques spéciales de matériel (#101).
-- Ajoute la possibilité de mettre des chiffres dans le nom des caractéristiques spéciales (#103).
-- Améliore l'affichage de l'onglet "Facturation" des événements pour les utilisateurs du groupe "visiteur" (#104).
-- Place le champ "sous-catégorie" en dessous du champ "catégorie" dans l'édition de matériel (#105).
-- Pré-rempli le champ "quantité" du formulaire de nouveau matériel à 1 (#106).
+- Permet la suppression des caractéristiques spéciales de matériel.
+- Ajoute la possibilité de mettre des chiffres dans le nom des caractéristiques spéciales.
+- Améliore l'affichage de l'onglet "Facturation" des événements pour les utilisateurs du groupe "visiteur".
+- Place le champ "sous-catégorie" en dessous du champ "catégorie" dans l'édition de matériel.
+- Pré-rempli le champ "quantité" du formulaire de nouveau matériel à 1.
 - Dans le listing du matériel, ajoute un lien vers la gestion des caractéristiques spéciales.
-- Ajoute la possibilité de modifier le nom des caractéristiques spéciales (#107).
-- Améliore la disposition des filtres dans les pages de listing du matériel (#114).
-- Supprime la pagination côté serveur pour le matériel à l'étape 4 de l'édition d'événement, et améliore l'UX (#115).
-- Ajoute quelques informations (dates, bénéficiaires, techniciens) au survol des événements dans le calendrier (#117).
-- Augmente le zoom maximum du calendrier à 6 mois pour élargir la vision globale de la frise temporelle (#118).
+- Ajoute la possibilité de modifier le nom des caractéristiques spéciales.
+- Améliore la disposition des filtres dans les pages de listing du matériel.
+- Supprime la pagination côté serveur pour le matériel à l'étape 4 de l'édition d'événement, et améliore l'UX.
+- Ajoute quelques informations (dates, bénéficiaires, techniciens) au survol des événements dans le calendrier.
+- Augmente le zoom maximum du calendrier à 6 mois pour élargir la vision globale de la frise temporelle.
 - Ajoute le titre des pages dans l'onglet du navigateur.
-- Améliore le système de recherche des bénéficiaires pour inclure aussi le nom de la structure associée à la personne (#119).
+- Améliore le système de recherche des bénéficiaires pour inclure aussi le nom de la structure associée à la personne.
 
 ## 0.11.0 (2021-01-14)
 
 - Met à jour les dépendances du projet.
-- Ajoute un fichier de config pour le "dependabot" de Github (#86).
+- Ajoute un fichier de config pour le "dependabot" de Github.
 - Le numéro de version du projet est maintenant centralisé dans un fichier `VERSION` à la racine.
 - Les sources du client sont maintenant embarquées dans un dossier `dist/` côté client et non directement côté serveur.  
   Ceci va, par exemple, permettre de simplifier les mises à jour de la version compilée du client (via un simple `yarn build`).
@@ -835,11 +878,11 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 - Améliorations internes de la validation des données.
 - Ajoute une page de vue du matériel en détail.
 - Utilise des onglets dans la page de vue du matériel.
-- Dans l'édition d'événements, la recherche directe des bénéficiaires et techniciens dans le champ multiple permet de tous les retrouver (#36).
-- Ajoute des boutons dans la page des catégories, permettant d'ouvrir la liste du matériel d'une catégorie ou sous-catégorie (#51).
-- Supprime automatiquement les espaces vides inutiles dans les champs des formulaires (#87).
-- Si plusieurs parcs existent, un sélecteur dans le calendrier permet de filtrer les événements qui contiennent au moins un matériel d'un parc sélectionné (#94).
-- Dans la liste des parcs (s'il y en a plusieurs), un lien sur chaque parc permet d'ouvrir le calendrier, filtré par ce parc (#94).
+- Dans l'édition d'événements, la recherche directe des bénéficiaires et techniciens dans le champ multiple permet de tous les retrouver.
+- Ajoute des boutons dans la page des catégories, permettant d'ouvrir la liste du matériel d'une catégorie ou sous-catégorie.
+- Supprime automatiquement les espaces vides inutiles dans les champs des formulaires.
+- Si plusieurs parcs existent, un sélecteur dans le calendrier permet de filtrer les événements qui contiennent au moins un matériel d'un parc sélectionné.
+- Dans la liste des parcs (s'il y en a plusieurs), un lien sur chaque parc permet d'ouvrir le calendrier, filtré par ce parc.
 
 ## 0.10.2 (2020-11-16)
 
@@ -847,21 +890,21 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.10.1 (2020-11-10)
 
-- Met à jour les dépendances côté serveur (+ corrige un bug avec Twig) (#55) (👏 @Tuxem).
+- Met à jour les dépendances côté serveur (+ corrige un bug avec Twig) (👏 @Tuxem).
 
 ## 0.10.0 (2020-11-06)
 
 - Ajoute un nouveau champ `reference` à la table `events` permettant d'identifier  
-  chaque événement côté machine après un import par exemple (non utilisé dans l'interface) (#45).
+  chaque événement côté machine après un import par exemple (non utilisé dans l'interface).
 - Met à jour Phinx (système de migration de la base de données).
-- Change le terme "Salut" en "Bonjour" en haut de l'application (#46).
-- Autorise le signe "+" dans la référence du matériel (#43).
-- Adapte les factures au cas où la T.V.A n'est pas applicable (#24).
-- Ajoute un filtre sur le calendrier permettant de n'afficher que les événements qui ont du matériel manquant (#42).
-- Permet la modification des événements passés dans le calendrier (#41).
+- Change le terme "Salut" en "Bonjour" en haut de l'application.
+- Autorise le signe "+" dans la référence du matériel.
+- Adapte les factures au cas où la T.V.A n'est pas applicable.
+- Ajoute un filtre sur le calendrier permettant de n'afficher que les événements qui ont du matériel manquant.
+- Permet la modification des événements passés dans le calendrier.
 - Affiche une alerte dans les événements qui n'ont pas de bénéficiaire, et cache leur bouton "imprimer".
-- Trie les personnes (bénéficiaires et techniciens) sur le nom de famille par défaut (#37).
-- Corrige le bug d'affichage des sociétés et des pays dans le formulaire des personnes (#50).
+- Trie les personnes (bénéficiaires et techniciens) sur le nom de famille par défaut.
+- Corrige le bug d'affichage des sociétés et des pays dans le formulaire des personnes.
 
 ## 0.9.2 (2020-10-13)
 
@@ -869,36 +912,36 @@ Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v
 
 ## 0.9.1 (2020-08-04)
 
-- Fix display name of beneficiaries in PDF files (bills and event summary) (#31).
-- Fix materials list columns visibility in event step 4 when billing mode 'none' or when event is not billable (#30).
+- Fix display name of beneficiaries in PDF files (bills and event summary).
+- Fix materials list columns visibility in event step 4 when billing mode 'none' or when event is not billable.
 
 ## 0.9.0 (2020-07-31)
 
 - Update dependencies
-- Remove bills file storage, and always re-create PDFs on demand (#8).
-- Change bills numbers to be successive instead of using date of creation (#8).
-- Fix total replacement amount of parks material (#6).
-- Add a flag `has_missing_materials` in each event's data (#16).
-- Fix undefined index in step 6 of install wizard (#26).
-- Make the event summary printable (#15).
-- Fix the `taggables` table `PRIMARY` constraint (#28).
-- Automatically manage duplicate Person (technician / beneficiary) by adding the right tag (#14).
-- Fix totals of items in parks listing, and add total in stock (#6).
-- Display an icon (warning) on timeline events when they miss some materials (#16).
+- Remove bills file storage, and always re-create PDFs on demand.
+- Change bills numbers to be successive instead of using date of creation.
+- Fix total replacement amount of parks material.
+- Add a flag `has_missing_materials` in each event's data.
+- Fix undefined index in step 6 of install wizard.
+- Make the event summary printable.
+- Fix the `taggables` table `PRIMARY` constraint.
+- Automatically manage duplicate Person (technician / beneficiary) by adding the right tag.
+- Fix totals of items in parks listing, and add total in stock.
+- Display an icon (warning) on timeline events when they miss some materials.
 - Add a tooltip when hovering events on the timeline with information about event' status.
-- Add a column "quantity" on the left of materials choice table in event's step 4 (#19).
+- Add a column "quantity" on the left of materials choice table in event's step 4.
 - Fix interactive updates of quantities, amounts and buttons in event's materials choice table.
-- Make the event summary printable (#15).
+- Make the event summary printable.
 
 ## 0.8.2 (2020-07-02)
 
-- Fix color of events in calendar (#11).
+- Fix color of events in calendar.
 - Update webclient to version 0.8.1.
 
 ## 0.8.1 (2020-07-01)
 
 - Fix `composer.json` & `.htaccess` files, and improve release script.
-- Fix color of events in calendar (#11).
+- Fix color of events in calendar.
 
 ## 0.8.0 (2020-06-17)
 

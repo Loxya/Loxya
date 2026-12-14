@@ -12,109 +12,69 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class PayeeParty implements XmlSerializable, XmlDeserializable
 {
-    private $partyIdentificationId;
+    private ?string $partyIdentificationId = null;
 
-    private $partyIdentificationSchemeId;
+    private ?string $partyIdentificationSchemeId = null;
 
-    private $partyName;
+    private ?string $partyName = null;
 
-    private $partyLegalEntityCompanyId;
+    private ?string $partyLegalEntityCompanyId = null;
 
-    private $partyLegalEntityCompanySchemeId;
+    private ?string $partyLegalEntityCompanySchemeId = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getPartyIdentificationId(): ?string
     {
         return $this->partyIdentificationId;
     }
 
-    /**
-     * @param string|null $partyIdentificationId
-     *
-     * @return static
-     */
-    public function setPartyIdentificationId(?string $partyIdentificationId)
+    public function setPartyIdentificationId(?string $partyIdentificationId): static
     {
         $this->partyIdentificationId = $partyIdentificationId;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getPartyIdentificationSchemeId(): ?string
     {
         return $this->partyIdentificationSchemeId;
     }
 
-    /**
-     * @param  string|null  $partyIdentificationSchemeId
-     *
-     * @return static
-     */
-    public function setPartyIdentificationSchemeId(?string $partyIdentificationSchemeId)
+    public function setPartyIdentificationSchemeId(?string $partyIdentificationSchemeId): static
     {
         $this->partyIdentificationSchemeId = $partyIdentificationSchemeId;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getPartyName(): ?string
     {
         return $this->partyName;
     }
 
-    /**
-     * @param string|null $partyName
-     *
-     * @return static
-     */
-    public function setPartyName(?string $partyName)
+    public function setPartyName(?string $partyName): static
     {
         $this->partyName = $partyName;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getPartyLegalEntityCompanyId(): ?string
     {
         return $this->partyLegalEntityCompanyId;
     }
 
-    /**
-     * @param string|null $partyLegalEntityCompanyId
-     *
-     * @return static
-     */
-    public function setPartyLegalEntityCompanyId(?string $partyLegalEntityCompanyId)
+    public function setPartyLegalEntityCompanyId(?string $partyLegalEntityCompanyId): static
     {
         $this->partyLegalEntityCompanyId = $partyLegalEntityCompanyId;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getPartyLegalEntityCompanySchemeId(): ?string
     {
         return $this->partyLegalEntityCompanySchemeId;
     }
 
-    /**
-     * @param  string|null  $partyLegalEntityCompanySchemeId
-     *
-     * @return static
-     */
-    public function setPartyLegalEntityCompanySchemeId(?string $partyLegalEntityCompanySchemeId)
+    public function setPartyLegalEntityCompanySchemeId(?string $partyLegalEntityCompanySchemeId): static
     {
         $this->partyLegalEntityCompanySchemeId = $partyLegalEntityCompanySchemeId;
         return $this;
@@ -122,10 +82,6 @@ class PayeeParty implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -164,12 +120,8 @@ class PayeeParty implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

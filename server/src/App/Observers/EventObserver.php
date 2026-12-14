@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace Loxya\Observers;
 
-use Brick\Math\BigDecimal as Decimal;
 use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\ReturnPolicy;
 use Loxya\Models\Event;
 use Loxya\Support\Invoicing\TaxRegime;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Period;
 
 final class EventObserver

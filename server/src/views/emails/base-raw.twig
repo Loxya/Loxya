@@ -1,0 +1,35 @@
+{% extends 'emails/base.twig' %}
+
+{% block head %}
+    <meta name="color-scheme" content="light dark" />
+    <meta name="supported-color-schemes" content="light dark" />
+
+    <style type="text/css" rel="stylesheet" media="all">
+        :root {
+            color-scheme: light dark;
+            supported-color-schemes: light dark;
+        }
+
+        body,
+        .body {
+            background-color: #fff;
+            font-family: Arial, sans-serif;
+            color: #333;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body,
+            .body {
+                background-color: #333;
+                color: #fff;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <div class="body">
+        {%~ block content %}{% endblock %}
+        {{~ include('emails/@blocks/signature.twig') }}
+    </div>
+{% endblock %}

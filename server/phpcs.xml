@@ -4,7 +4,7 @@
     <file>./libs</file>
     <file>./tests</file>
 
-    <config name="testVersion" value="8.1-" />
+    <config name="testVersion" value="8.3-" />
 
     <arg name="basepath" value="." />
     <arg name="extensions" value="php" />
@@ -15,7 +15,9 @@
         <exclude name="PSR2.Classes.PropertyDeclaration.Underscore" />
         <exclude name="PSR2.Methods.MethodDeclaration.Underscore" />
 
-        <exclude name="PSR12.Files.FileHeader.SpacingAfterBlock" />
+        <exclude name="PSR12.Files.FileHeader.SpacingAfterTagBlock" />
+        <exclude name="PSR12.Files.FileHeader.SpacingAfterUseBlock" />
+        <exclude name="PSR12.Files.FileHeader.SpacingAfterUseFunctionBlock" />
         <exclude name="PSR12.Classes.ClassInstantiation.MissingParentheses" />
 
         <!-- https://github.com/squizlabs/PHP_CodeSniffer/issues/3291 -->
@@ -23,9 +25,16 @@
         <exclude name="Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore" />
     </rule>
 
-    <rule ref="PHPCompatibility">
+    <!-- PHP Compatibility -->
+    <rule ref="PHPCompatibilitySymfonyPolyfillPHP84">
         <exclude name="PHPCompatibility.FunctionUse.ArgumentFunctionsReportCurrentValue" />
+        <exclude name="PHPCompatibility.Interfaces.RemovedSerializable.Deprecated" />
+        <exclude name="PHPCompatibility.Interfaces.InternalInterfaces.backedenumFound" />
+
+        <!-- TODO: À ré-activer lorsqu'il n'y aura plus de faux positifs avec les enums. -->
+        <exclude name="PHPCompatibility.Variables.ForbiddenThisUseContexts" />
     </rule>
+    <rule ref="PHPCompatibilitySymfonyPolyfillPHP85" />
 
     <!-- Arrays -->
     <rule ref="Squiz.Arrays.ArrayBracketSpacing" />
@@ -54,6 +63,7 @@
 
     <!-- Classes -->
     <rule ref="Squiz.Classes.LowercaseClassKeywords" />
+    <rule ref="SlevomatCodingStandard.Classes.ClassKeywordOrder" />
     <rule ref="SlevomatCodingStandard.Classes.TraitUseDeclaration" />
     <rule ref="SlevomatCodingStandard.Classes.DisallowMultiConstantDefinition" />
     <rule ref="SlevomatCodingStandard.Classes.DisallowMultiPropertyDefinition" />
@@ -232,6 +242,17 @@
             <property name="searchAnnotations" type="bool" value="true" />
         </properties>
     </rule>
+    <rule ref="SlevomatCodingStandard.Namespaces.ReferenceUsedNamesOnly">
+        <properties>
+            <property name="searchAnnotations" value="true" />
+            <property name="allowPartialUses" value="true" />
+            <property name="allowWhenNoNamespace" value="false" />
+            <property name="allowFullyQualifiedExceptions" value="true" />
+            <property name="allowFullyQualifiedGlobalClasses" value="true" />
+            <property name="allowFullyQualifiedGlobalFunctions" value="true" />
+            <property name="allowFullyQualifiedGlobalConstants" value="true" />
+        </properties>
+    </rule>
 
     <!-- Numbers -->
     <rule ref="SlevomatCodingStandard.Numbers.RequireNumericLiteralSeparator">
@@ -292,10 +313,7 @@
 
     <!-- TypeHints -->
     <rule ref="SlevomatCodingStandard.TypeHints.LongTypeHints" />
-    <!--
-    TODO: Lorsque PHP 8.3+ uniquement sera utilisé dans l'application :
     <rule ref="SlevomatCodingStandard.TypeHints.ClassConstantTypeHint" />
-    -->
     <rule ref="SlevomatCodingStandard.TypeHints.ReturnTypeHintSpacing" />
     <rule ref="SlevomatCodingStandard.TypeHints.UselessConstantTypeHint" />
     <rule ref="SlevomatCodingStandard.TypeHints.NullableTypeForNullDefaultValue" />
@@ -331,6 +349,7 @@
     <!-- Files -->
     <rule ref="Generic.Files.LineLength">
         <properties>
+            <property name="lineLimit" value="150" />
             <property name="ignoreComments" type="boolean" value="true" />
         </properties>
         <exclude-pattern>*/tests/*</exclude-pattern>

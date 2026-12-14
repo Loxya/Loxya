@@ -86,7 +86,7 @@ const BeneficiaryViewBillingEstimates = defineComponent({
                         if (!('number' in estimate) || estimate.number === undefined) {
                             return (
                                 <span class="BeneficiaryViewBillingEstimates__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -124,7 +124,7 @@ const BeneficiaryViewBillingEstimates = defineComponent({
                         if (estimate.date === undefined) {
                             return (
                                 <span class="BeneficiaryViewBillingEstimates__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -141,7 +141,7 @@ const BeneficiaryViewBillingEstimates = defineComponent({
                     ],
                     sortable: (ascending: boolean) => (
                         (a: Estimate, b: Estimate): number => {
-                            const result = a.total_without_taxes.cmp(b.total_without_taxes);
+                            const result = a.total_without_taxes.compareTo(b.total_without_taxes);
                             return ascending ? result : -result;
                         }
                     ),
@@ -158,7 +158,7 @@ const BeneficiaryViewBillingEstimates = defineComponent({
                     ],
                     sortable: (ascending: boolean) => (
                         (a: Estimate, b: Estimate): number => {
-                            const result = a.total_with_taxes.cmp(b.total_with_taxes);
+                            const result = a.total_with_taxes.compareTo(b.total_with_taxes);
                             return ascending ? result : -result;
                         }
                     ),
@@ -300,6 +300,9 @@ const BeneficiaryViewBillingEstimates = defineComponent({
             if (shouldRefetch) {
                 this.fetchData();
                 this.$emit('refetchNeeded');
+
+                // - Actualise les statistiques factures.
+                this.$store.dispatch('invoicesStats/fetch');
             }
         },
 

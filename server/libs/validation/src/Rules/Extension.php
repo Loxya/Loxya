@@ -20,8 +20,7 @@ use const PATHINFO_EXTENSION;
  */
 final class Extension extends AbstractRule
 {
-    /** @var string */
-    private $extension;
+    private string $extension;
 
     /**
      * Initializes the rule.

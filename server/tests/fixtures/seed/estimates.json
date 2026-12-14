@@ -2,7 +2,7 @@
     {
         "id": 1,
         "uuid": "c6b4311e-cbec-487e-87e6-2b287d3f12d7",
-        "format": 3,
+        "format": 4,
         "status": "accepted",
         "number": "D-2021-00001",
         "date": "2021-01-30 14:00:00",
@@ -26,9 +26,14 @@
         "buyer_id": 1,
         "buyer_type": "company",
         "buyer_reference": "0001",
+        "buyer_is_public_entity": false,
+        "buyer_is_association": false,
+        "buyer_is_unregistered": false,
         "buyer_legal_name": "Testing, Inc",
         "buyer_registration_id": "12345678900001",
+        "buyer_association_identifier": null,
         "buyer_vat_number": "FR32123456789",
+        "buyer_service_code": null,
         "buyer_first_name": "Jean",
         "buyer_last_name": "Fountain",
         "buyer_street": "10 avenue de la gare",
@@ -76,18 +81,39 @@
         "global_tax_regime": null,
         "global_tax_exemption_code": null,
         "global_tax_exemption_reason": null,
+        "global_tax_breakdown": null,
         "total_taxes": [
             {
                 "type": "S",
                 "value": "20.000",
                 "base": "817.71",
-                "total": "163.54"
+                "total": "163.54",
+                "breakdown": {
+                    "service": {
+                        "base": "817.71",
+                        "total": "163.54"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             },
             {
                 "type": "S",
                 "value": "5.500",
                 "base": "4.57",
-                "total": "0.25"
+                "total": "0.25",
+                "breakdown": {
+                    "service": {
+                        "base": "4.57",
+                        "total": "0.25"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             }
         ],
         "total_with_taxes": "986.07",
@@ -151,9 +177,14 @@
         "buyer_id": 1,
         "buyer_type": "company",
         "buyer_reference": "0001",
+        "buyer_is_public_entity": false,
+        "buyer_is_association": false,
+        "buyer_is_unregistered": false,
         "buyer_legal_name": "Testing, Inc",
         "buyer_registration_id": "12345678900001",
+        "buyer_association_identifier": null,
         "buyer_vat_number": "FR32123456789",
+        "buyer_service_code": null,
         "buyer_first_name": "Jean",
         "buyer_last_name": "Fountain",
         "buyer_street": "10 avenue de la gare",
@@ -183,6 +214,7 @@
         "global_tax_regime": null,
         "global_tax_exemption_code": null,
         "global_tax_exemption_reason": null,
+        "global_tax_breakdown": null,
         "total_taxes": null,
         "total_with_taxes": "550.28",
         "total_replacement": "19769.90",
@@ -225,7 +257,7 @@
     {
         "id": 3,
         "uuid": "8c1ac1d6-0b08-4a73-9e14-43fd8dbf8ad1",
-        "format": 3,
+        "format": 4,
         "status": "accepted",
         "number": "D-2026-00002",
         "date": "2026-04-15 09:30:00",
@@ -249,9 +281,14 @@
         "buyer_id": 2,
         "buyer_type": "individual",
         "buyer_reference": "0002",
+        "buyer_is_public_entity": false,
+        "buyer_is_association": false,
+        "buyer_is_unregistered": false,
         "buyer_legal_name": null,
         "buyer_registration_id": null,
+        "buyer_association_identifier": null,
         "buyer_vat_number": null,
+        "buyer_service_code": null,
         "buyer_first_name": "Roger",
         "buyer_last_name": "Rabbit",
         "buyer_street": null,
@@ -280,12 +317,23 @@
         "global_tax_regime": null,
         "global_tax_exemption_code": null,
         "global_tax_exemption_reason": null,
+        "global_tax_breakdown": null,
         "total_taxes": [
             {
                 "type": "S",
                 "value": "20.000",
                 "base": "-50.00",
-                "total": "-10.00"
+                "total": "-10.00",
+                "breakdown": {
+                    "service": {
+                        "base": "-50.00",
+                        "total": "-10.00"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             }
         ],
         "total_with_taxes": "-60.00",
@@ -302,7 +350,7 @@
     {
         "id": 4,
         "uuid": "a1b2c3d4-e5f6-4890-bcd1-ef1234567890",
-        "format": 3,
+        "format": 4,
         "status": "pending",
         "number": "D-2026-00003",
         "date": "2026-05-10 10:00:00",
@@ -326,9 +374,14 @@
         "buyer_id": 2,
         "buyer_type": "individual",
         "buyer_reference": "0002",
+        "buyer_is_public_entity": false,
+        "buyer_is_association": false,
+        "buyer_is_unregistered": false,
         "buyer_legal_name": null,
         "buyer_registration_id": null,
+        "buyer_association_identifier": null,
         "buyer_vat_number": null,
+        "buyer_service_code": null,
         "buyer_first_name": "Roger",
         "buyer_last_name": "Rabbit",
         "buyer_street": null,
@@ -357,12 +410,23 @@
         "global_tax_regime": null,
         "global_tax_exemption_code": null,
         "global_tax_exemption_reason": null,
+        "global_tax_breakdown": null,
         "total_taxes": [
             {
                 "type": "S",
                 "value": "20.000",
                 "base": "0.00",
-                "total": "0.00"
+                "total": "0.00",
+                "breakdown": {
+                    "service": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             }
         ],
         "total_with_taxes": "0.00",
@@ -379,7 +443,7 @@
     {
         "id": 5,
         "uuid": "f1e2d3c4-b5a6-4789-9012-3456789abcde",
-        "format": 3,
+        "format": 4,
         "status": "accepted",
         "number": "D-2026-00001",
         "date": "2026-01-15 09:00:00",
@@ -403,9 +467,14 @@
         "buyer_id": 2,
         "buyer_type": "individual",
         "buyer_reference": "0002",
+        "buyer_is_public_entity": false,
+        "buyer_is_association": false,
+        "buyer_is_unregistered": false,
         "buyer_legal_name": null,
         "buyer_registration_id": null,
+        "buyer_association_identifier": null,
         "buyer_vat_number": null,
+        "buyer_service_code": null,
         "buyer_first_name": "Roger",
         "buyer_last_name": "Rabbit",
         "buyer_street": null,
@@ -434,18 +503,39 @@
         "global_tax_regime": null,
         "global_tax_exemption_code": null,
         "global_tax_exemption_reason": null,
+        "global_tax_breakdown": null,
         "total_taxes": [
             {
                 "type": "S",
                 "value": "20.000",
                 "base": "1000.00",
-                "total": "200.00"
+                "total": "200.00",
+                "breakdown": {
+                    "service": {
+                        "base": "1000.00",
+                        "total": "200.00"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             },
             {
                 "type": "S",
                 "value": "10.000",
                 "base": "-998.56",
-                "total": "-99.86"
+                "total": "-99.86",
+                "breakdown": {
+                    "service": {
+                        "base": "-998.56",
+                        "total": "-99.86"
+                    },
+                    "goods": {
+                        "base": "0.00",
+                        "total": "0.00"
+                    }
+                }
             }
         ],
         "total_with_taxes": "101.58",

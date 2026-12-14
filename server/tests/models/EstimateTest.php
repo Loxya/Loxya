@@ -3,8 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Brick\Math\BigDecimal as Decimal;
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Beneficiary;
 use Loxya\Models\Enums\BillingFormat;
 use Loxya\Models\Enums\EstimateStatus;
@@ -16,6 +15,7 @@ use Loxya\Models\User;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeEu;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeFr;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Pdf\Pdf;
 use Loxya\Support\Period;
 use Loxya\Support\Str;
@@ -32,6 +32,7 @@ final class EstimateTest extends TestCase
                 'booking_end_date' => null,
                 'global_tax_regime' => TaxRegime::EXEMPTED->value,
                 'global_tax_exemption_reason' => 'Exempté.',
+                'global_tax_breakdown' => null,
                 'total_without_taxes' => '1000000000000.00',
                 'total_replacement' => '-20.00',
                 'currency' => 'a',
@@ -46,7 +47,6 @@ final class EstimateTest extends TestCase
             'seller_legal_name' => 'Ce champ est obligatoire.',
             'seller_country' => 'Ce champ est obligatoire.',
             'buyer_type' => 'La valeur est invalide.',
-            'buyer_is_public_entity' => 'Ce champ doit être un booléen.',
             'buyer_country' => 'Ce champ est obligatoire.',
             'total_replacement' => "Ce champ est invalide.",
             'currency' => 'Ce champ est invalide.',
@@ -58,6 +58,7 @@ final class EstimateTest extends TestCase
             'global_discount_rate' => "Ce champ doit contenir un chiffre à virgule.",
             'total_global_discount' => "Ce champ doit contenir un chiffre à virgule.",
             'total_without_taxes' => "Ce champ est invalide.",
+            'global_tax_breakdown' => "Ce champ est invalide.",
             'total_with_taxes' => "Ce champ doit contenir un chiffre à virgule.",
         ];
         $this->assertFalse($estimate->isValid());
@@ -78,7 +79,6 @@ final class EstimateTest extends TestCase
                 'seller_locality' => 'Testville',
                 'seller_country' => 'FR',
                 'buyer_type' => LegalEntityType::INDIVIDUAL->value,
-                'buyer_is_public_entity' => false,
                 'buyer_first_name' => 'Marc',
                 'buyer_last_name' => 'Test',
                 'buyer_country' => 'FR',
@@ -101,6 +101,10 @@ final class EstimateTest extends TestCase
                 'total_without_taxes' => '0.00',
                 'global_tax_regime' => TaxRegime::EXEMPTED->value,
                 'global_tax_exemption_reason' => 'Exempté.',
+                'global_tax_breakdown' => [
+                    'service' => ['base' => '0.00', 'total' => '0.00'],
+                    'goods' => ['base' => '0.00', 'total' => '0.00'],
+                ],
                 'total_taxes' => null,
                 'total_with_taxes' => '0.00',
                 'currency' => 'EUR',
@@ -133,7 +137,6 @@ final class EstimateTest extends TestCase
                 'seller_locality' => 'Testville',
                 'seller_country' => 'FR',
                 'buyer_type' => LegalEntityType::INDIVIDUAL->value,
-                'buyer_is_public_entity' => false,
                 'buyer_first_name' => 'Marc',
                 'buyer_last_name' => 'Test',
                 'buyer_country' => 'FR',
@@ -156,6 +159,10 @@ final class EstimateTest extends TestCase
                 'total_without_taxes' => '0.00',
                 'global_tax_regime' => TaxRegime::EXEMPTED->value,
                 'global_tax_exemption_reason' => 'Exempté.',
+                'global_tax_breakdown' => [
+                    'service' => ['base' => '0.00', 'total' => '0.00'],
+                    'goods' => ['base' => '0.00', 'total' => '0.00'],
+                ],
                 'total_taxes' => null,
                 'total_with_taxes' => '0.00',
                 'currency' => 'EUR',
@@ -191,13 +198,17 @@ final class EstimateTest extends TestCase
         $event = tap(Event::findOrFail(2), static function ($event) {
             $event->global_discount_rate = Decimal::of('1.3923');
         });
-        $firstUuid = Str::freezeUuids();
+        Str::createUuidsUsingSequence([
+            '00000001-0000-4000-8000-000000000001',
+            '00000001-0000-4000-8000-000000000002',
+            '00000001-0000-4000-8000-000000000003',
+        ]);
         $result = Estimate::createFromBooking($event, User::findOrFail(1));
         Str::createUuidsNormally();
         $expected = [
             'id' => 6,
             'format' => BillingFormat::current()->value,
-            'uuid' => (string) $firstUuid,
+            'uuid' => '00000001-0000-4000-8000-000000000001',
             'number' => null,
             'date' => null,
             'due_date' => null,
@@ -226,7 +237,10 @@ final class EstimateTest extends TestCase
             'buyer_reference' => '0003',
             'buyer_legal_name' => null,
             'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
             'buyer_registration_id' => null,
+            'buyer_association_identifier' => null,
             'buyer_vat_number' => null,
             'buyer_service_code' => null,
             'buyer_first_name' => 'Élise',
@@ -249,6 +263,7 @@ final class EstimateTest extends TestCase
             'booking_is_full_days' => true,
 
             'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => false,
             'has_final_invoice' => false,
             'degressive_rate' => null,
             'daily_total' => null,
@@ -271,6 +286,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '80.33',
                     'tax_regime' => TaxRegime::STANDARD->value,
                     'tax_exemption_code' => null,
+                    'tax_id' => 1,
                     'taxes' => [
                         ['value' => '20.000'],
                     ],
@@ -295,6 +311,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '1800.00',
                     'tax_regime' => TaxRegime::STANDARD->value,
                     'tax_exemption_code' => null,
+                    'tax_id' => 1,
                     'taxes' => [
                         ['value' => '20.000'],
                     ],
@@ -306,6 +323,7 @@ final class EstimateTest extends TestCase
             'extras' => [
                 [
                     'id' => 6,
+                    'uuid' => '00000001-0000-4000-8000-000000000002',
                     'estimate_id' => 6,
                     'is_service' => true,
                     'description' => "Services additionnels",
@@ -317,12 +335,14 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '310.00',
                     'tax_regime' => TaxRegime::STANDARD->value,
                     'tax_exemption_code' => null,
+                    'tax_id' => 2,
                     'taxes' => [
                         ['value' => '5.500'],
                     ],
                 ],
                 [
                     'id' => 7,
+                    'uuid' => '00000001-0000-4000-8000-000000000003',
                     'estimate_id' => 6,
                     'is_service' => false,
                     'description' => "Achat pile",
@@ -334,6 +354,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '2.00',
                     'tax_regime' => TaxRegime::EXEMPTED->value,
                     'tax_exemption_code' => VatExemptionCodeEu::VATEX_EU_79_C->value,
+                    'tax_id' => null,
                     'taxes' => null,
                 ],
             ],
@@ -377,16 +398,25 @@ final class EstimateTest extends TestCase
             'global_tax_regime' => null,
             'global_tax_exemption_code' => null,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
             'total_taxes' => [
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'base' => '1854.15',
+                    'breakdown' => [
+                        'service' => ['base' => '1854.15', 'total' => '370.83'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'value' => '20.000',
                     'total' => '370.83',
                 ],
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'base' => '305.68',
+                    'breakdown' => [
+                        'service' => ['base' => '305.68', 'total' => '16.81'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'value' => '5.500',
                     'total' => '16.81',
                 ],
@@ -394,6 +424,10 @@ final class EstimateTest extends TestCase
                     'type' => TaxRegime::EXEMPTED->value,
                     'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
                     'base' => '1.97',
+                    'breakdown' => [
+                        'service' => ['base' => '0.00', 'total' => '0.00'],
+                        'goods' => ['base' => '1.97', 'total' => '0.00'],
+                    ],
                 ],
             ],
             'total_with_taxes' => '2549.44',
@@ -433,44 +467,6 @@ final class EstimateTest extends TestCase
         ];
 
         $result = $result->append(['materials', 'extras'])->toArray();
-        $result['global_discount_breakdown'] = $result['global_discount_breakdown'] === null ? null : (
-            array_map(
-                static function ($discount) {
-                    $discount = array_replace($discount, [
-                        'base' => (string) $discount['base'],
-                        'value' => (string) $discount['value'],
-                        'total' => (string) $discount['total'],
-                    ]);
-
-                    if ($discount['tax']['type'] !== TaxRegime::STANDARD->value) {
-                        return $discount;
-                    }
-
-                    return array_replace_recursive($discount, [
-                        'tax' => ['value' => (string) $discount['tax']['value']],
-                    ]);
-                },
-                $result['global_discount_breakdown'],
-            )
-        );
-        $result['total_taxes'] = $result['total_taxes'] === null ? null : (
-            array_map(
-                static function ($tax) {
-                    if ($tax['type'] !== TaxRegime::STANDARD->value) {
-                        return array_replace($tax, [
-                            'base' => (string) $tax['base'],
-                        ]);
-                    }
-
-                    return array_replace($tax, [
-                        'value' => (string) $tax['value'],
-                        'base' => (string) $tax['base'],
-                        'total' => (string) $tax['total'],
-                    ]);
-                },
-                $result['total_taxes'],
-            )
-        );
         $this->assertSameCanonicalize($expected, $result);
 
         // - On active une exemption globale.
@@ -480,7 +476,7 @@ final class EstimateTest extends TestCase
         ]);
 
         // - Avec un événement à l'heure près.
-        $secondUuid = (string) Str::freezeUuids();
+        $secondUuid = Str::freezeUuids();
         $result = Estimate::createFromBooking(Event::findOrFail(1), User::findOrFail(2), [
             'due_date' => '2022-10-30',
             'lang' => 'en',
@@ -519,7 +515,10 @@ final class EstimateTest extends TestCase
             'buyer_reference' => '0001',
             'buyer_legal_name' => 'Testing, Inc',
             'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
             'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
             'buyer_vat_number' => 'FR32123456789',
             'buyer_service_code' => null,
             'buyer_first_name' => 'Jean',
@@ -542,6 +541,7 @@ final class EstimateTest extends TestCase
             'booking_is_full_days' => false,
 
             'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => false,
             'has_final_invoice' => false,
             'degressive_rate' => null,
             'daily_total' => null,
@@ -563,6 +563,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '350.00',
                     'tax_regime' => null,
                     'tax_exemption_code' => null,
+                    'tax_id' => null,
                     'taxes' => null,
                     'unit_replacement_price' => '19000.00',
                     'total_replacement_price' => '19000.00',
@@ -585,6 +586,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '44.63',
                     'tax_regime' => null,
                     'tax_exemption_code' => null,
+                    'tax_id' => null,
                     'taxes' => null,
                     'unit_replacement_price' => '349.90',
                     'total_replacement_price' => '349.90',
@@ -607,6 +609,7 @@ final class EstimateTest extends TestCase
                     'total_without_taxes' => '27.91',
                     'tax_regime' => null,
                     'tax_exemption_code' => null,
+                    'tax_id' => null,
                     'taxes' => null,
                     'unit_replacement_price' => '59.00',
                     'total_replacement_price' => '59.00',
@@ -636,6 +639,10 @@ final class EstimateTest extends TestCase
             'global_tax_regime' => TaxRegime::EXEMPTED->value,
             'global_tax_exemption_code' => VatExemptionCodeFr::VATEX_FR_FRANCHISE->value,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => [
+                'service' => ['base' => '380.29', 'total' => '0.00'],
+                'goods' => ['base' => '0.00', 'total' => '0.00'],
+            ],
             'total_taxes' => null,
             'total_with_taxes' => '380.29',
 
@@ -673,26 +680,6 @@ final class EstimateTest extends TestCase
             'deleted_at' => null,
         ];
         $result = $result->append(['materials', 'extras'])->toArray();
-        $result['global_discount_breakdown'] = $result['global_discount_breakdown'] === null ? null : (
-            array_map(
-                static function ($discount) {
-                    $discount = array_replace($discount, [
-                        'base' => (string) $discount['base'],
-                        'value' => (string) $discount['value'],
-                        'total' => (string) $discount['total'],
-                    ]);
-
-                    if ($discount['tax']['type'] !== TaxRegime::STANDARD->value) {
-                        return $discount;
-                    }
-
-                    return array_replace_recursive($discount, [
-                        'tax' => ['value' => (string) $discount['tax']['value']],
-                    ]);
-                },
-                $result['global_discount_breakdown'],
-            )
-        );
         $this->assertSameCanonicalize($expected, $result);
     }
 
@@ -736,5 +723,750 @@ final class EstimateTest extends TestCase
         $result = $estimate->toPdf();
         $this->assertInstanceOf(Pdf::class, $result);
         $this->assertMatchesPdfSnapshot($result);
+    }
+
+    public function testCreateFromScratch(): void
+    {
+        static::setNow(Carbon::create(2026, 9, 15, 12, 0, 0));
+
+        // - Avec un mono-régime exonéré, avec déduction et remise globale.
+        Str::createUuidsUsingSequence([
+            '00000003-0000-4000-8000-000000000001',
+            '00000003-0000-4000-8000-000000000002',
+            '00000003-0000-4000-8000-000000000003',
+        ]);
+        $estimate = (static function () {
+            // - Un devis d'un total de 700€ TTC.
+            $draft = Estimate::createFromScratch(
+                Beneficiary::findOrFail(1),
+                [
+                    'global_discount_rate' => '10',
+                    'lines' => [
+                        [
+                            'uuid' => '00000000-0000-4000-8000-000000000001',
+                            'is_service' => true,
+                            'description' => 'Prestation exonérée',
+                            'quantity' => 1,
+                            'unit_price' => '1000.00',
+                            'discount_rate' => '0',
+                            'tax_regime' => TaxRegime::EXEMPTED->value,
+                            'tax_exemption_code' => VatExemptionCodeEu::VATEX_EU_79_C->value,
+                            'tax_id' => null,
+                        ],
+                        [
+                            'uuid' => '00000000-0000-4000-8000-000000000002',
+                            'is_service' => true,
+                            'description' => "Reprise d'acompte",
+                            'quantity' => 1,
+                            'unit_price' => '-200.00',
+                            'discount_rate' => '0',
+                            'tax_regime' => TaxRegime::EXEMPTED->value,
+                            'tax_exemption_code' => VatExemptionCodeEu::VATEX_EU_79_C->value,
+                            'tax_id' => null,
+                        ],
+                    ],
+                ],
+                User::findOrFail(1),
+            );
+            return $draft->finalize();
+        })();
+        Str::createUuidsNormally();
+        $expected = [
+            'id' => 6,
+            'format' => BillingFormat::V4->value,
+            'uuid' => '00000003-0000-4000-8000-000000000003',
+            'number' => 'D-2026-00004',
+            'date' => '2026-09-15 12:00:00',
+            'due_date' => null,
+            'due_delay' => 15,
+            'status' => EstimateStatus::PENDING->value,
+            'url' => 'http://loxya.test/estimates/6/pdf',
+
+            'seller_legal_name' => 'Testing corp.',
+            'seller_registration_id' => '54321008020145',
+            'seller_vat_number' => 'FR85543210080',
+            'seller_legal_type' => 'FR.SARL',
+            'seller_share_capital' => '1000.00',
+            'seller_activity_code' => '7729Z',
+            'seller_trade_registry_city' => 'TestGrandeVille',
+            'seller_street' => '5 rue des tests',
+            'seller_additional_street' => null,
+            'seller_postal_code' => '05555',
+            'seller_administrative_area' => null,
+            'seller_locality' => 'Testville',
+            'seller_country' => 'FR',
+            'seller_email' => 'contact@testing-corp.dev',
+            'seller_phone' => '+33123456789',
+
+            'buyer_id' => 1,
+            'buyer_type' => 'company',
+            'buyer_reference' => '0001',
+            'buyer_legal_name' => 'Testing, Inc',
+            'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
+            'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
+            'buyer_vat_number' => 'FR32123456789',
+            'buyer_service_code' => null,
+            'buyer_first_name' => 'Jean',
+            'buyer_last_name' => 'Fountain',
+            'buyer_street' => '10 avenue de la gare',
+            'buyer_additional_street' => 'Bâtiment D',
+            'buyer_postal_code' => '74000',
+            'buyer_administrative_area' => null,
+            'buyer_locality' => 'Annecy',
+            'buyer_country' => 'FR',
+            'buyer_email' => 'tester@loxya.com',
+            'buyer_phone' => '+33123456789',
+
+            'booking_type' => null,
+            'booking_id' => null,
+            'booking_title' => null,
+            'booking_reference' => null,
+            'booking_start_date' => null,
+            'booking_end_date' => null,
+            'booking_is_full_days' => null,
+
+            'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => true,
+            'has_final_invoice' => false,
+            'degressive_rate' => null,
+            'daily_total' => null,
+
+            // - Remise.
+            'total_without_global_discount' => '800.00',
+            'global_discount_rate' => '10.0000',
+            'global_discount_breakdown' => [
+                [
+                    'base' => '1000.00',
+                    'value' => '100.00',
+                    'total' => '900.00',
+                    'tax' => [
+                        'type' => TaxRegime::EXEMPTED->value,
+                        'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
+                    ],
+                ],
+            ],
+            'total_global_discount' => '100.00',
+
+            // - Totaux.
+            'total_without_taxes' => '700.00',
+            'global_tax_regime' => null,
+            'global_tax_exemption_code' => null,
+            'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
+            'total_taxes' => [
+                [
+                    'type' => TaxRegime::EXEMPTED->value,
+                    'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
+                    'base' => '700.00',
+                    'breakdown' => [
+                        'service' => ['base' => '700.00', 'total' => '0.00'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                ],
+            ],
+            'total_with_taxes' => '700.00',
+
+            'total_replacement' => null,
+            'special_mentions' => null,
+            'currency' => 'EUR',
+            'lang' => 'en',
+            'author_id' => 1,
+            'metadata' => [],
+            'created_at' => '2026-09-15 12:00:00',
+            'updated_at' => '2026-09-15 12:00:00',
+            'deleted_at' => null,
+        ];
+        $this->assertSameCanonicalize($expected, $estimate->toArray());
+
+        // - Avec un groupe de taxe...
+        static::setCustomConfig([
+            'currency' => 'CAD',
+            'organization.country' => 'CA',
+            'organization.administrativeArea' => 'QC',
+            'organization.postalCode' => 'H2X 1Y4',
+            'organization.legalType' => null,
+        ]);
+        $uuid = Str::freezeUuids();
+        $estimate = Estimate::createFromScratch(
+            Beneficiary::findOrFail(1),
+            [
+                'global_discount_rate' => '0',
+                'lines' => [
+                    [
+                        'uuid' => '00000000-0000-4000-8000-000000000001',
+                        'is_service' => true,
+                        'description' => 'Prestation',
+                        'quantity' => 1,
+                        'unit_price' => '47.03',
+                        'discount_rate' => '0',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => null,
+                        'taxes' => [
+                            ['name' => 'TPS', 'value' => '5'],
+                            ['name' => 'TVQ', 'value' => '9.975'],
+                        ],
+                    ],
+                ],
+            ],
+            User::findOrFail(1),
+        );
+        Str::createUuidsNormally();
+        $expected = [
+            'id' => 7,
+            'format' => BillingFormat::V4->value,
+            'uuid' => $uuid,
+            'number' => null,
+            'date' => null,
+            'due_date' => null,
+            'due_delay' => 15,
+            'status' => EstimateStatus::DRAFT->value,
+            'url' => 'http://loxya.test/estimates/7/pdf',
+
+            'seller_legal_name' => 'Testing corp.',
+            'seller_registration_id' => '54321008020145',
+            'seller_vat_number' => 'FR85543210080',
+            'seller_legal_type' => null,
+            'seller_share_capital' => '1000.00',
+            'seller_activity_code' => '7729Z',
+            'seller_trade_registry_city' => 'TestGrandeVille',
+            'seller_street' => '5 rue des tests',
+            'seller_additional_street' => null,
+            'seller_postal_code' => 'H2X 1Y4',
+            'seller_administrative_area' => 'QC',
+            'seller_locality' => 'Testville',
+            'seller_country' => 'CA',
+            'seller_email' => 'contact@testing-corp.dev',
+            'seller_phone' => '+33123456789',
+
+            'buyer_id' => 1,
+            'buyer_type' => 'company',
+            'buyer_reference' => '0001',
+            'buyer_legal_name' => 'Testing, Inc',
+            'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
+            'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
+            'buyer_vat_number' => 'FR32123456789',
+            'buyer_service_code' => null,
+            'buyer_first_name' => 'Jean',
+            'buyer_last_name' => 'Fountain',
+            'buyer_street' => '10 avenue de la gare',
+            'buyer_additional_street' => 'Bâtiment D',
+            'buyer_postal_code' => '74000',
+            'buyer_administrative_area' => null,
+            'buyer_locality' => 'Annecy',
+            'buyer_country' => 'FR',
+            'buyer_email' => 'tester@loxya.com',
+            'buyer_phone' => '+33123456789',
+
+            'booking_type' => null,
+            'booking_id' => null,
+            'booking_title' => null,
+            'booking_reference' => null,
+            'booking_start_date' => null,
+            'booking_end_date' => null,
+            'booking_is_full_days' => null,
+
+            'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => false,
+            'has_final_invoice' => false,
+            'degressive_rate' => null,
+            'daily_total' => null,
+
+            // - Remise.
+            'total_without_global_discount' => '47.03',
+            'global_discount_rate' => '0.0000',
+            'global_discount_breakdown' => [],
+            'total_global_discount' => '0.00',
+
+            // - Totaux.
+            'total_without_taxes' => '47.03',
+            'global_tax_regime' => null,
+            'global_tax_exemption_code' => null,
+            'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
+            'total_taxes' => [
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TPS',
+                    'base' => '47.03',
+                    'breakdown' => [
+                        'service' => ['base' => '47.03', 'total' => '2.35'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '5.000',
+                    'total' => '2.35',
+                ],
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TVQ',
+                    'base' => '47.03',
+                    'breakdown' => [
+                        'service' => ['base' => '47.03', 'total' => '4.69'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '9.975',
+                    'total' => '4.69',
+                ],
+            ],
+            'total_with_taxes' => '54.07',
+
+            'total_replacement' => null,
+            'special_mentions' => null,
+            'currency' => 'CAD',
+            'lang' => 'en',
+            'author_id' => 1,
+            'metadata' => [],
+            'created_at' => '2026-09-15 12:00:00',
+            'updated_at' => '2026-09-15 12:00:00',
+            'deleted_at' => null,
+        ];
+        $this->assertSameCanonicalize($expected, $estimate->toArray());
+
+        // - Avec une remise globale et un groupe de taxe.
+        $uuid = Str::freezeUuids();
+        $estimate = Estimate::createFromScratch(
+            Beneficiary::findOrFail(1),
+            [
+                'global_discount_rate' => '10',
+                'lines' => [
+                    [
+                        'uuid' => '00000000-0000-4000-8000-000000000001',
+                        'is_service' => true,
+                        'description' => 'Prestation',
+                        'quantity' => 1,
+                        'unit_price' => '47.03',
+                        'discount_rate' => '0',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => null,
+                        'taxes' => [
+                            ['name' => 'TPS', 'value' => '5'],
+                            ['name' => 'TVQ', 'value' => '9.975'],
+                        ],
+                    ],
+                ],
+            ],
+            User::findOrFail(1),
+        );
+        Str::createUuidsNormally();
+        $expected = [
+            'id' => 8,
+            'format' => BillingFormat::V4->value,
+            'uuid' => $uuid,
+            'number' => null,
+            'date' => null,
+            'due_date' => null,
+            'due_delay' => 15,
+            'status' => EstimateStatus::DRAFT->value,
+            'url' => 'http://loxya.test/estimates/8/pdf',
+
+            'seller_legal_name' => 'Testing corp.',
+            'seller_registration_id' => '54321008020145',
+            'seller_vat_number' => 'FR85543210080',
+            'seller_legal_type' => null,
+            'seller_share_capital' => '1000.00',
+            'seller_activity_code' => '7729Z',
+            'seller_trade_registry_city' => 'TestGrandeVille',
+            'seller_street' => '5 rue des tests',
+            'seller_additional_street' => null,
+            'seller_postal_code' => 'H2X 1Y4',
+            'seller_administrative_area' => 'QC',
+            'seller_locality' => 'Testville',
+            'seller_country' => 'CA',
+            'seller_email' => 'contact@testing-corp.dev',
+            'seller_phone' => '+33123456789',
+
+            'buyer_id' => 1,
+            'buyer_type' => 'company',
+            'buyer_reference' => '0001',
+            'buyer_legal_name' => 'Testing, Inc',
+            'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
+            'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
+            'buyer_vat_number' => 'FR32123456789',
+            'buyer_service_code' => null,
+            'buyer_first_name' => 'Jean',
+            'buyer_last_name' => 'Fountain',
+            'buyer_street' => '10 avenue de la gare',
+            'buyer_additional_street' => 'Bâtiment D',
+            'buyer_postal_code' => '74000',
+            'buyer_administrative_area' => null,
+            'buyer_locality' => 'Annecy',
+            'buyer_country' => 'FR',
+            'buyer_email' => 'tester@loxya.com',
+            'buyer_phone' => '+33123456789',
+
+            'booking_type' => null,
+            'booking_id' => null,
+            'booking_title' => null,
+            'booking_reference' => null,
+            'booking_start_date' => null,
+            'booking_end_date' => null,
+            'booking_is_full_days' => null,
+
+            'is_vat_due_on_invoice' => true,
+            'has_final_invoice' => false,
+            'will_report_invoice' => false,
+            'degressive_rate' => null,
+            'daily_total' => null,
+
+            // - Remise.
+            'total_without_global_discount' => '47.03',
+            'global_discount_rate' => '10.0000',
+            'global_discount_breakdown' => [
+                [
+                    'base' => '47.03',
+                    'value' => '4.70',
+                    'total' => '42.33',
+                    'tax' => [
+                        [
+                            'type' => TaxRegime::STANDARD->value,
+                            'name' => 'TPS',
+                            'value' => '5.000',
+                        ],
+                        [
+                            'type' => TaxRegime::STANDARD->value,
+                            'name' => 'TVQ',
+                            'value' => '9.975',
+                        ],
+                    ],
+                ],
+            ],
+            'total_global_discount' => '4.70',
+
+            // - Totaux.
+            'total_without_taxes' => '42.33',
+            'global_tax_regime' => null,
+            'global_tax_exemption_code' => null,
+            'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
+            'total_taxes' => [
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TPS',
+                    'base' => '42.33',
+                    'breakdown' => [
+                        'service' => ['base' => '42.33', 'total' => '2.12'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '5.000',
+                    'total' => '2.12',
+                ],
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TVQ',
+                    'base' => '42.33',
+                    'breakdown' => [
+                        'service' => ['base' => '42.33', 'total' => '4.22'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '9.975',
+                    'total' => '4.22',
+                ],
+            ],
+            'total_with_taxes' => '48.67',
+
+            'total_replacement' => null,
+            'special_mentions' => null,
+            'currency' => 'CAD',
+            'lang' => 'en',
+            'author_id' => 1,
+            'metadata' => [],
+            'created_at' => '2026-09-15 12:00:00',
+            'updated_at' => '2026-09-15 12:00:00',
+            'deleted_at' => null,
+        ];
+        $this->assertSameCanonicalize($expected, $estimate->toArray());
+
+        // - Avec un ensemble de taxes mixtes (prestation TPS+TVQ, vente TPS seule).
+        Str::createUuidsUsingSequence([
+            '00000006-0000-4000-8000-000000000001',
+            '00000006-0000-4000-8000-000000000002',
+            '00000006-0000-4000-8000-000000000003',
+        ]);
+        $estimate = Estimate::createFromScratch(
+            Beneficiary::findOrFail(1),
+            [
+                'global_discount_rate' => '0',
+                'lines' => [
+                    [
+                        'uuid' => '00000000-0000-4000-8000-000000000001',
+                        'is_service' => true,
+                        'description' => 'Prestation',
+                        'quantity' => 1,
+                        'unit_price' => '100.00',
+                        'discount_rate' => '0',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => null,
+                        'taxes' => [
+                            ['name' => 'TPS', 'value' => '5'],
+                            ['name' => 'TVQ', 'value' => '9.975'],
+                        ],
+                    ],
+                    [
+                        'uuid' => '00000000-0000-4000-8000-000000000002',
+                        'is_service' => false,
+                        'description' => 'Vente (TPS uniquement)',
+                        'quantity' => 1,
+                        'unit_price' => '40.00',
+                        'discount_rate' => '0',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => null,
+                        'taxes' => [
+                            ['name' => 'TPS', 'value' => '5'],
+                        ],
+                    ],
+                ],
+            ],
+            User::findOrFail(1),
+        );
+        Str::createUuidsNormally();
+        $expected = [
+            'id' => 9,
+            'format' => BillingFormat::V4->value,
+            'uuid' => '00000006-0000-4000-8000-000000000003',
+            'number' => null,
+            'date' => null,
+            'due_date' => null,
+            'due_delay' => 15,
+            'status' => EstimateStatus::DRAFT->value,
+            'url' => 'http://loxya.test/estimates/9/pdf',
+
+            'seller_legal_name' => 'Testing corp.',
+            'seller_registration_id' => '54321008020145',
+            'seller_vat_number' => 'FR85543210080',
+            'seller_legal_type' => null,
+            'seller_share_capital' => '1000.00',
+            'seller_activity_code' => '7729Z',
+            'seller_trade_registry_city' => 'TestGrandeVille',
+            'seller_street' => '5 rue des tests',
+            'seller_additional_street' => null,
+            'seller_postal_code' => 'H2X 1Y4',
+            'seller_administrative_area' => 'QC',
+            'seller_locality' => 'Testville',
+            'seller_country' => 'CA',
+            'seller_email' => 'contact@testing-corp.dev',
+            'seller_phone' => '+33123456789',
+
+            'buyer_id' => 1,
+            'buyer_type' => 'company',
+            'buyer_reference' => '0001',
+            'buyer_legal_name' => 'Testing, Inc',
+            'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
+            'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
+            'buyer_vat_number' => 'FR32123456789',
+            'buyer_service_code' => null,
+            'buyer_first_name' => 'Jean',
+            'buyer_last_name' => 'Fountain',
+            'buyer_street' => '10 avenue de la gare',
+            'buyer_additional_street' => 'Bâtiment D',
+            'buyer_postal_code' => '74000',
+            'buyer_administrative_area' => null,
+            'buyer_locality' => 'Annecy',
+            'buyer_country' => 'FR',
+            'buyer_email' => 'tester@loxya.com',
+            'buyer_phone' => '+33123456789',
+
+            'booking_type' => null,
+            'booking_id' => null,
+            'booking_title' => null,
+            'booking_reference' => null,
+            'booking_start_date' => null,
+            'booking_end_date' => null,
+            'booking_is_full_days' => null,
+
+            'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => false,
+            'has_final_invoice' => false,
+            'degressive_rate' => null,
+            'daily_total' => null,
+
+            // - Remise.
+            'total_without_global_discount' => '140.00',
+            'global_discount_rate' => '0.0000',
+            'global_discount_breakdown' => [],
+            'total_global_discount' => '0.00',
+
+            // - Totaux.
+            'total_without_taxes' => '140.00',
+            'global_tax_regime' => null,
+            'global_tax_exemption_code' => null,
+            'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
+            'total_taxes' => [
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TPS',
+                    'base' => '140.00',
+                    'breakdown' => [
+                        'service' => ['base' => '100.00', 'total' => '5.00'],
+                        'goods' => ['base' => '40.00', 'total' => '2.00'],
+                    ],
+                    'value' => '5.000',
+                    'total' => '7.00',
+                ],
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'name' => 'TVQ',
+                    'base' => '100.00',
+                    'breakdown' => [
+                        'service' => ['base' => '100.00', 'total' => '9.98'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '9.975',
+                    'total' => '9.98',
+                ],
+            ],
+            'total_with_taxes' => '156.98',
+
+            'total_replacement' => null,
+            'special_mentions' => null,
+            'currency' => 'CAD',
+            'lang' => 'en',
+            'author_id' => 1,
+            'metadata' => [],
+            'created_at' => '2026-09-15 12:00:00',
+            'updated_at' => '2026-09-15 12:00:00',
+            'deleted_at' => null,
+        ];
+        $this->assertSameCanonicalize($expected, $estimate->toArray());
+
+        // - Sans base remisable (que des lignes négatives), le taux de remise globale est ramené à 0.
+        static::setCustomConfig();
+        $uuid = Str::freezeUuids();
+        $estimate = Estimate::createFromScratch(
+            Beneficiary::findOrFail(1),
+            [
+                'global_discount_rate' => '10',
+                'lines' => [
+                    [
+                        'uuid' => '00000000-0000-4000-8000-000000000001',
+                        'is_service' => true,
+                        'description' => "Reprise d'acompte",
+                        'quantity' => 1,
+                        'unit_price' => '-200.00',
+                        'discount_rate' => '0',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => 1,
+                    ],
+                ],
+            ],
+            User::findOrFail(1),
+        );
+        Str::createUuidsNormally();
+        $expected = [
+            'id' => 10,
+            'format' => BillingFormat::V4->value,
+            'uuid' => $uuid,
+            'number' => null,
+            'date' => null,
+            'due_date' => null,
+            'due_delay' => 15,
+            'status' => EstimateStatus::DRAFT->value,
+            'url' => 'http://loxya.test/estimates/10/pdf',
+
+            'seller_legal_name' => 'Testing corp.',
+            'seller_registration_id' => '54321008020145',
+            'seller_vat_number' => 'FR85543210080',
+            'seller_legal_type' => 'FR.SARL',
+            'seller_share_capital' => '1000.00',
+            'seller_activity_code' => '7729Z',
+            'seller_trade_registry_city' => 'TestGrandeVille',
+            'seller_street' => '5 rue des tests',
+            'seller_additional_street' => null,
+            'seller_postal_code' => '05555',
+            'seller_administrative_area' => null,
+            'seller_locality' => 'Testville',
+            'seller_country' => 'FR',
+            'seller_email' => 'contact@testing-corp.dev',
+            'seller_phone' => '+33123456789',
+
+            'buyer_id' => 1,
+            'buyer_type' => 'company',
+            'buyer_reference' => '0001',
+            'buyer_legal_name' => 'Testing, Inc',
+            'buyer_is_public_entity' => false,
+            'buyer_is_association' => false,
+            'buyer_is_unregistered' => false,
+            'buyer_registration_id' => '12345678900001',
+            'buyer_association_identifier' => null,
+            'buyer_vat_number' => 'FR32123456789',
+            'buyer_service_code' => null,
+            'buyer_first_name' => 'Jean',
+            'buyer_last_name' => 'Fountain',
+            'buyer_street' => '10 avenue de la gare',
+            'buyer_additional_street' => 'Bâtiment D',
+            'buyer_postal_code' => '74000',
+            'buyer_administrative_area' => null,
+            'buyer_locality' => 'Annecy',
+            'buyer_country' => 'FR',
+            'buyer_email' => 'tester@loxya.com',
+            'buyer_phone' => '+33123456789',
+
+            'booking_type' => null,
+            'booking_id' => null,
+            'booking_title' => null,
+            'booking_reference' => null,
+            'booking_start_date' => null,
+            'booking_end_date' => null,
+            'booking_is_full_days' => null,
+
+            'is_vat_due_on_invoice' => true,
+            'will_report_invoice' => true,
+            'has_final_invoice' => false,
+            'degressive_rate' => null,
+            'daily_total' => null,
+
+            // - Remise.
+            'total_without_global_discount' => '-200.00',
+            'global_discount_rate' => '0.0000',
+            'global_discount_breakdown' => [],
+            'total_global_discount' => '0.00',
+
+            // - Totaux.
+            'total_without_taxes' => '-200.00',
+            'global_tax_regime' => null,
+            'global_tax_exemption_code' => null,
+            'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
+            'total_taxes' => [
+                [
+                    'type' => TaxRegime::STANDARD->value,
+                    'base' => '-200.00',
+                    'breakdown' => [
+                        'service' => ['base' => '-200.00', 'total' => '-40.00'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
+                    'value' => '20.000',
+                    'total' => '-40.00',
+                ],
+            ],
+            'total_with_taxes' => '-240.00',
+
+            'total_replacement' => null,
+            'special_mentions' => null,
+            'currency' => 'EUR',
+            'lang' => 'en',
+            'author_id' => 1,
+            'metadata' => [],
+            'created_at' => '2026-09-15 12:00:00',
+            'updated_at' => '2026-09-15 12:00:00',
+            'deleted_at' => null,
+        ];
+        $this->assertSameCanonicalize($expected, $estimate->toArray());
     }
 }

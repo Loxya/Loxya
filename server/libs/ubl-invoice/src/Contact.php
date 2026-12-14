@@ -11,109 +11,69 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class Contact implements XmlSerializable, XmlDeserializable
 {
-    private $id;
+    private ?string $id = null;
 
-    private $name;
+    private ?string $name = null;
 
-    private $telephone;
+    private ?string $telephone = null;
 
-    private $telefax;
+    private ?string $telefax = null;
 
-    private $electronicMail;
+    private ?string $electronicMail = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string
-     */
     public function getId(): ?string
     {
         return $this->id;
     }
 
-    /**
-     * @param string $id
-     *
-     * @return Contact
-     */
-    public function setId(string $id): Contact
+    public function setId(string $id): static
     {
         $this->id = $id;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getName(): ?string
     {
         return $this->name;
     }
 
-    /**
-     * @param mixed $name
-     *
-     * @return static
-     */
-    public function setName($name)
+    public function setName(string $name): static
     {
         $this->name = $name;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getTelephone(): ?string
     {
         return $this->telephone;
     }
 
-    /**
-     * @param string $telephone
-     *
-     * @return static
-     */
-    public function setTelephone(?string $telephone)
+    public function setTelephone(?string $telephone): static
     {
         $this->telephone = $telephone;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getTelefax(): ?string
     {
         return $this->telefax;
     }
 
-    /**
-     * @param string $telefax
-     *
-     * @return static
-     */
-    public function setTelefax(?string $telefax)
+    public function setTelefax(?string $telefax): static
     {
         $this->telefax = $telefax;
         return $this;
     }
 
-    /**
-     * @return string
-     */
     public function getElectronicMail(): ?string
     {
         return $this->electronicMail;
     }
 
-    /**
-     * @param string $electronicMail
-     *
-     * @return static
-     */
-    public function setElectronicMail(?string $electronicMail)
+    public function setElectronicMail(?string $electronicMail): static
     {
         $this->electronicMail = $electronicMail;
         return $this;
@@ -121,10 +81,6 @@ class Contact implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -161,12 +117,8 @@ class Contact implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

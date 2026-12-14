@@ -13,7 +13,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class DateTimeException extends ValidationException
 {
-    public const FORMAT = 'format';
+    public const string FORMAT = 'format';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -26,6 +26,7 @@ final class DateTimeException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         return $this->getParam('format') ? self::FORMAT : self::STANDARD;

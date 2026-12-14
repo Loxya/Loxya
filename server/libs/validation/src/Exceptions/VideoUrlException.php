@@ -14,7 +14,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class VideoUrlException extends ValidationException
 {
-    public const SERVICE = 'service';
+    public const string SERVICE = 'service';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -27,6 +27,7 @@ final class VideoUrlException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if ($this->getParam('service')) {

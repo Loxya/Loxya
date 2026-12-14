@@ -6,6 +6,7 @@ namespace Loxya\Observers;
 use Illuminate\Database\Eloquent\Builder;
 use Loxya\Models\Event;
 use Loxya\Models\EventMaterial;
+use Loxya\Services\Cache;
 
 final class EventMaterialObserver
 {
@@ -47,7 +48,10 @@ final class EventMaterialObserver
         }
 
         // - S'il reste du matériel dans l'événement, on ne fait rien.
-        if (!$event->materials->isEmpty()) {
+        //   Note: On requête la base plutôt que d'utiliser `$event->materials`
+        //         qui peut être une collection en cache contenant encore le
+        //         matériel qui vient d'être supprimé.
+        if ($event->materials()->exists()) {
             return;
         }
 
@@ -61,6 +65,12 @@ final class EventMaterialObserver
         $event->save();
     }
 
+    // ------------------------------------------------------
+    // -
+    // -    Méthodes internes
+    // -
+    // ------------------------------------------------------
+
     private function syncCache(EventMaterial $eventMaterial): void
     {
         $event = $eventMaterial->event;
@@ -71,7 +81,7 @@ final class EventMaterialObserver
             // phpcs:ignore Generic.Files.LineLength
             debug("[Event] Le matériel d'un événement a été modifié mais il n'a pas été possible de récupérer les modèles liés.");
             debug($eventMaterial->getAttributes());
-            container('cache')->invalidateTags([
+            container(Cache::class)->invalidateTags([
                 Event::getModelCacheKey(),
             ]);
             return;
@@ -96,13 +106,12 @@ final class EventMaterialObserver
         // -- Événements ...
         //
 
-        /** @var Event[] $otherEvents */
         $otherEvents = $material->events()
             ->where($event->qualifyColumn('id'), '<>', $event->id)
             ->where(static function (Builder $eventQuery) use ($event) {
                 // Note: Sans la période de retard car seules les périodes nominales des
                 //       événements sont pertinentes pour le calcul du matériel disponible.
-                /** @var Builder|Event $eventQuery */
+                /** @var Builder<Event> $eventQuery */
                 $eventQuery->inPeriod($event, withOverdue: false);
             })
             ->get();

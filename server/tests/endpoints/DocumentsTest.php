@@ -5,6 +5,8 @@ namespace Loxya\Tests;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Loxya\Models\Document;
+use Loxya\Models\Enums\Group;
+use Loxya\Models\User;
 
 final class DocumentsTest extends ApiTestCase
 {
@@ -87,5 +89,20 @@ final class DocumentsTest extends ApiTestCase
 
         // - Restauration du fichier
         rename($filePath . '_backup.pdf', $filePath);
+    }
+
+    public function testDeleteAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - Le groupe "scheduling" ne peut pas supprimer un document de matériel.
+        $this->client->delete('/api/documents/1');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
+        $this->assertNotNull(Document::find(1));
+
+        // - Mais il peut supprimer un document d'événement.
+        $this->client->delete('/api/documents/3');
+        $this->assertStatusCode(StatusCode::STATUS_NO_CONTENT);
+        $this->assertNull(Document::find(3));
     }
 }

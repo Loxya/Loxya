@@ -116,14 +116,14 @@ const SearchPanel = defineComponent({
             default: () => [],
             validator: (value: unknown) => (
                 z.array(FilterDefinitionSchema)
-                    .safeParse(value).success
+                    .validate(value)
             ),
         },
         values: {
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties
@@ -204,6 +204,7 @@ const SearchPanel = defineComponent({
             handler(newValues: Filters) {
                 const generate = generateTokens(this.coreDefinitions);
                 this.tokens = generate(newValues, this.tokens);
+                // eslint-disable-next-line unicorn/no-unreadable-array-destructuring
                 [this.search] = newValues.search;
             },
             immediate: true,

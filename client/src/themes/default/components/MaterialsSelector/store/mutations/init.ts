@@ -12,14 +12,14 @@ import type { State } from '../_types';
  * @param materials - Les données de quantités à utiliser pour initialiser le store.
  */
 const init = (state: State, materials: SelectedMaterial[]): void => {
-    const reducer = (acc: State['materials'], material: SelectedMaterial): State['materials'] => {
+    const reducer = (carry: State['materials'], material: SelectedMaterial): State['materials'] => {
         // - Calcule la quantité minimum.
         const quantity = Math.max(0, material.quantity);
         if (quantity === 0) {
-            return acc;
+            return carry;
         }
 
-        return { ...acc, [material.id]: { quantity } };
+        return { ...carry, [material.id]: { quantity } };
     };
     state.materials = materials.reduce(reducer, {});
 };

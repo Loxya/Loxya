@@ -19,7 +19,7 @@ use Slim\Psr7\Uri;
  *   Par exemple, pour une URI de base `https://my-website.com/loxya`, si on appelle
  *   `->withPath('/login')` cela donnera `https://my-website.com/loxya/login`.
  */
-class BaseUri implements UriInterface
+readonly class BaseUri implements UriInterface
 {
     private UriInterface $uri;
 
@@ -136,10 +136,7 @@ class BaseUri implements UriInterface
         return $this->uri->withFragment($fragment);
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function __toString()
+    public function __toString(): string
     {
         return $this->uri->__toString();
     }

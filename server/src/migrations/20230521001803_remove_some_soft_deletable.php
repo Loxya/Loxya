@@ -5,7 +5,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class RemoveSomeSoftDeletable extends AbstractMigration
 {
-    private const TABLES = ['countries', 'attributes'];
+    private const array TABLES = ['countries', 'attributes'];
 
     public function up(): void
     {

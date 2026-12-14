@@ -1,5 +1,5 @@
 import { markRaw } from 'vue';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 
 import type {
     Booking,
@@ -35,7 +35,7 @@ export const getEmbeddedExtraBilling = (extra: BookingExtra): ExtraBillingData =
 
 const getEmbeddedBilling = (booking: Booking<true>): BillingData => {
     // - Global data.
-    const globalDiscountRate = booking.global_discount_rate ?? markRaw(new Decimal(0));
+    const globalDiscountRate = booking.global_discount_rate ?? markRaw(Decimal.zero());
 
     // - Materials
     const materials: MaterialBillingData[] = booking.materials.map(

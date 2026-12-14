@@ -66,9 +66,11 @@ final class PropertiesTest extends ApiTestCase
                 'categories' => [],
             ],
             [
-                'id' => 6,
+                'id' => 8,
                 'name' => "Prix d'achat",
-                'entities' => [PropertyEntity::MATERIAL->value],
+                'entities' => [
+                    PropertyEntity::MATERIAL->value,
+                ],
                 'type' => CustomFieldType::FLOAT->value,
                 'unit' => "€",
                 'is_totalisable' => true,
@@ -78,7 +80,7 @@ final class PropertiesTest extends ApiTestCase
                 ],
             ],
             [
-                'id' => 7,
+                'id' => 9,
                 'name' => "Lieu d'usage",
                 'entities' => [
                     PropertyEntity::MATERIAL->value,
@@ -112,45 +114,45 @@ final class PropertiesTest extends ApiTestCase
             self::data(4, Property::SERIALIZE_DETAILS),
             self::data(2, Property::SERIALIZE_DETAILS),
             self::data(5, Property::SERIALIZE_DETAILS),
-            self::data(7, Property::SERIALIZE_DETAILS),
+            self::data(9, Property::SERIALIZE_DETAILS),
             self::data(1, Property::SERIALIZE_DETAILS),
-            self::data(6, Property::SERIALIZE_DETAILS),
+            self::data(8, Property::SERIALIZE_DETAILS),
             self::data(3, Property::SERIALIZE_DETAILS),
         ]);
 
         // - Récupère les caractéristiques spéciales qui n'ont
         //   pas de catégorie + celles de la catégorie #3.
-        $this->client->get('/api/properties?category=3');
+        $this->client->get('/api/properties', ['category' => 3]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             self::data(4, Property::SERIALIZE_DETAILS),
             self::data(2, Property::SERIALIZE_DETAILS),
             self::data(5, Property::SERIALIZE_DETAILS),
-            self::data(7, Property::SERIALIZE_DETAILS),
-            self::data(6, Property::SERIALIZE_DETAILS),
+            self::data(9, Property::SERIALIZE_DETAILS),
+            self::data(8, Property::SERIALIZE_DETAILS),
         ]);
 
         // - Récupère les caractéristiques spéciales qui n'ont
         //   pas de catégorie + celles de la catégorie #2.
-        $this->client->get('/api/properties?category=2');
+        $this->client->get('/api/properties', ['category' => 2]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             self::data(4, Property::SERIALIZE_DETAILS),
             self::data(2, Property::SERIALIZE_DETAILS),
             self::data(5, Property::SERIALIZE_DETAILS),
-            self::data(7, Property::SERIALIZE_DETAILS),
+            self::data(9, Property::SERIALIZE_DETAILS),
             self::data(1, Property::SERIALIZE_DETAILS),
             self::data(3, Property::SERIALIZE_DETAILS),
         ]);
 
         // - Récupère les caractéristiques spéciales qui n'ont pas de catégorie.
-        $this->client->get('/api/properties?category=none');
+        $this->client->get('/api/properties', ['category' => 'none']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             self::data(4, Property::SERIALIZE_DETAILS),
             self::data(2, Property::SERIALIZE_DETAILS),
             self::data(5, Property::SERIALIZE_DETAILS),
-            self::data(7, Property::SERIALIZE_DETAILS),
+            self::data(9, Property::SERIALIZE_DETAILS),
         ]);
     }
 
@@ -175,7 +177,7 @@ final class PropertiesTest extends ApiTestCase
         ]);
         $this->assertStatusCode(StatusCode::STATUS_CREATED);
         $this->assertResponseData([
-            'id' => 8,
+            'id' => 10,
             'name' => 'Speed',
             'entities' => [
                 PropertyEntity::MATERIAL->value,

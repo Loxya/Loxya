@@ -1,0 +1,10 @@
+services:
+    -
+        class: Loxya\PHPStan\ScopeAndMacroSupport
+        tags: [phpstan.broker.methodsClassReflectionExtension]
+    -
+        class: Loxya\PHPStan\QueryPassthroughSupport
+        tags: [phpstan.broker.dynamicMethodReturnTypeExtension]
+    -
+        class: Loxya\PHPStan\RelationClosureSupport
+        tags: [phpstan.methodParameterClosureTypeExtension]

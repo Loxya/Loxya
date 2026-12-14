@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Data\LegalType;
 
+use Loxya\Support\Arr;
+
 /** Formes juridiques françaises. */
 enum LegalTypeFr: string implements LegalTypeInterface
 {
@@ -121,7 +123,7 @@ enum LegalTypeFr: string implements LegalTypeInterface
 
     public function canHaveShareCapital(): bool
     {
-        $withCapitals = [
+        return Arr::in($this, [
             self::SARL,
             self::EURL,
             self::SAS,
@@ -136,14 +138,11 @@ enum LegalTypeFr: string implements LegalTypeInterface
             self::SCI,
             self::GIE,
             self::COOP,
-        ];
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $withCapitals, true);
+        ]);
     }
 
     public function maybeExemptedFromVAT(): bool
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return $this === self::MICRO;
     }
 }

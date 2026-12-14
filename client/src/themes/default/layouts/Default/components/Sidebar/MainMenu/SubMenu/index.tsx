@@ -18,6 +18,9 @@ export type Props = {
     /** Un nombre à afficher dans une pastille à côté de l'élément. */
     counter?: number,
 
+    /** Affiche un marqueur d'avertissement sur l'icône de l'élément. */
+    warning?: boolean,
+
     /** Les éléments enfants de l'élément. */
     items: ItemProps[],
 };
@@ -48,6 +51,10 @@ const DefaultLayoutSidebarMainMenuSubMenu = defineComponent({
             type: Number as PropType<Props['counter']>,
             default: undefined,
         },
+        warning: {
+            type: Boolean as PropType<Required<Props>['warning']>,
+            default: false,
+        },
     },
     computed: {
         mainTarget(): RawLocation | undefined {
@@ -77,6 +84,7 @@ const DefaultLayoutSidebarMainMenuSubMenu = defineComponent({
             label,
             icon,
             counter,
+            warning,
             items,
             hasActiveItem,
             handleClick,
@@ -84,6 +92,7 @@ const DefaultLayoutSidebarMainMenuSubMenu = defineComponent({
 
         const className = ['DefaultLayoutSidebarMainMenuSubMenu', {
             'DefaultLayoutSidebarMainMenuSubMenu--active': hasActiveItem,
+            'DefaultLayoutSidebarMainMenuSubMenu--warning': warning,
         }];
 
         return (
@@ -116,6 +125,7 @@ const DefaultLayoutSidebarMainMenuSubMenu = defineComponent({
                             to={item.to}
                             icon={item.icon}
                             counter={item.counter}
+                            warning={item.warning}
                             exact={item.exact}
                         />
                     ))}

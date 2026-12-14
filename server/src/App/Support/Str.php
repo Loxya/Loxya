@@ -7,6 +7,8 @@ use Cocur\Slugify\Slugify;
 use ConsoleTVs\Profanity\Builder as Profanity;
 use Hidehalo\Nanoid\Client as Nanoid;
 use Illuminate\Support\Str as StrCore;
+use Loxya\Services\I18n;
+use Symfony\Component\Uid\Uuid;
 
 class Str extends StrCore
 {
@@ -15,6 +17,8 @@ class Str extends StrCore
     protected static $shortidFactory = null;
 
     protected static $numericCodeFactory = null;
+
+    protected static $rawUuidFactory = null;
 
     /**
      * Permet de "sluggifier" une chaîne de caractères.
@@ -32,6 +36,42 @@ class Str extends StrCore
             'separator' => $separator,
             'rulesets' => $rulesets,
         ]);
+    }
+
+    /**
+     * Compare deux chaînes selon les règles de la locale courante,
+     * en prenant en compte l'ordre naturel des nombres.
+     *
+     * Par défaut (mode souple), la comparaison ignore la ponctuation (espaces compris),
+     * la casse et les accents. En mode strict, ils sont pris en compte.
+     *
+     * @param string $a      La première chaîne à comparer.
+     * @param string $b      La seconde chaîne à comparer.
+     * @param bool   $strict Si `true`, tient compte de la ponctuation, de la casse et des
+     *                       accents. Par défaut `false` (comparaison souple).
+     *
+     * @return int Un nombre négatif si `$a` se situe avant `$b`, positif si `$a` se
+     *             situe après `$b`, `0` si les deux chaînes sont équivalentes.
+     */
+    public static function compare(string $a, string $b, bool $strict = false): int
+    {
+        static $collatorCaches = [];
+
+        $locale = container(I18n::class)->getLocale();
+        $cacheKey = sprintf('%s.%d', $locale, (int) $strict);
+        if (!array_key_exists($cacheKey, $collatorCaches)) {
+            $collator = new \Collator($locale);
+            $collator->setStrength($strict ? \Collator::TERTIARY : \Collator::PRIMARY);
+            $collator->setAttribute(\Collator::NUMERIC_COLLATION, \Collator::ON);
+            $collator->setAttribute(\Collator::ALTERNATE_HANDLING, (
+                $strict
+                    ? \Collator::NON_IGNORABLE
+                    : \Collator::SHIFTED
+            ));
+            $collatorCaches[$cacheKey] = $collator;
+        }
+
+        return (int) $collatorCaches[$cacheKey]->compare($a, $b);
     }
 
     /**
@@ -59,6 +99,110 @@ class Str extends StrCore
     }
 
     /**
+     * Génère un UUID (version 4) sous sa forme brute (textuelle).
+     *
+     * @return string Un UUID v4.
+     */
+    public static function rawUuid(): string
+    {
+        if (static::$rawUuidFactory) {
+            return call_user_func(static::$rawUuidFactory);
+        }
+
+        // TODO: Lorsque `ramsey/uuid` sera de nouveau compatible avec brick/math 0.17,
+        //       cette méthode pourra se contenter de renvoyer `(string) static::uuid()`.
+        return (string) Uuid::v4();
+    }
+
+    /**
+     * Définit une fabrique personnalisée pour la génération d'UUID.
+     *
+     * @param (callable(): string)|null $factory Une fonction de rappel qui retourne un UUID.
+     *                                           Si `null`, la fabrique sera désactivée.
+     */
+    #[\Override]
+    public static function createUuidsUsing(?callable $factory = null): void
+    {
+        static::$rawUuidFactory = $factory;
+    }
+
+    /**
+     * Définit une séquence d'UUID à utiliser pour les appels successifs à `rawUuid()`.
+     *
+     * Cette méthode est principalement destinée aux tests. Chaque appel à `rawUuid()` retournera
+     * un élément de la séquence fournie, dans l'ordre. Si la séquence est épuisée,  la fonction
+     * `$whenMissing` est appelée pour générer dynamiquement un UUID alternatif.
+     *
+     * @param array                     $sequence    Liste d'UUID à retourner successivement.
+     * @param (callable(): string)|null $whenMissing Fonction appelée au-delà de la séquence. Si `null`,
+     *                                               la génération par défaut est utilisée.
+     */
+    #[\Override]
+    public static function createUuidsUsingSequence(array $sequence, $whenMissing = null): void
+    {
+        $iterator = 0;
+
+        $whenMissing ??= static function () use (&$iterator) {
+            $factoryCache = static::$rawUuidFactory;
+
+            static::$rawUuidFactory = null;
+            try {
+                $uuid = static::rawUuid();
+            } finally {
+                static::$rawUuidFactory = $factoryCache;
+            }
+
+            $iterator++;
+            return $uuid;
+        };
+
+        static::createUuidsUsing(
+            static function () use (&$iterator, $sequence, $whenMissing) {
+                return array_key_exists($iterator, $sequence)
+                    ? $sequence[$iterator++]
+                    : $whenMissing();
+            },
+        );
+    }
+
+    /**
+     * Gèle un UUID pour les appels suivants à `rawUuid()`.
+     *
+     * @param \Closure|null $callback Si un callback est fourni, les UUID ne seront
+     *                                "gelés" que lors de l'appel du callback et "dégelés" après.
+     *
+     * @return string L'UUID tel qu'il sera toujours retourné jusqu'à ce que
+     *                les UUID soient "dégelés".
+     */
+    #[\Override]
+    public static function freezeUuids(?\Closure $callback = null): string
+    {
+        $uuid = static::rawUuid();
+
+        static::createUuidsUsing(static fn () => $uuid);
+
+        if ($callback !== null) {
+            try {
+                $callback($uuid);
+            } finally {
+                static::createUuidsNormally();
+            }
+        }
+
+        return $uuid;
+    }
+
+    /**
+     * Réinitialise la fabrique de génération d'UUID pour
+     * revenir au comportement par défaut.
+     */
+    #[\Override]
+    public static function createUuidsNormally(): void
+    {
+        static::$rawUuidFactory = null;
+    }
+
+    /**
      * Génère un identifiant court unique (e.g. `FC85YZ`).
      *
      * @return string L'identifiant court généré.
@@ -80,8 +224,8 @@ class Str extends StrCore
     /**
      * Définit une fabrique personnalisée pour la génération de shortid.
      *
-     * @param callable|null $factory  Une fonction de rappel qui retourne un identifiant court.
-     *                                Si `null`, la fabrique sera désactivée.
+     * @param (callable(): string)|null $factory Une fonction de rappel qui retourne un identifiant court.
+     *                                           Si `null`, la fabrique sera désactivée.
      */
     public static function createShortidUsing(?callable $factory = null): void
     {
@@ -100,9 +244,8 @@ class Str extends StrCore
     /**
      * Gèle un code numérique pour les appels suivants à `shortid()`.
      *
-     * @param \Closure|null $callback Si un callback est fourni, les shortid ne seront
-     *                                "gelés" que lors de l'appel du callback et "dégelés"
-     *                                après.
+     * @param \Closure|null $callback Si un callback est fourni, les shortid ne seront "gelés"
+     *                                que lors de l'appel du callback et "dégelés" après.
      *
      * @return string L'identifiant court tel qu'il sera toujours retourné jusqu'à ce que
      *                les shortid soient "dégelés".
@@ -145,8 +288,8 @@ class Str extends StrCore
     /**
      * Définit une fabrique personnalisée pour la génération de code numérique.
      *
-     * @param callable|null $factory Une fonction de rappel qui retourne un code numérique.
-     *                               Si `null`, la fabrique sera désactivée.
+     * @param (callable(?int $length): string)|null $factory Une fonction de rappel qui retourne un code numérique.
+     *                                                       Si `null`, la fabrique sera désactivée.
      */
     public static function createNumericCodeUsing(?callable $factory = null): void
     {
@@ -196,17 +339,16 @@ class Str extends StrCore
      * un élément de la séquence fournie, dans l'ordre. Si la séquence est épuisée, la fonction
      * `$whenMissing` est appelée pour générer dynamiquement un code alternatif.
      *
-     * @param array $sequence Liste de chaînes à retourner successivement lors des appels à `numericCode()`.
-     *
-     * @param callable|null $whenMissing Fonction appelée lorsqu'on dépasse la longueur de la séquence fournie.
-     *                      Elle reçoit la longueur désirée du code et doit retourner une chaîne.
-     *                      Si `null`, la génération par défaut de `numericCode()` est utilisée.
+     * @param array                                 $sequence    Liste de chaînes à retourner successivement.
+     * @param (callable(?int $length): string)|null $whenMissing Fonction appelée lorsqu'on dépasse la longueur de la séquence fournie.
+     *                                                           Elle reçoit la longueur désirée du code et doit retourner une chaîne.
+     *                                                           Si `null`, la génération par défaut est utilisée.
      */
     public static function createNumericCodeUsingSequence(array $sequence, ?callable $whenMissing = null): void
     {
         $iterator = 0;
 
-        $whenMissing ??= static function ($length) use (&$iterator) {
+        $whenMissing ??= static function (?int $length) use (&$iterator) {
             $factoryCache = static::$numericCodeFactory;
 
             static::$numericCodeFactory = null;
@@ -244,23 +386,5 @@ class Str extends StrCore
         static::createShortidNormally();
         static::createUlidsNormally();
         static::createUuidsNormally();
-    }
-
-    /**
-     * Supprime, si présent, un ou plusieurs suffixes donnés à la fin d'une chaîne.
-     *
-     * @param  string       $subject La chaîne dont on veut retirer certains suffixes.
-     * @param  string|array $needles Suffixe(s) à retirer si présent(s) en fin de chaîne.
-     *
-     * @return string La chaîne tronquée si un suffixe correspond, sinon la chaîne originale.
-     */
-    public static function chopEnd(string $subject, string|array $needles): string
-    {
-        foreach ((array) $needles as $needle) {
-            if (str_ends_with($subject, $needle)) {
-                return substr($subject, 0, -strlen($needle));
-            }
-        }
-        return $subject;
     }
 }

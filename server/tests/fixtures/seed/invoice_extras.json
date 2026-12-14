@@ -1,6 +1,7 @@
 [
     {
         "id": 1,
+        "uuid": "f0000001-0000-4000-8000-000000000001",
         "invoice_id": 3,
         "is_service": false,
         "description": "Écran 27 pouces",
@@ -16,6 +17,7 @@
     },
     {
         "id": 2,
+        "uuid": "f0000002-0000-4000-8000-000000000002",
         "invoice_id": 3,
         "is_service": true,
         "description": "Déduction fidélité",
@@ -31,6 +33,7 @@
     },
     {
         "id": 3,
+        "uuid": "f0000003-0000-4000-8000-000000000003",
         "invoice_id": 4,
         "is_service": false,
         "description": "Prestation A",
@@ -46,6 +49,7 @@
     },
     {
         "id": 4,
+        "uuid": "f0000004-0000-4000-8000-000000000004",
         "invoice_id": 4,
         "is_service": true,
         "description": "Prestation B",
@@ -61,6 +65,7 @@
     },
     {
         "id": 5,
+        "uuid": "f0000005-0000-4000-8000-000000000005",
         "invoice_id": 4,
         "is_service": false,
         "description": "Produit de première nécessité",
@@ -78,6 +83,7 @@
     },
     {
         "id": 6,
+        "uuid": "f0000006-0000-4000-8000-000000000006",
         "invoice_id": 5,
         "is_service": true,
         "description": "Prepayment for estimate of 1/30/2021",
@@ -95,6 +101,7 @@
     },
     {
         "id": 7,
+        "uuid": "f0000007-0000-4000-8000-000000000007",
         "invoice_id": 5,
         "is_service": true,
         "description": "Prepayment for estimate of 1/30/2021",
@@ -112,6 +119,7 @@
     },
     {
         "id": 8,
+        "uuid": "f0000008-0000-4000-8000-000000000008",
         "invoice_id": 6,
         "is_service": true,
         "description": "Prestation principale",
@@ -129,6 +137,7 @@
     },
     {
         "id": 9,
+        "uuid": "f0000009-0000-4000-8000-000000000009",
         "invoice_id": 6,
         "is_service": true,
         "description": "Remise commerciale",

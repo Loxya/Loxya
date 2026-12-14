@@ -23,8 +23,7 @@ use const FILEINFO_MIME_TYPE;
  */
 final class Image extends AbstractRule
 {
-    /** @var finfo */
-    private $fileInfo;
+    private \finfo $fileInfo;
 
     /**
      * Initializes the rule.

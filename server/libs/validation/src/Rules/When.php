@@ -20,14 +20,11 @@ use Respect\Validation\Validatable;
  */
 final class When extends AbstractRule
 {
-    /** @var Validatable */
-    private $when;
+    private Validatable $when;
 
-    /** @var Validatable */
-    private $then;
+    private Validatable $then;
 
-    /** @var Validatable */
-    private $else;
+    private ?Validatable $else;
 
     public function __construct(Validatable $when, Validatable $then, ?Validatable $else = null)
     {
@@ -56,6 +53,7 @@ final class When extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if ($this->when->validate($input)) {
@@ -70,6 +68,7 @@ final class When extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         if ($this->when->validate($input)) {

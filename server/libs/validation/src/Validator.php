@@ -31,6 +31,7 @@ final class Validator extends AllOf
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         try {

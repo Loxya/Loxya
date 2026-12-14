@@ -1,8 +1,9 @@
-import Decimal from 'decimal.js';
+import { RoundingMode } from '@/utils/decimal';
 import invariant from 'invariant';
 import stringCompare from '@/utils/stringCompare';
 import getRentalPriceData from '../../../../../utils/getRentalPriceData';
 
+import type Decimal from '@/utils/decimal';
 import type { Category } from '@/stores/api/categories';
 import type { EventMaterial } from '@/stores/api/events';
 import type { SourceMaterial } from '../../../../../_types';
@@ -30,8 +31,8 @@ export type EmbeddedMaterialsByCategory = {
 const getEmbeddedMaterialTotalPrice = (embeddedMaterial: EmbeddedMaterial): Decimal => {
     const rentalPriceData = getRentalPriceData(embeddedMaterial);
     return rentalPriceData.sync.rentalPrice
-        .times(embeddedMaterial.quantity)
-        .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        .multipliedBy(embeddedMaterial.quantity)
+        .toScale(2, RoundingMode.HALF_UP);
 };
 
 const groupByCategories = (
@@ -55,7 +56,7 @@ const groupByCategories = (
         const { id, quantity } = eventMaterial;
 
         const material = allMaterials.find(({ id: _id }: SourceMaterial) => _id === id);
-        if (!material || material.is_deleted) {
+        if (!material || material.is_trashed) {
             return;
         }
 
@@ -90,7 +91,7 @@ const groupByCategories = (
         section.materials.sort((a: EmbeddedMaterial, b: EmbeddedMaterial) => {
             if (sortBy === SortBy.PRICE) {
                 return getEmbeddedMaterialTotalPrice(a)
-                    .greaterThan(getEmbeddedMaterialTotalPrice(b)) ? -1 : 1;
+                    .isGreaterThan(getEmbeddedMaterialTotalPrice(b)) ? -1 : 1;
             }
             return stringCompare(a.name, b.name);
         });

@@ -12,6 +12,7 @@ use Slim\Middleware\BodyParsingMiddleware as BodyParsingMiddlewareCore;
 
 final class BodyParser extends BodyParsingMiddlewareCore
 {
+    #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $parsedBody = $request->getParsedBody();

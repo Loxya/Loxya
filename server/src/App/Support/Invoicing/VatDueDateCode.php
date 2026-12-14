@@ -24,7 +24,6 @@ enum VatDueDateCode: string
 
     public function getCode(ElectronicInvoiceFormat $format): string
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         $codes = match ($this) {
             self::INVOICE_DATE => [
                 ElectronicInvoiceFormat::FACTURX->value => '5',

@@ -24,8 +24,7 @@ final class In extends AbstractRule
     /** @var mixed[]|mixed */
     private $haystack;
 
-    /** @var bool */
-    private $compareIdentical;
+    private bool $compareIdentical;
 
     /**
      * Initializes the rule with the haystack and optionally compareIdentical flag.

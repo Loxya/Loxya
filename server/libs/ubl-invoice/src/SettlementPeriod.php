@@ -25,46 +25,30 @@ use function Sabre\Xml\Deserializer\keyValue;
  */
 class SettlementPeriod implements XmlSerializable, XmlDeserializable
 {
-    private $startDate;
+    private ?\DateTime $startDate = null;
 
-    private $endDate;
+    private ?\DateTime $endDate = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return DateTime
-     */
     public function getStartDate(): ?DateTime
     {
         return $this->startDate;
     }
 
-    /**
-     * @param DateTime $startDate
-     *
-     * @return static
-     */
-    public function setStartDate(DateTime $startDate)
+    public function setStartDate(DateTime $startDate): static
     {
         $this->startDate = $startDate;
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getEndDate(): ?DateTime
     {
         return $this->endDate;
     }
 
-    /**
-     * @param DateTime $endDate
-     *
-     * @return static
-     */
-    public function setEndDate(DateTime $endDate)
+    public function setEndDate(DateTime $endDate): static
     {
         $this->endDate = $endDate;
         return $this;
@@ -79,10 +63,8 @@ class SettlementPeriod implements XmlSerializable, XmlDeserializable
      * - BR-CO-19: "If Invoicing period is used, the start date or end date shall be filled, or both."
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         // BR-CO-19: at least startDate or endDate must be present
         if ($this->startDate === null && $this->endDate === null) {
@@ -92,10 +74,6 @@ class SettlementPeriod implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -133,12 +111,8 @@ class SettlementPeriod implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

@@ -14,7 +14,6 @@ event-confirmation: Confirmation
 
 saved: Événement sauvegardé.
 not-saved: L'événement comporte des modifications non sauvegardées
-beneficiary-billing-help: Seul le premier bénéficiaire de la liste apparaîtra sur la facture.
 
 clear-search: Effacer le terme de recherche
 
@@ -29,6 +28,8 @@ steps:
 
         color-on-calendar:
             label: Couleur sur le calendrier
+            help:
+                default: "Note: La couleur ci-dessus est la couleur par défaut, aucune couleur personnalisée n'a été définie."
 
         project-manager:
             label: Chef de projet
@@ -106,14 +107,19 @@ steps:
 
     beneficiaries:
         title: Bénéficiaires
-
-        main-beneficiary: Bénéficiaire principal
-        numbered-label: "Bénéficiaire {number}"
-        add-beneficiary: Ajouter un bénéficiaire
+        billing-help: Seul le premier bénéficiaire de la liste apparaîtra sur les devis et factures.
+        selected-beneficiaries: Bénéficiaires sélectionnés
+        reorder-hint: "Vous pouvez glissez-déposez les bénéficiaires pour réordonner : le premier est le bénéficiaire principal."
+        no-beneficiary-selected: Aucun bénéficiaire sélectionné pour le moment.
+        directory: Annuaire
+        add-other-beneficiaries: Ajouter d'autres bénéficiaires
         remove-beneficiary: Enlever ce bénéficiaire
-        cancel-add-beneficiary: Annuler l'ajout du bénéficiaire
-        beneficiary-not-found: "Bénéficiaire introuvable. Peut-être a-t-il été supprimé\_?"
-        create-a-beneficiary: Créer un nouveau bénéficiaire
+        create-beneficiary: Créer un bénéficiaire
+        select-beneficiary: Sélectionner
+        search-placeholder: "Rechercher un bénéficiaire (nom, société, référence, …)"
+        empty:
+            at-all: Aucun bénéficiaire pour le moment.
+            no-more: Il n'y a aucun autre bénéficiaire à ajouter pour le moment.
 
     technicians:
         title: Techniciens

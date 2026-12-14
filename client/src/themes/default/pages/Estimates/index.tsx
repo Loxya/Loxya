@@ -31,7 +31,7 @@ import {
 // - Modales
 import InvoiceDetailsModal from '@/themes/default/modals/InvoiceDetails';
 import EstimateDetailsModal from '@/themes/default/modals/EstimateDetails';
-import EstimateCreateModal from '@/themes/default/modals/EstimateCreate';
+import EstimateEditModal from '@/themes/default/modals/EstimateEdit';
 
 import type { CreateElement } from 'vue';
 import type { DebouncedMethod } from 'lodash';
@@ -155,7 +155,7 @@ const Estimates = defineComponent({
                         if (!('number' in estimate) || estimate.number === undefined) {
                             return (
                                 <span class="Invoices__table__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -175,7 +175,7 @@ const Estimates = defineComponent({
                         if (estimate.date === undefined) {
                             return (
                                 <span class="Estimates__table__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -202,7 +202,7 @@ const Estimates = defineComponent({
                         }
                         return (
                             <span class="Estimates__table__cell__empty">
-                                {'\u2014'}
+                                {'\u{2014}'}
                             </span>
                         );
                     },
@@ -350,7 +350,7 @@ const Estimates = defineComponent({
                 return;
             }
 
-            const newEstimate = await this.$modal.show(EstimateCreateModal);
+            const newEstimate = await this.$modal.show(EstimateEditModal);
             if (newEstimate === undefined) {
                 return;
             }
@@ -468,6 +468,9 @@ const Estimates = defineComponent({
 
             if (shouldRefetch) {
                 this.refreshTable();
+
+                // - Actualise les statistiques factures.
+                this.$store.dispatch('invoicesStats/fetch');
             }
         },
 

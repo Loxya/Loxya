@@ -3,7 +3,7 @@ import requester from '@/globals/requester';
 import TaxRegime from '@/utils/invoicing/tax-regime';
 import VatExemptionCode from '@/utils/invoicing/vat-exemption-code';
 import { UserSchema } from './users';
-import { MaterialWithContextExcerptSchema } from './materials';
+import { MaterialWithContextSchema } from './materials';
 import { DocumentSchema } from './documents';
 import { TechnicianSchema } from './technicians';
 import { RoleSchema } from './roles';
@@ -63,6 +63,17 @@ const EventLineTaxSchema = z.strictObject({
     value: z.decimal(),
 });
 
+const TaxBreakdownSchema = z.strictObject({
+    service: z.strictObject({
+        base: z.decimal(),
+        total: z.decimal(),
+    }),
+    goods: z.strictObject({
+        base: z.decimal(),
+        total: z.decimal(),
+    }),
+});
+
 const EventTaxSchema = z.union([
     // - Régime standard.
     z.strictObject({
@@ -71,6 +82,7 @@ const EventTaxSchema = z.union([
         value: z.decimal(),
         base: z.decimal(),
         total: z.decimal(),
+        breakdown: TaxBreakdownSchema.optional(),
     }),
     // - Exemption / régime non-standard.
     z.strictObject({
@@ -83,6 +95,7 @@ const EventTaxSchema = z.union([
         ]),
         reason: z.string().array(),
         base: z.decimal(),
+        breakdown: TaxBreakdownSchema.optional(),
     }),
 ]);
 
@@ -90,15 +103,16 @@ const EventGlobalDiscountBreakdownSchema = z.strictObject({
     base: z.decimal(),
     value: z.decimal(),
     total: z.decimal(),
-    tax: z.union([
+    tax: (() => {
         // - Régime standard.
-        z.strictObject({
+        const StandardDiscountTaxSchema = z.strictObject({
             type: z.literal(TaxRegime.STANDARD),
             name: z.string().optional(),
             value: z.decimal(),
-        }),
+        });
+
         // - Exemption / régime non-standard.
-        z.strictObject({
+        const SpecialDiscountTaxSchema = z.strictObject({
             type: z.union([
                 z.literal(TaxRegime.EXEMPTED),
                 z.literal(TaxRegime.EXPORT),
@@ -107,8 +121,14 @@ const EventGlobalDiscountBreakdownSchema = z.strictObject({
                 z.literal(TaxRegime.REVERSE_CHARGE_SUPPLY),
             ]),
             reason: z.string().array(),
-        }),
-    ]),
+        });
+
+        return z.union([
+            StandardDiscountTaxSchema,
+            StandardDiscountTaxSchema.array(),
+            SpecialDiscountTaxSchema,
+        ]);
+    })(),
 });
 
 //
@@ -120,7 +140,7 @@ const EventMaterialBaseSchema = z.strictObject({
     name: z.string(),
     reference: z.string(),
     category_id: z.number().nullable(),
-    material: z.lazy(() => MaterialWithContextExcerptSchema),
+    material: z.lazy(() => MaterialWithContextSchema),
     quantity: z.number().positive(),
     quantity_departed: z.number().nonnegative().nullable(),
     quantity_returned: z.number().nonnegative().nullable(),
@@ -147,8 +167,8 @@ const createMaterialBillableSchema = createEventMaterialSchemaFactory({
     discount_rate: z.decimal(),
     total_discount: z.decimal(),
     total_without_taxes: z.decimal(),
-    tax_regime: z.nativeEnum(TaxRegime).nullable(),
-    tax_exemption_code: z.nativeEnum(VatExemptionCode).nullable(),
+    tax_regime: z.enum(TaxRegime).nullable(),
+    tax_exemption_code: z.enum(VatExemptionCode).nullable(),
     tax_id: z.number().nullable(),
     taxes: z.lazy(() => EventLineTaxSchema.array()).nullable(),
 });
@@ -178,7 +198,7 @@ const EventMaterialWithQuantityMissingSchema = z.union([
 //
 
 export const EventExtraSchema = z.strictObject({
-    uuid: z.string().uuid(),
+    uuid: z.uuid(),
     is_service: z.boolean(),
     description: z.string(),
     quantity: z.number().positive(),
@@ -187,8 +207,8 @@ export const EventExtraSchema = z.strictObject({
     discount_rate: z.decimal(),
     total_discount: z.decimal(),
     total_without_taxes: z.decimal(),
-    tax_regime: z.nativeEnum(TaxRegime).nullable(),
-    tax_exemption_code: z.nativeEnum(VatExemptionCode).nullable(),
+    tax_regime: z.enum(TaxRegime).nullable(),
+    tax_exemption_code: z.enum(VatExemptionCode).nullable(),
     tax_id: z.number().nullable(),
     taxes: z.lazy(() => EventLineTaxSchema.array()).nullable(),
 });
@@ -213,6 +233,7 @@ export const EventSchema = EventSummarySchema.extend({
     is_confirmed: z.boolean(),
     is_billable: z.boolean(),
     is_archived: z.boolean(),
+    is_editable: z.boolean(),
     is_departure_inventory_done: z.boolean(),
     is_return_inventory_done: z.boolean(),
     return_inventory_datetime: z.datetime().nullable(),
@@ -245,7 +266,7 @@ export const createEventDetailsSchema = <T extends ZodRawShape>(augmentation: T)
             note: z.string().nullable().optional(),
         })
         .extend<T>(augmentation)
-        .extend(
+        .variants(
             {
                 is_departure_inventory_done: z.literal(true),
                 departure_inventory_datetime: z.datetime().nullable(),
@@ -257,7 +278,7 @@ export const createEventDetailsSchema = <T extends ZodRawShape>(augmentation: T)
                 departure_inventory_author: z.null(),
             },
         )
-        .extend(
+        .variants(
             {
                 is_return_inventory_done: z.literal(true),
                 is_return_inventory_started: z.literal(true),
@@ -271,7 +292,7 @@ export const createEventDetailsSchema = <T extends ZodRawShape>(augmentation: T)
                 return_inventory_author: z.null(),
             },
         )
-        .extend(
+        .variants(
             {
                 is_archived: z.literal(true),
                 has_missing_materials: z.null(),
@@ -285,7 +306,7 @@ export const createEventDetailsSchema = <T extends ZodRawShape>(augmentation: T)
                 has_unassigned_mandatory_positions: z.boolean().nullable(),
             },
         )
-        .extend(
+        .variants(
             {
                 is_billable: z.literal(true),
                 materials: z.lazy(() => EventMaterialBillableSchema.array()),
@@ -293,13 +314,15 @@ export const createEventDetailsSchema = <T extends ZodRawShape>(augmentation: T)
                 estimates: z.lazy(() => EstimateSchema.array()).optional(),
                 invoices: z.lazy(() => InvoiceSchema.array()).optional(),
                 total_without_global_discount: z.decimal(),
+                global_discount_base: z.decimal(),
                 global_discount_rate: z.decimal(),
                 global_discount_breakdown: z.lazy(() => EventGlobalDiscountBreakdownSchema.array()),
                 total_global_discount: z.decimal(),
                 total_without_taxes: z.decimal(),
-                global_tax_regime: z.nativeEnum(TaxRegime).nullable(),
-                global_tax_exemption_code: z.nativeEnum(VatExemptionCode).nullable(),
+                global_tax_regime: z.enum(TaxRegime).nullable(),
+                global_tax_exemption_code: z.enum(VatExemptionCode).nullable(),
                 global_tax_exemption_reason: z.string().nullable(),
+                global_tax_breakdown: TaxBreakdownSchema.nullable(),
                 total_taxes: z.lazy(() => EventTaxSchema.array()).nullable(),
                 total_with_taxes: z.decimal(),
             },

@@ -25,17 +25,14 @@ use function is_array;
 final class KeySet extends AbstractWrapper implements NonNegatable
 {
     /** @var Key[] */
-    private $keyRules;
+    private array $keyRules;
 
     /**
      * Initializes the rule.
-     *
-     * phpcs:ignore SlevomatCodingStandard.TypeHints.ParameterTypeHint.UselessAnnotation
-     * @param Validatable ...$validatables
      */
     public function __construct(Validatable ...$validatables)
     {
-        $this->keyRules = array_map([$this, 'getKeyRule'], $validatables);
+        $this->keyRules = array_map($this->getKeyRule(...), $validatables);
 
         parent::__construct(new AllOf(...$this->keyRules));
     }
@@ -43,6 +40,7 @@ final class KeySet extends AbstractWrapper implements NonNegatable
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if (!$this->hasValidStructure($input)) {
@@ -55,6 +53,7 @@ final class KeySet extends AbstractWrapper implements NonNegatable
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         if (!$this->hasValidStructure($input)) {
@@ -67,6 +66,7 @@ final class KeySet extends AbstractWrapper implements NonNegatable
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function validate($input): bool
     {
         if (!$this->hasValidStructure($input)) {

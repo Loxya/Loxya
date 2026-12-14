@@ -75,7 +75,7 @@ class Request extends CoreRequest
                 $methods = null;
             }
 
-            $exact = substr($path, -1) === '$';
+            $exact = Str::endsWith($path, '$');
             $path = rtrim(rtrim(Config::getBaseUri()->withPath($path)->getPath(), '$'), '/');
             $isMethodMatching = $methods === null || in_array($requestMethod, (array) $methods, true);
             $isUriMatching = (bool) preg_match(
@@ -211,10 +211,7 @@ class Request extends CoreRequest
         }
 
         $rawValues = !is_array($rawValues) ? [$rawValues] : $rawValues;
-        return array_map(
-            static fn ($rawValue) => trim($rawValue),
-            array_filter($rawValues, 'is_string'),
-        );
+        return array_map(trim(...), array_filter($rawValues, is_string(...)));
     }
 
     /**
@@ -267,10 +264,7 @@ class Request extends CoreRequest
         }
 
         $rawValues = !is_array($rawValues) ? [$rawValues] : $rawValues;
-        return array_map(
-            static fn ($rawValue) => intval($rawValue),
-            array_filter($rawValues, 'is_numeric'),
-        );
+        return array_map(intval(...), array_filter($rawValues, is_numeric(...)));
     }
 
     /**
@@ -532,7 +526,6 @@ class Request extends CoreRequest
     {
         Assert::isAOf($modelClass, BaseModel::class, 'Model class should be a model class.');
 
-        /** @var BaseModel $model */
         $model = (new $modelClass());
         $orderableColumns = $model->getOrderableColumns();
         $defaultOrderColumn = $model->getDefaultOrderColumn();
@@ -557,8 +550,9 @@ class Request extends CoreRequest
      * @param ?string $ascendingKey La clé dans laquelle se trouve le paramètre à récupérer pour la direction.
      * @param string  $modelClass   Le modèle pour lequel la colonne `order by` doit être récupérée.
      *
-     * @return array{ column: string, direction:'asc'|'desc' }|null Un tableau avec la colonne et la direction
-     *                                                              (ou `null` si c'est la valeur par défaut retournée par le modèle).
+     * @return array{ column: string, direction: \SortDirection }|null
+     *         Un tableau avec la colonne et la direction
+     *         (ou `null` si c'est la valeur par défaut retournée par le modèle).
      */
     public function getOrderByQueryParams(string $columnKey, ?string $ascendingKey, string $modelClass): array|null
     {
@@ -569,16 +563,13 @@ class Request extends CoreRequest
             return null;
         }
 
-        /** @var BaseModel $model */
-        $model = (new $modelClass());
-
         $rawDirectionValue = $ascendingKey !== null
             ? $this->getBooleanQueryParam($ascendingKey, null)
             : null;
 
         $direction = $rawDirectionValue !== null
-            ? ($rawDirectionValue ? 'asc' : 'desc')
-            : $model->getDefaultOrderDirection($column);
+            ? ($rawDirectionValue ? \SortDirection::Ascending : \SortDirection::Descending)
+            : (new $modelClass())->getDefaultOrderDirection($column);
 
         return compact('column', 'direction');
     }

@@ -2,7 +2,7 @@ import * as sass from 'sass';
 import postcss from 'postcss';
 import webpack from 'webpack';
 import path from 'node:path';
-import isSubDir from 'is-subdir';
+import { isSubdir as isSubDir } from 'is-subdir';
 import { fileURLToPath } from 'node:url';
 import { builtinModules as nodeBuiltIns } from 'node:module';
 import getWebpackEntries from '../../utils/getWebpackEntries.js';
@@ -84,6 +84,7 @@ export default (env, options = {}) => {
                         {
                             loader: resolve('vue-loader'),
                             options: {
+                                hotReload: options.hmr,
                                 compilerOptions: {
                                     whitespace: 'condense',
                                 },
@@ -276,7 +277,10 @@ export default (env, options = {}) => {
                                 {
                                     resourceQuery: /inline/,
                                     use: [
-                                        { loader: resolve('vue-loader') },
+                                        {
+                                            loader: resolve('vue-loader'),
+                                            options: { hotReload: options.hmr },
+                                        },
                                         {
                                             loader: resolve('vue-svg-loader-2'),
                                             options: { svgo: false },
@@ -425,7 +429,7 @@ export default (env, options = {}) => {
             },
             minimizer: [
                 new TerserPlugin({
-                    terserOptions: {
+                    minimizerOptions: {
                         compress: {
                             arrows: false,
                             collapse_vars: false,
@@ -470,7 +474,7 @@ export default (env, options = {}) => {
         stats: 'none',
         bail: isProd,
         mode: isProd ? 'production' : 'development',
-        devtool: isDev ? 'source-map' : false,
+        devtool: isDev ? 'source-map' : 'hidden-source-map',
         performance: { hints: false },
         infrastructureLogging: {
             level: 'none',

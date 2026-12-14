@@ -2,6 +2,34 @@ title: Invoices
 action: New invoice
 empty: No invoice issued at the moment.
 
+issue-tooltip:
+    with-failures: >-
+        This invoice has an electronic transmission issue.
+    disputed: >-
+        The client has not accepted this invoice as it stands.
+    stalled: >-
+        The transmission of this invoice has had no answer from the platform.
+    undelivered: >-
+        This invoice's data has been declared, but the document
+        could not be delivered to the client.
+    unreported-payments: >-
+        Some payments of this invoice have yet to be declared.
+    without-failures: >-
+        This invoice has not been transmitted electronically yet.
+
+issues-alert:
+    message:
+        base:
+            - "One invoice has run into a problem that requires your attention."
+            - "Several invoices have run into a problem that requires your attention."
+        failures:
+            - "One invoice ran into a problem during its electronic transmission and requires your attention."
+            - "Several invoices ran into a problem during their electronic transmission and require your attention."
+        mixed: >-
+            Several invoices require your attention, some
+            of which ran into transmission problems.
+    action: Show invoices to process
+
 columns:
     number: Number
     issue-date: Issue date
@@ -12,6 +40,8 @@ columns:
     status: Status
 
 filters:
+    with-issues: Problematic invoices only?
+
     status:
         label: Status
         placeholder: All statuses

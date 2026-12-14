@@ -92,7 +92,7 @@ final class MaterialController extends BaseController
                 $subQuery->withTrashed()
             ))
             ->when($orderBy !== null && !$isComplexeOrderBy, static fn (Builder $subQuery) => (
-                $subQuery->customOrderBy($orderBy['column'], $orderBy['direction'])
+                $subQuery->orderBy($orderBy['column'], $orderBy['direction'])
             ));
 
         //
@@ -129,14 +129,14 @@ final class MaterialController extends BaseController
             if ($orderBy['column'] === 'stock_quantity') {
                 $query
                     ->reorder(
-                        'stock_quantity',
+                        $query->raw('IF(is_unitary = 0, stock_quantity, units_count)'),
                         $orderBy['direction'],
                     );
             }
             if ($orderBy['column'] === 'out_of_order_quantity') {
                 $query
                     ->reorder(
-                        'out_of_order_quantity',
+                        $query->raw('IF(is_unitary = 0, out_of_order_quantity, broken_units_count)'),
                         $orderBy['direction'],
                     );
             }
@@ -150,10 +150,7 @@ final class MaterialController extends BaseController
             ? $this->paginate($httpRequest, $query, $limit)
             : ['data' => $query->get()];
 
-        $results['data'] = Material::allWithAvailabilities(
-            $results['data'],
-            $quantitiesPeriod,
-        );
+        $results['data'] = Material::allWithAvailabilities($results['data'], $quantitiesPeriod);
         $results['data'] = $results['data']->map(static fn (Material $material) => (
             $material->serialize(Material::SERIALIZE_WITH_AVAILABILITY)
         ));
@@ -173,10 +170,7 @@ final class MaterialController extends BaseController
             ->orderBy('reference')
             ->get();
 
-        $materials = Material::allWithAvailabilities(
-            $materials,
-            $currentEvent,
-        );
+        $materials = Material::allWithAvailabilities($materials, $currentEvent);
         $materials = $materials->map(static function (Material $material) use ($currentEvent) {
             $material->context = $currentEvent;
             return $material->serialize(Material::SERIALIZE_WITH_CONTEXT);
@@ -215,10 +209,8 @@ final class MaterialController extends BaseController
                 'materials' => (new MaterialsCollection($parkMaterials))->bySubCategories(),
             ];
         }
-
-        $collator = new \Collator(container('i18n')->getLocale());
         usort($parksMaterials, static fn ($a, $b) => (
-            $collator->compare($a['name'], $b['name'] ?? '')
+            Str::compare($a['name'], $b['name'])
         ));
 
         // - Nom du parc (si export pour un seul parc)
@@ -273,7 +265,9 @@ final class MaterialController extends BaseController
                     ))
                     ->with(['beneficiaries', 'technicians', 'materials'])
             ))
-            ->orderBy('mobilization_start_date', $ascending ? 'asc' : 'desc');
+            ->orderBy('mobilization_start_date', (
+                $ascending ? \SortDirection::Ascending : \SortDirection::Descending
+            ));
 
         $results = $this->paginate($httpRequest, $query, $limit ?? 50);
 
@@ -316,6 +310,8 @@ final class MaterialController extends BaseController
         $response = $this->httpCache->denyCache($response);
         return $response
             ->withStatus(StatusCode::STATUS_OK)
+            ->withHeader('Content-Security-Policy', "script-src 'none'; object-src 'none'")
+            ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withFile($picturePath);
     }
 

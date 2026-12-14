@@ -18,8 +18,7 @@ use function str_split;
  */
 abstract class AbstractFilterRule extends AbstractRule
 {
-    /** @var string */
-    private $additionalChars;
+    private string $additionalChars;
 
     abstract protected function validateFilteredInput(string $input): bool;
 

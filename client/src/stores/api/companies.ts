@@ -13,12 +13,21 @@ import type { PaginatedData, ListingParams } from './@types';
 // -
 // ------------------------------------------------------
 
-export const CompanySchema = z.strictObject({
+export const CompanySummarySchema = z.strictObject({
     id: z.number(),
     legal_name: z.string(),
-    is_public_entity: z.boolean(),
     registration_id: z.string().nullable(),
     vat_number: z.string().nullable(),
+    address: z.string().nullable(),
+    country: z.country(),
+});
+
+export const CompanySchema = CompanySummarySchema.extend({
+    is_public_entity: z.boolean(),
+    is_association: z.boolean(),
+    is_unregistered: z.boolean(),
+    is_vat_exempted: z.boolean(),
+    association_identifier: z.string().nullable(),
     invoice_identifier: z.string().nullable(),
     service_code: z.string().nullable(),
     phone: z.phone().nullable(),
@@ -27,8 +36,6 @@ export const CompanySchema = z.strictObject({
     postal_code: z.string().nullable(),
     administrative_area: z.string().nullable(),
     locality: z.string().nullable(),
-    country: z.country(),
-    address: z.string().nullable(),
     note: z.string().nullable(),
 });
 
@@ -37,6 +44,8 @@ export const CompanySchema = z.strictObject({
 // -    Types
 // -
 // ------------------------------------------------------
+
+export type CompanySummary = SchemaInfer<typeof CompanySummarySchema>;
 
 export type Company = SchemaInfer<typeof CompanySchema>;
 
@@ -47,7 +56,11 @@ export type Company = SchemaInfer<typeof CompanySchema>;
 export type CompanyEdit = {
     legal_name: string | null,
     is_public_entity: boolean,
+    is_association: boolean,
+    is_unregistered: boolean,
+    is_vat_exempted: boolean,
     registration_id: string | null,
+    association_identifier: string | null,
     vat_number: string | null,
     invoice_identifier: string | null,
     service_code: string | null,
@@ -58,7 +71,7 @@ export type CompanyEdit = {
     administrative_area: string | null,
     locality: string | null,
     country: Raw<Country>,
-    note: string | null,
+    note?: string | null,
 };
 
 //

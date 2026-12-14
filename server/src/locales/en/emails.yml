@@ -1,1 +1,53 @@
 password-reset: "Password reset request"
+
+reporting-issues-notification:
+    - "An invoice requires your attention"
+    - "Invoices require your attention"
+
+reporting-issue:
+    titles:
+        payment-failed:
+            invoice: "Payment declaration failed"
+            credit-note: "Refund declaration failed"
+        not-delivered:
+            invoice: "Invoice not delivered"
+            credit-note: "Credit note not delivered"
+        rejected:
+            invoice: "Invoice rejected"
+            credit-note: "Credit note rejected"
+        refused:
+            invoice: "Invoice refused"
+            credit-note: "Credit note refused"
+        suspended:
+            invoice: "Invoice suspended"
+            credit-note: "Credit note suspended"
+        partially-approved:
+            invoice: "Invoice partially approved"
+            credit-note: "Credit note partially approved"
+        disputed:
+            invoice: "Invoice disputed"
+            credit-note: "Credit note disputed"
+        unexpected:
+            invoice: "Invoice to be checked"
+            credit-note: "Credit note to be checked"
+    explanations:
+        payment-failed:
+            "The declaration of a payment of this document failed. Contact Loxya
+            support for help with this."
+        not-delivered:
+            "This document was declared to the tax administration, but it could
+            not be delivered to {client}: it is up to you to send it to them."
+        rejected:
+            "This document was rejected during its electronic transmission.
+            Contact Loxya support for help with this."
+        refused: "{client} refused this document."
+        suspended:
+            "{client} suspended the processing of this document, pending further
+            supporting documents."
+        partially-approved:
+            "{client} only approved part of this document: the rest has to be
+            settled with them."
+        disputed: "{client} disputes all or part of this document."
+        unexpected:
+            "An anomaly occurred while declaring this document. Contact Loxya
+            support for help with this."

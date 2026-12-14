@@ -100,7 +100,7 @@ const getTaxOptionsFactory = (context: Context) => {
                                             ? `${_tax.name} (${_tax.value.toString()}%)`
                                             : `${_tax.value.toString()}%`
                                     ))
-                                    .join(' +\u00A0');
+                                    .join(' +\u{A0}');
                             }
 
                             return !isSimpleVatSystem && tax.name !== undefined

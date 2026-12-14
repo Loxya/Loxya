@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -27,8 +28,9 @@ use Loxya\Support\Validation\Validator as V;
  * @property-read Collection<array-key, EventTechnician> $eventAssignments
  * @property-read Collection<array-key, EventPosition> $eventPositions
  *
- * @method static Builder|static search(string|string[] $term)
+ * @method static Builder<static> search(string|string[] $term)
  */
+#[Table('roles')]
 final class Role extends BaseModel implements Serializable
 {
     use Serializer;
@@ -38,7 +40,7 @@ final class Role extends BaseModel implements Serializable
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
+            'name' => V::custom($this->checkName(...)),
         ];
     }
 
@@ -48,7 +50,7 @@ final class Role extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(2, 191)
@@ -70,18 +72,21 @@ final class Role extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsToMany<Technician, $this> */
     public function technicians(): BelongsToMany
     {
         return $this->belongsToMany(Technician::class, 'technician_roles')
             ->orderBy('id');
     }
 
+    /** @return HasMany<EventTechnician, $this> */
     public function eventAssignments(): HasMany
     {
         return $this->hasMany(EventTechnician::class, 'role_id')
             ->orderBy('id');
     }
 
+    /** @return HasMany<EventPosition, $this> */
     public function eventPositions(): HasMany
     {
         return $this->hasMany(EventPosition::class, 'role_id')
@@ -105,7 +110,7 @@ final class Role extends BaseModel implements Serializable
         'updated_at' => 'immutable_datetime',
     ];
 
-    public function getIsUsedAttribute(): bool
+    protected function getIsUsedAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -129,7 +134,13 @@ final class Role extends BaseModel implements Serializable
 
     protected array $orderable = ['name'];
 
-    public function scopeSearch(Builder $query, string|array $term): Builder
+    /**
+     * @param Builder<static> $query
+     * @param string|array    $term
+     *
+     * @return Builder<static>
+     */
+    protected function scopeSearch(Builder $query, string|array $term): Builder
     {
         if (is_array($term)) {
             $query->where(static function (Builder $subQuery) use ($term) {
@@ -144,7 +155,7 @@ final class Role extends BaseModel implements Serializable
         Assert::minLength($term, 2, "The term must contain more than two characters.");
 
         $term = sprintf('%%%s%%', addcslashes($term, '%_'));
-        return $query->where('name', 'LIKE', $term);
+        return $query->whereLike('name', $term);
     }
 
     // ------------------------------------------------------

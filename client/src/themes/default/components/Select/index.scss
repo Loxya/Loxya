@@ -52,4 +52,19 @@
             color: globals.$input-error-text-color;
         }
     }
+
+    //
+    // - Variantes
+    //
+
+    &--transparent {
+        .v-select .vs__dropdown-toggle {
+            border-color: transparent;
+            background-color: rgb(255 255 255 / 5%);
+        }
+
+        .v-select.vs--open .vs__dropdown-toggle {
+            background-color: rgb(255 255 255 / 8%);
+        }
+    }
 }

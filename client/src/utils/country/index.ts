@@ -73,14 +73,7 @@ class Country {
         switch (this._code) {
             case 'GP':
             case 'MQ':
-            case 'GF':
-            case 'YT':
-            case 'RE':
-            case 'BL':
-            case 'MF':
-            case 'PM':
-            case 'WF':
-            case 'TF': {
+            case 'RE': {
                 return 'FR';
             }
             default: {
@@ -165,6 +158,16 @@ class Country {
     }
 
     /**
+     * Le pays pratique-t-il le e-reporting, c'est à dire la déclaration à
+     * l'administration des données de transaction et d'encaissement ?
+     *
+     * @returns `true` si le pays pratique le e-reporting, `false` sinon.
+     */
+    public get useElectronicReporting(): boolean {
+        return this.metadata?.useElectronicReporting ?? false;
+    }
+
+    /**
      * Indique si l'identifiant de routage e-facturation par défaut peut être
      * déduit automatiquement depuis un identifiant de société.
      *
@@ -172,6 +175,17 @@ class Country {
      */
     public get canInferDefaultInvoiceRoutingIdentifier(): boolean {
         return this.metadata?.canInferDefaultInvoiceRoutingIdentifier ?? false;
+    }
+
+    /**
+     * Le pays dispose-t-il d'un identifiant d'association (e.g. le RNA en France) ?
+     *
+     * @returns `true` si le pays dispose d'un identifiant d'association, `false` sinon.
+     */
+    public get hasAssociationIdentifier(): boolean {
+        // - Sans données pour le pays, on part du principe qu'il existe
+        //   potentiellement un identifiant d'association.
+        return this.metadata?.hasAssociationIdentifier ?? true;
     }
 
     /**
@@ -241,7 +255,7 @@ class Country {
             groups[group]!.push(definition);
         });
 
-        return Array.from(groupOrder.values()).map(
+        return Array.from(groupOrder).map(
             (group: AddressField) => groups[group]!,
         );
     }
@@ -331,6 +345,34 @@ class Country {
             : buyerCountry;
 
         return this.metadata?.requireBuyerRegistrationId(buyerCountry) ?? false;
+    }
+
+    /**
+     * Le numéro de T.V.A. est-il requis pour un acheteur "société" dans le pays ?
+     *
+     * @param buyerCountry - Pays de l'acheteur.
+     *                       Si non spécifié, le pays sera réputé être le pays courant.
+     *
+     * @returns `true` si le numéro de T.V.A. est requis, `false` sinon.
+     */
+    public requireBuyerVatNumber(buyerCountry?: Country | string | null): boolean {
+        buyerCountry = typeof buyerCountry === 'string'
+            ? new Country(buyerCountry)
+            : buyerCountry;
+
+        const { metadata } = this;
+        if (metadata !== null) {
+            return metadata.requireBuyerVatNumber(buyerCountry);
+        }
+
+        // - Si l'acheteur est dans le pays courant, son immatriculation l'identifie déjà.
+        if (buyerCountry === null || buyerCountry === undefined || this.isSame(buyerCountry)) {
+            return false;
+        }
+
+        // - S'il est dans la même zone T.V.A., son numéro
+        //   l'identifie, sinon il n'est pas à fournir.
+        return this.isSameVatArea(buyerCountry);
     }
 
     /**
@@ -477,7 +519,9 @@ class Country {
      */
     public getLineAvailableTaxExemptionCodes(regime: Exclude<TaxRegime, TaxRegime.STANDARD>): VatExemptionCode[] {
         switch (this.inheritedCode) {
-            case 'FR': {
+            case 'FR':
+            case 'GF':
+            case 'YT': {
                 return getFrLineCodes(regime);
             }
             case 'BE': {
@@ -541,7 +585,7 @@ class Country {
      * @returns Le pays résultant, ou `null` si la valeur ne correspond à rien.
      */
     public static tryFrom(rawValue: unknown): Country | null {
-        if (rawValue instanceof Country) {
+        if (rawValue instanceof this) {
             return rawValue;
         }
 
@@ -551,12 +595,12 @@ class Country {
 
         // - Recherche pas code.
         const normalizedCode = rawValue.toUpperCase();
-        if (z.string().length(2).safeParse(normalizedCode).success) {
+        if (z.string().length(2).validate(normalizedCode)) {
             return new Country(normalizedCode);
         }
 
         // - Recherche par nom
-        const matchingCountry = Country.all().find((country: Country) => (
+        const matchingCountry = this.all().find((country: Country) => (
             Object.values(AVAILABLE_LANGUAGES).some((lang: string) => (
                 stringCompare(rawValue, country.getLocalizedName(lang)) === 0
             ))

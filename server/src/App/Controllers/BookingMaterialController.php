@@ -8,9 +8,11 @@ use Illuminate\Support\Collection;
 use Loxya\Config\Config;
 use Loxya\Errors\Exception\HttpUnprocessableEntityException;
 use Loxya\Http\Request;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Event;
 use Loxya\Models\EventMaterial;
 use Loxya\Models\Material;
+use Loxya\Services\Auth;
 use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\TaxRegime;
 use Psr\Http\Message\ResponseInterface;
@@ -20,7 +22,7 @@ use Slim\Http\Response;
 
 final class BookingMaterialController extends BaseController
 {
-    public const BOOKING_TYPES = [
+    public const array BOOKING_TYPES = [
         Event::TYPE => Event::class,
     ];
 
@@ -58,7 +60,9 @@ final class BookingMaterialController extends BaseController
         }
 
         $selection = array_unique((array) $request->getParsedBody());
-        $validFields = $booking->is_billable
+
+        // - Le groupe "scheduling" n'a pas accès à la facturation.
+        $validFields = $booking->is_billable && !Auth::is(Group::SCHEDULING)
             ? ['name', 'reference', 'unit_replacement_price', 'degressive_rate', 'unit_price', 'taxes']
             : ['name', 'reference', 'unit_replacement_price'];
 

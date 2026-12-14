@@ -43,6 +43,7 @@ const EventDetailsDocuments = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
     },
@@ -72,7 +73,7 @@ const EventDetailsDocuments = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('modal.event-details.documents.confirm-permanently-delete'),
-                confirmButtonText: __('yes-permanently-delete'),
+                action: __('yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 return;

@@ -26,8 +26,7 @@ final class Contains extends AbstractRule
     /** @var mixed */
     private $containsValue;
 
-    /** @var bool */
-    private $identical;
+    private bool $identical;
 
     /**
      * Initializes the Contains rule.

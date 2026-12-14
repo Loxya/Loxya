@@ -4,12 +4,13 @@ declare(strict_types=1);
 namespace Loxya\Controllers;
 
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\BillingMode;
 use Loxya\Errors\Exception\HttpConflictException;
 use Loxya\Http\Request;
 use Loxya\Models\Tax;
+use Loxya\Support\Str;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpBadRequestException;
 use Slim\Exception\HttpNotFoundException;
@@ -34,15 +35,22 @@ final class TaxController extends BaseController
         $organizationCountry = Config::getOrganizationCountry();
         $hasSimpleVatSystem = $organizationCountry->hasSimpleVatSystem();
         $taxes = Tax::query()
+            ->orderBy('value', \SortDirection::Descending)
+            ->orderBy('id', (
+                !$hasSimpleVatSystem
+                    ? \SortDirection::Ascending
+                    : \SortDirection::Descending
+            ))
+            ->get()
             ->when(
                 !$hasSimpleVatSystem,
-                static fn (Builder $query) => (
-                    $query->orderBy('name', 'asc')
+                static fn (Collection $results) => (
+                    $results->sort(static fn (Tax $a, Tax $b) => (
+                        Str::compare($a->name ?? '', $b->name ?? '', true)
+                    ))
                 ),
             )
-            ->orderBy('value', 'desc')
-            ->orderBy('id', !$hasSimpleVatSystem ? 'asc' : 'desc')
-            ->get();
+            ->values();
 
         return $response->withJson($taxes, StatusCode::STATUS_OK);
     }

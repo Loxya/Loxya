@@ -1,9 +1,11 @@
 import './index.scss';
-import parseInteger from '@/utils/parseInteger';
-import { RequestError, HttpCode } from '@/globals/requester';
 import { defineComponent } from 'vue';
-import apiMaterials from '@/stores/api/materials';
+import { Group } from '@/stores/api/groups';
+import isTruthy from '@/utils/isTruthy';
 import { confirm } from '@/utils/alert';
+import parseInteger from '@/utils/parseInteger';
+import apiMaterials from '@/stores/api/materials';
+import { RequestError, HttpCode } from '@/globals/requester';
 import Page from '@/themes/default/components/Page';
 import CriticalError, { ErrorType } from '@/themes/default/components/CriticalError';
 import Loading from '@/themes/default/components/Loading';
@@ -16,15 +18,15 @@ import Documents from './tabs/Documents';
 
 import type { ComponentRef } from 'vue';
 import type { TabChangeEvent } from '@/themes/default/components/Tabs';
-import type { MaterialDetails as Material } from '@/stores/api/materials';
+import type { MaterialDetails } from '@/stores/api/materials';
 
 type InstanceProperties = {
     fetchInterval: ReturnType<typeof setInterval> | undefined,
 };
 
 type Data = {
-    id: Material['id'],
-    material: Material | null,
+    id: MaterialDetails['id'],
+    material: MaterialDetails | null,
     isFetched: boolean,
     selectedTab: TabName,
     criticalError: ErrorType | null,
@@ -51,40 +53,16 @@ const MaterialView = defineComponent({
         };
     },
     computed: {
+        isReadonly(): boolean {
+            return this.$store.getters['auth/is'](Group.SCHEDULING);
+        },
+
         pageTitle(): string {
             const { $t: __, isFetched, material } = this;
 
             return isFetched
                 ? __('page.material-view.title', { name: material!.name })
                 : __('page.material-view.title-simple');
-        },
-
-        tabsActions(): JSX.Element[] {
-            const { $t: __, id, isFetched, selectedTab } = this;
-
-            switch (selectedTab) {
-                case TabName.INFOS: {
-                    if (!isFetched) {
-                        return [];
-                    }
-
-                    return [
-                        <Button
-                            type="edit"
-                            to={{
-                                name: 'edit-material',
-                                params: { id: id.toString() },
-                            }}
-                            collapsible
-                        >
-                            {__('action-edit')}
-                        </Button>,
-                    ];
-                }
-                default: {
-                    return [];
-                }
-            }
         },
     },
     mounted() {
@@ -134,10 +112,6 @@ const MaterialView = defineComponent({
             this.$router.replace(id);
         },
 
-        handleOutdated() {
-            this.fetchData();
-        },
-
         // ------------------------------------------------------
         // -
         // -    Méthodes internes
@@ -155,8 +129,11 @@ const MaterialView = defineComponent({
             try {
                 const data = await apiMaterials.one(this.id);
                 this.material = data;
-                this.selectTabFromRouting();
-                this.isFetched = true;
+
+                if (!this.isFetched) {
+                    this.selectTabFromRouting();
+                    this.isFetched = true;
+                }
             } catch (error) {
                 // - On ne tente pas de refetch si on est en erreur critique...
                 if (this.fetchInterval) {
@@ -177,9 +154,10 @@ const MaterialView = defineComponent({
     render() {
         const {
             $t: __,
+            id,
             pageTitle,
-            tabsActions,
             isFetched,
+            isReadonly,
             criticalError,
             material,
             handleTabChange,
@@ -195,6 +173,30 @@ const MaterialView = defineComponent({
             );
         }
 
+        const actions: JSX.Element[] = ((): JSX.Element[] => {
+            switch (selectedTab) {
+                case TabName.INFOS: {
+                    return [
+                        !isReadonly && (
+                            <Button
+                                type="edit"
+                                to={{
+                                    name: 'edit-material',
+                                    params: { id: id.toString() },
+                                }}
+                                collapsible
+                            >
+                                {__('action-edit')}
+                            </Button>
+                        ),
+                    ].filter(isTruthy);
+                }
+                default: {
+                    return [];
+                }
+            }
+        })();
+
         return (
             <Page name="material-view" title={pageTitle}>
                 <div class="MaterialView">
@@ -202,13 +204,13 @@ const MaterialView = defineComponent({
                         defaultActive={selectedTab}
                         onChange={handleTabChange}
                         onChanged={handleTabChanged}
-                        actions={tabsActions}
+                        actions={actions}
                     >
                         <Tab id={TabName.INFOS} title={__('informations')} icon="info-circle">
                             <Infos material={material!} />
                         </Tab>
                         <Tab id={TabName.DOCUMENTS} title={__('documents')} icon="file-pdf">
-                            <Documents ref="documents" material={material!} />
+                            <Documents ref="documents" material={material!} readonly={isReadonly} />
                         </Tab>
                     </Tabs>
                 </div>

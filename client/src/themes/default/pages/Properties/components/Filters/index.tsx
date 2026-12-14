@@ -37,7 +37,7 @@ const PropertiesFilters = defineComponent({
             type: Object as PropType<Required<Props>['values']>,
             required: true,
             validator: (value: unknown) => (
-                FiltersSchema.safeParse(value).success
+                FiltersSchema.validate(value)
             ),
         },
         // eslint-disable-next-line vue/no-unused-properties

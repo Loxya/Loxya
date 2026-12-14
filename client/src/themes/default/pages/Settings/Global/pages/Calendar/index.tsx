@@ -10,7 +10,7 @@ import FormField from '@/themes/default/components/FormField';
 import Button from '@/themes/default/components/Button';
 import SubPage from '../../components/SubPage';
 
-import type { Settings, SettingsEdit } from '@/stores/api/settings';
+import type { Settings } from '@/stores/api/settings';
 
 type Data = {
     isSaving: boolean,
@@ -18,6 +18,7 @@ type Data = {
     values: {
         event: Pick<Settings['calendar']['event'], 'showLocation' | 'showBorrower'>,
         public: Pick<Settings['calendar']['public'], 'enabled'>,
+        keepColorWhenPast: Settings['calendar']['keepColorWhenPast'],
     },
 
     /**
@@ -40,6 +41,7 @@ const CalendarGlobalSettings = defineComponent({
                 'event.showLocation',
                 'event.showBorrower',
                 'public.enabled',
+                'keepColorWhenPast',
             ]),
         };
     },
@@ -66,7 +68,7 @@ const CalendarGlobalSettings = defineComponent({
             const { $t: __, values } = this;
 
             try {
-                await apiSettings.update({ calendar: values } as SettingsEdit);
+                await apiSettings.update({ calendar: values });
 
                 this.validationErrors = null;
 
@@ -90,7 +92,7 @@ const CalendarGlobalSettings = defineComponent({
                 type: 'danger',
                 title: __('warning'),
                 text: __('page.settings.calendar.public-calendar-url-reset-warning'),
-                confirmButtonText: __('yes-regenerate-link'),
+                action: __('yes-regenerate-link'),
             });
             if (!isConfirmed) {
                 return;
@@ -194,6 +196,14 @@ const CalendarGlobalSettings = defineComponent({
                             label="page.settings.calendar.showBorrower"
                             error={validationErrors?.['calendar.event.showBorrower']}
                             v-model={values.event.showBorrower}
+                        />
+                    </Fieldset>
+                    <Fieldset title={__('page.settings.calendar.behavior-section-title')}>
+                        <FormField
+                            type="switch"
+                            label="page.settings.calendar.keepColorWhenPast"
+                            error={validationErrors?.['calendar.keepColorWhenPast']}
+                            v-model={values.keepColorWhenPast}
                         />
                     </Fieldset>
                     <Fieldset

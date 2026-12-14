@@ -14,7 +14,7 @@ final class CategoryController extends BaseController
 {
     public function getAll(Request $request, Response $response): ResponseInterface
     {
-        $categories = Category::orderBy('name', 'asc')
+        $categories = Category::orderBy('name', \SortDirection::Ascending)
             ->with(['subCategories'])
             ->get();
 

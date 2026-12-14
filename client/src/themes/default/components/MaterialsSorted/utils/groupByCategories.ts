@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import invariant from 'invariant';
 import stringCompare from '@/utils/stringCompare';
 
@@ -27,7 +27,7 @@ export type EmbeddedMaterialsByCategory = {
 const getEmbeddedMaterialTotalPrice = (embeddedMaterial: EmbeddedMaterial): Decimal => (
     'total_without_taxes' in embeddedMaterial
         ? embeddedMaterial.total_without_taxes
-        : new Decimal(0)
+        : Decimal.zero()
 );
 
 /**
@@ -84,7 +84,7 @@ const groupByCategories = (
         section.materials.sort((a: EmbeddedMaterial, b: EmbeddedMaterial) => {
             if (sortBy === SortBy.PRICE) {
                 return getEmbeddedMaterialTotalPrice(a)
-                    .greaterThan(getEmbeddedMaterialTotalPrice(b)) ? -1 : 1;
+                    .isGreaterThan(getEmbeddedMaterialTotalPrice(b)) ? -1 : 1;
             }
             return stringCompare(a.name, b.name);
         });

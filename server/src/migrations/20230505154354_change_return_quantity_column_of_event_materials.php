@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use Cake\Database\Expression\QueryExpression;
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Config\Config;
 use Phinx\Migration\AbstractMigration;
 
@@ -34,7 +34,7 @@ final class ChangeReturnQuantityColumnOfEventMaterials extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevent_materials', $prefix))
+            ->update($prefix . 'event_materials')
             ->set([
                 'quantity_returned' => null,
                 'quantity_returned_broken' => null,
@@ -43,7 +43,7 @@ final class ChangeReturnQuantityColumnOfEventMaterials extends AbstractMigration
                 $qb = $this->getSelectBuilder();
                 $eventsIds = $qb
                     ->select('id')
-                    ->from(sprintf('%sevents', $prefix))
+                    ->from($prefix . 'events')
                     ->where(static fn (QueryExpression $subExpression) => (
                         $subExpression->gt('start_date', Carbon::today())
                     ));
@@ -59,14 +59,14 @@ final class ChangeReturnQuantityColumnOfEventMaterials extends AbstractMigration
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevent_materials', $prefix))
+            ->update($prefix . 'event_materials')
             ->set(['quantity_returned' => '0'])
             ->whereNull('quantity_returned')
             ->execute();
 
         $qb = $this->getUpdateBuilder();
         $qb
-            ->update(sprintf('%sevent_materials', $prefix))
+            ->update($prefix . 'event_materials')
             ->set(['quantity_returned_broken' => '0'])
             ->whereNull('quantity_returned_broken')
             ->execute();

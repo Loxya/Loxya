@@ -15,12 +15,12 @@ namespace Respect\Validation\Exceptions;
  */
 final class LengthException extends ValidationException
 {
-    public const BOTH = 'both';
-    public const LOWER = 'lower';
-    public const LOWER_INCLUSIVE = 'lower_inclusive';
-    public const GREATER = 'greater';
-    public const GREATER_INCLUSIVE = 'greater_inclusive';
-    public const EXACT = 'exact';
+    public const string BOTH = 'both';
+    public const string LOWER = 'lower';
+    public const string LOWER_INCLUSIVE = 'lower_inclusive';
+    public const string GREATER = 'greater';
+    public const string GREATER_INCLUSIVE = 'greater_inclusive';
+    public const string EXACT = 'exact';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -41,6 +41,7 @@ final class LengthException extends ValidationException
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         $isInclusive = $this->getParam('inclusive');

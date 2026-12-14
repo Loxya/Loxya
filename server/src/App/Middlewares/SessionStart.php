@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Middlewares;
 
+use Loxya\Http\Request;
 use Odan\Session\SessionManagerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,7 +21,7 @@ final class SessionStart implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandler $handler): ResponseInterface
     {
-        if (!($request instanceof \Loxya\Http\Request)) {
+        if (!($request instanceof Request)) {
             throw new \InvalidArgumentException('Not a Loxya request.');
         }
 

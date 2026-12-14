@@ -1,4 +1,4 @@
-const { Timeline } = require('vis-timeline');
-const { DataSet, DataView } = require('vis-data');
+import { Timeline } from 'vis-timeline';
+import { DataSet, DataView } from 'vis-data';
 
-module.exports = { Timeline, DataSet, DataView };
+export { Timeline, DataSet, DataView };

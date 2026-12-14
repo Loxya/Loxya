@@ -2,14 +2,14 @@ import type { LineTax } from '../_types';
 
 const sorter = (a: LineTax, b: LineTax): number => {
     const nameComparison = (a.name ?? '').localeCompare(b.name ?? '');
-    return nameComparison !== 0 ? nameComparison : b.value.comparedTo(a.value);
+    return nameComparison !== 0 ? nameComparison : b.value.compareTo(a.value);
 };
 
 const comparator = (a: LineTax, b: LineTax): boolean => {
     if (a.name !== b.name) {
         return false;
     }
-    return a.value.equals(b.value);
+    return a.value.isEqualTo(b.value);
 };
 
 const areLineTaxesEqualsFactory = () => (

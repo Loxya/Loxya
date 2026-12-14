@@ -18,12 +18,17 @@ class ApiException extends \RuntimeException
     private array $metadata;
 
     /**
-     * @param ApiErrorCode $code     Le code d'erreur d'API.
-     * @param string|null  $message  Un message personnalisé à joindre à l'erreur.
-     * @param array        $metadata Des éventuelles méta-données à joindre à l'erreur.
+     * @param ApiErrorCode    $code     Le code d'erreur d'API.
+     * @param string|null     $message  Un message personnalisé à joindre à l'erreur.
+     * @param array           $metadata Des éventuelles méta-données à joindre à l'erreur.
+     * @param \Throwable|null $previous L'erreur à l'origine de celle-ci.
      */
-    public function __construct(ApiErrorCode $code, ?string $message = null, array $metadata = [])
-    {
+    public function __construct(
+        ApiErrorCode $code,
+        ?string $message = null,
+        array $metadata = [],
+        ?\Throwable $previous = null,
+    ) {
         $this->apiCode = $code;
         $this->metadata = $metadata;
 
@@ -31,7 +36,7 @@ class ApiException extends \RuntimeException
             $this->message = $message;
         }
 
-        parent::__construct($this->message, $code->value);
+        parent::__construct($this->message, $code->value, $previous);
     }
 
     /**

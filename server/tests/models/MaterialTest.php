@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
-use Illuminate\Support\Carbon;
+use Carbon\Carbon;
 use Loxya\Models\Event;
 use Loxya\Models\Material;
 use Loxya\Support\Period;
@@ -39,12 +39,7 @@ final class MaterialTest extends TestCase
 
     public function testAllWithAvailabilities(): void
     {
-        $originalMaterials = Material::orderBy('id', 'asc')->get();
-
-        // - Calcul des quantités restantes de chaque matériel sans spécifier de date (aucun événement)
-        $materials = Material::allWithAvailabilities($originalMaterials, null);
-        $this->assertCount(8, $materials);
-        $this->assertEquals([4, 2, 30, 2, 32, 2, 2, 2], $materials->pluck('available_quantity')->all());
+        $originalMaterials = Material::orderBy('id', \SortDirection::Ascending)->get();
 
         // - Calcul des quantités restantes de chaque matériel pour une période sans événement.
         $materials = Material::allWithAvailabilities($originalMaterials, new Period('2018-12-01', '2018-12-02'));
@@ -139,6 +134,7 @@ final class MaterialTest extends TestCase
             'origin_country' => 'FR',
             'picture' => null,
             'note' => null,
+            'referent_technician_id' => null,
             'created_at' => '2019-02-24 23:59:00',
             'updated_at' => '2019-02-24 23:59:00',
             'deleted_at' => null,

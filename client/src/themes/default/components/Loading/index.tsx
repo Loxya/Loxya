@@ -20,6 +20,16 @@ type Props = {
      * Dans ce mode, seul le spinner sera affiché, pas de texte.
      */
     minimalist?: boolean,
+
+    /**
+     * Affiche l'indicateur immédiatement, sans le court délai anti-flash.
+     *
+     * Utile lorsque le chargement est déclenché par une action explicite de
+     * l'utilisateur et qu'un retour visuel instantané est attendu.
+     *
+     * @default false
+     */
+    immediate?: boolean,
 };
 
 type InstanceProperties = {
@@ -46,17 +56,25 @@ const Loading = defineComponent({
             type: Boolean as PropType<Required<Props>['minimalist']>,
             default: false,
         },
+        immediate: {
+            type: Boolean as PropType<Required<Props>['immediate']>,
+            default: false,
+        },
     },
     setup: (): InstanceProperties => ({
         shownTimer: undefined,
     }),
-    data: (): Data => ({
-        shown: false,
-    }),
+    data(): Data {
+        return {
+            shown: this.immediate,
+        };
+    },
     created() {
         // - Permet de reporter l'affichage du loading après 300ms pour éviter
         //   les flashs dans l'interface pour les loadings affichés très brièvement.
-        this.shownTimer = setTimeout(() => { this.shown = true; }, 300);
+        if (!this.immediate) {
+            this.shownTimer = setTimeout(() => { this.shown = true; }, 300);
+        }
     },
     beforeDestroy() {
         if (this.shownTimer) {

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -15,22 +16,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read Invoice $prepayment_invoice
  * @property-read Invoice $prepaymentInvoice
  */
+#[Table('invoice_prepayments')]
 final class InvoicePrepayment extends BasePivot
 {
-    protected $table = 'invoice_prepayments';
-
     // ------------------------------------------------------
     // -
     // -    Relations
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Invoice, $this> */
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'invoice_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Invoice, $this> */
     public function prepaymentInvoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class, 'prepayment_invoice_id')

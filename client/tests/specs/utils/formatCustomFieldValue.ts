@@ -15,12 +15,12 @@ describe('formatCustomFieldValue', () => {
 
     it('returns the formatted value of an integer custom field', () => {
         const property = materials.default(1).properties[2];
-        expect(formatCustomFieldValue(fakeTranslateFn, property)).toBe(`850\u00A0W`);
+        expect(formatCustomFieldValue(fakeTranslateFn, property)).toBe(`850\u{A0}W`);
     });
 
     it('returns the formatted value of a float custom field', () => {
         const property = materials.default(1).properties[1];
-        expect(formatCustomFieldValue(fakeTranslateFn, property)).toBe(`36,5\u00A0kg`);
+        expect(formatCustomFieldValue(fakeTranslateFn, property)).toBe(`36,5\u{A0}kg`);
     });
 
     it('returns the formatted value of a date custom field', () => {

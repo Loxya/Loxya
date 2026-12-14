@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Support\Invoicing\VatExemptionCode;
 
+use Loxya\Support\Arr;
 use Loxya\Support\Invoicing\TaxRegime;
 
 /**
@@ -225,13 +226,38 @@ enum VatExemptionCodeFr: string implements VatExemptionCodeInterface
 
     public function isCustom(): bool
     {
-        $customs = [
+        return Arr::in($this, [
             self::CUSTOM_FR_G_SERVICE,
             self::CUSTOM_FR_DROM,
-        ];
+        ]);
+    }
 
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
-        return in_array($this, $customs, true);
+    public function isOutOfReportingScope(): bool
+    {
+        // - Opérations exonérées au titre des articles 261 à 261 E du CGI, que
+        //   les articles 289, I-1-a (facture électronique) et 290, I (données
+        //   de transaction) écartent tous deux du champ.
+        return Arr::in($this, [
+            self::VATEX_FR_CGI261_1,
+            self::VATEX_FR_CGI261_2,
+            self::VATEX_FR_CGI261_3,
+            self::VATEX_FR_CGI261_4,
+            self::VATEX_FR_CGI261_5,
+            self::VATEX_FR_CGI261_7,
+            self::VATEX_FR_CGI261_8,
+            self::VATEX_FR_CGI261A,
+            self::VATEX_FR_CGI261B,
+            self::VATEX_FR_CGI261C_1,
+            self::VATEX_FR_CGI261C_2,
+            self::VATEX_FR_CGI261C_3,
+            self::VATEX_FR_CGI261D_1,
+            self::VATEX_FR_CGI261D_1BIS,
+            self::VATEX_FR_CGI261D_2,
+            self::VATEX_FR_CGI261D_3,
+            self::VATEX_FR_CGI261D_4,
+            self::VATEX_FR_CGI261E_1,
+            self::VATEX_FR_CGI261E_2,
+        ]);
     }
 
     // ------------------------------------------------------

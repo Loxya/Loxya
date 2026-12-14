@@ -20,8 +20,7 @@ use function is_scalar;
  */
 final class LeapDate extends AbstractRule
 {
-    /** @var string */
-    private $format;
+    private string $format;
 
     /**
      * Initializes the rule with the expected format.

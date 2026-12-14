@@ -22,7 +22,7 @@ final class DegressiveRateController extends BaseController
             throw new HttpNotFoundException($request);
         }
 
-        $countries = DegressiveRate::orderBy('id', 'asc')->get();
+        $countries = DegressiveRate::orderBy('id', \SortDirection::Ascending)->get();
         return $response->withJson($countries, StatusCode::STATUS_OK);
     }
 

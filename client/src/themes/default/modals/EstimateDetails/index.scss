@@ -46,8 +46,8 @@
 
                 &__label {
                     position: absolute;
-                    top: 28px;
-                    right: -53px;
+                    top: 32px;
+                    right: -49px;
                     width: 200px;
                     padding: 8px 0;
                     color: #fff;
@@ -62,7 +62,7 @@
                     &__text {
                         display: block;
                         overflow: hidden;
-                        padding: 0 45px;
+                        padding: 0 38px;
                         white-space: nowrap;
                         text-overflow: ellipsis;
                     }
@@ -211,16 +211,6 @@
 
     &__client {
         display: inline;
-
-        &__color {
-            display: inline-block;
-            width: 0.8em;
-            height: 0.8em;
-            margin-right: globals.$spacing-thin;
-            border-radius: globals.$border-radius-normal;
-            background-color: var(--color);
-            vertical-align: -1px;
-        }
 
         &__name {
             font-weight: 500;

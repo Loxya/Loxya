@@ -361,9 +361,9 @@ const EventReturn = defineComponent({
             this.isSaved = isReturnInventoryStarted;
 
             const getActualQuantity = (eventMaterial: EventMaterial): number => (
-                (!isReturnInventoryStarted && this.mode === ReturnInventoryMode.START_FULL)
-                    ? eventMaterial.quantity
-                    : eventMaterial.quantity_returned ?? 0
+                isReturnInventoryStarted || this.mode !== ReturnInventoryMode.START_FULL
+                    ? eventMaterial.quantity_returned ?? 0
+                    : eventMaterial.quantity
             );
 
             this.inventory = event.materials.map(

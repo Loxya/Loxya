@@ -3,12 +3,8 @@ import { defineComponent } from 'vue';
 import Button from '@/themes/default/components/Button';
 
 import type { PropType } from 'vue';
-import type { EventDetails } from '@/stores/api/events';
 
 type Props = {
-    /** L'événement dont on veut obtenir le footer d'inventaire de départ. */
-    event: EventDetails,
-
     /** Indique si l'inventaire de départ peut-être "terminé" ou non. */
     canTerminate: boolean,
 
@@ -30,10 +26,6 @@ type Props = {
 const EventDepartureFooter = defineComponent({
     name: 'EventDepartureFooter',
     props: {
-        event: {
-            type: Object as PropType<Required<Props>['event']>,
-            required: true,
-        },
         canTerminate: {
             type: Boolean as PropType<Props['canTerminate']>,
             required: true,
@@ -54,21 +46,6 @@ const EventDepartureFooter = defineComponent({
         },
     },
     emits: ['save', 'terminate'],
-    computed: {
-        isEditable(): boolean {
-            const { event } = this;
-
-            return (
-                // - Un événement archivé n'est pas modifiable.
-                !event.is_archived &&
-
-                // - Un événement ne peut être modifié que si son inventaire de retour
-                //   n'a pas été effectué (sans quoi celui-ci n'aurait plus aucun sens,
-                //   d'autant que le stock global a pu être impacté suite à cet inventaire).
-                !event.is_return_inventory_done
-            );
-        },
-    },
     methods: {
         // ------------------------------------------------------
         // -
@@ -105,7 +82,6 @@ const EventDepartureFooter = defineComponent({
         const {
             __,
             isSaving,
-            isEditable,
             canTerminate,
             handleClickSave,
             handleClickTerminate,
@@ -130,11 +106,7 @@ const EventDepartureFooter = defineComponent({
                     onClick={handleClickTerminate}
                     tooltip={(
                         !canTerminate
-                            ? (
-                                isEditable
-                                    ? __('incomplete-inventory-editable-help')
-                                    : __('incomplete-inventory-help')
-                            )
+                            ? __('incomplete-inventory-help')
                             : undefined
                     )}
                     disabled={isSaving || !canTerminate}

@@ -327,8 +327,8 @@ const Timeline = defineComponent({
 
             return {
                 zoomMin: zoomMin.asMilliseconds(),
-                ...(zoomMax !== undefined ? { zoomMax: zoomMax.asMilliseconds() } : {}),
-                ...(period ? { min: period.start.toDate(), max: period.end.toDate() } : {}),
+                ...(zoomMax !== undefined && { zoomMax: zoomMax.asMilliseconds() }),
+                ...(period && { min: period.start.toDate(), max: period.end.toDate() }),
                 orientation: 'top',
                 xss: {
                     disabled: false,
@@ -461,7 +461,7 @@ const Timeline = defineComponent({
                         end: period.end.toDate(),
                         style: styleObjectToString(style),
                         className: clsx(baseClassName, suppliedClassName),
-                        ...(tooltip ? { title: tooltip } : {}),
+                        ...(tooltip && { title: tooltip }),
                     };
                 }
 
@@ -534,7 +534,7 @@ const Timeline = defineComponent({
                 }
 
                 return [
-                    ...Array.from(periods.entries()).map(
+                    ...Array.from(periods).map(
                         ([type, period]: [TimelineItemPeriodType, Period<false>]) => ({
                             ...item,
                             id: JSON.stringify({ id: item.id, type }),
@@ -571,7 +571,7 @@ const Timeline = defineComponent({
                             },
                             suppliedClassName,
                         ),
-                        ...(tooltip ? { title: tooltip } : {}),
+                        ...(tooltip && { title: tooltip }),
                     },
                 ].filter(isTruthy) as TimelineItemCore[];
             });

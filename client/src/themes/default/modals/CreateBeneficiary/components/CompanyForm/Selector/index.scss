@@ -1,0 +1,15 @@
+@use '~@/themes/default/style/globals';
+
+.CreateBeneficiaryCompanySelector {
+    display: flex;
+    align-items: center;
+    gap: globals.$spacing-small;
+
+    &__select {
+        flex: 1;
+    }
+
+    &__create {
+        flex: 0 0 auto;
+    }
+}

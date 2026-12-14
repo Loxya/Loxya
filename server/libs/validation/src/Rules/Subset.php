@@ -19,7 +19,7 @@ use function is_array;
 final class Subset extends AbstractRule
 {
     /** @var mixed[] */
-    private $superset;
+    private array $superset;
 
     /**
      * Initializes the rule.

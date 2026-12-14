@@ -3,22 +3,26 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Loxya\Models\Beneficiary;
 use Loxya\Models\Enums\BillingFormat;
 use Loxya\Models\Enums\EstimateStatus;
+use Loxya\Models\Enums\Group;
 use Loxya\Models\Enums\InvoiceStatus;
 use Loxya\Models\Event;
 use Loxya\Models\Material;
 use Loxya\Models\Setting;
 use Loxya\Models\User;
+use Loxya\Services\Cloud;
 use Loxya\Support\Arr;
 use Loxya\Support\File\UploadedFile;
+use Loxya\Support\Invoicing\ReportingChannel;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeEu;
 use Loxya\Support\Period;
+use Loxya\Support\Str;
 
 final class EventsTest extends ApiTestCase
 {
@@ -46,6 +50,7 @@ final class EventsTest extends ApiTestCase
                 'materials_count' => 3,
                 'currency' => 'EUR',
                 'total_without_global_discount' => '422.54',
+                'global_discount_base' => '422.54',
                 'global_discount_rate' => '10.0000',
                 'global_discount_breakdown' => [
                     [
@@ -63,11 +68,16 @@ final class EventsTest extends ApiTestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '380.29',
+                        'breakdown' => [
+                            'service' => ['base' => '380.29', 'total' => '76.06'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '76.06',
                     ],
                 ],
@@ -76,6 +86,7 @@ final class EventsTest extends ApiTestCase
                 'total_weight' => '33.900',
                 'is_confirmed' => false,
                 'is_archived' => false,
+                'is_editable' => false,
                 'is_billable' => true,
                 'is_departure_inventory_done' => true,
                 'departure_inventory_datetime' => '2018-12-16 15:35:00',
@@ -132,7 +143,7 @@ final class EventsTest extends ApiTestCase
                     ],
                 ],
                 'beneficiaries' => [
-                    BeneficiariesTest::data(1),
+                    static fn () => BeneficiariesTest::data(1),
                 ],
                 'materials' => [
                     [
@@ -160,11 +171,16 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '300.00',
+                                'available_quantity' => 1,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 1, 'uncertain' => 0],
+                                ],
                             ],
                         ),
                     ],
@@ -193,11 +209,16 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => "Le matériel n'est pas en très bon état.",
-                        'material' => array_merge(
-                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '2.00',
                                 'rental_price_period' => '51.00',
+                                'available_quantity' => 0,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                                ],
                             ],
                         ),
                     ],
@@ -226,8 +247,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 1,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.75',
                                 'rental_price_period' => '27.91',
@@ -237,12 +258,12 @@ final class EventsTest extends ApiTestCase
                 ],
                 'extras' => [],
                 'invoices' => [
-                    InvoicesTest::data(5),
-                    InvoicesTest::data(1),
+                    static fn () => InvoicesTest::data(5),
+                    static fn () => InvoicesTest::data(1),
                 ],
                 'estimates' => [
-                    EstimatesTest::data(2),
-                    EstimatesTest::data(1),
+                    static fn () => EstimatesTest::data(2),
+                    static fn () => EstimatesTest::data(1),
                 ],
                 'note' => null,
                 'author' => UsersTest::data(1),
@@ -270,6 +291,7 @@ final class EventsTest extends ApiTestCase
                 'materials_count' => 5,
                 'currency' => 'EUR',
                 'total_without_global_discount' => '2192.33',
+                'global_discount_base' => '2192.33',
                 'global_discount_breakdown' => [],
                 'global_discount_rate' => '0.0000',
                 'total_global_discount' => '0.00',
@@ -277,29 +299,43 @@ final class EventsTest extends ApiTestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '1880.33',
+                        'breakdown' => [
+                            'service' => ['base' => '1880.33', 'total' => '376.07'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '376.07',
                     ],
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '5.500',
                         'base' => '310.00',
+                        'breakdown' => [
+                            'service' => ['base' => '310.00', 'total' => '17.05'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '17.05',
                     ],
                     [
                         'type' => TaxRegime::EXEMPTED->value,
                         'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
                         'base' => '2.00',
+                        'breakdown' => [
+                            'service' => ['base' => '0.00', 'total' => '0.00'],
+                            'goods' => ['base' => '2.00', 'total' => '0.00'],
+                        ],
                     ],
                 ],
                 'total_with_taxes' => '2585.45',
                 'total_replacement' => '58899.80',
                 'total_weight' => '86.300',
                 'is_archived' => false,
+                'is_editable' => false,
                 'is_billable' => true,
                 'is_confirmed' => false,
                 'has_materials' => true,
@@ -350,11 +386,16 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => "Validé avec le client.",
-                        'material' => array_merge(
-                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '2.00',
                                 'rental_price_period' => '51.00',
+                                'available_quantity' => 1,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 1, 'uncertain' => 0],
+                                ],
                             ],
                         ),
                     ],
@@ -383,11 +424,16 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '300.00',
+                                'available_quantity' => 3,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 3, 'uncertain' => 0],
+                                ],
                             ],
                         ),
                     ],
@@ -427,12 +473,12 @@ final class EventsTest extends ApiTestCase
                     ],
                 ],
                 'beneficiaries' => [
-                    BeneficiariesTest::data(3),
+                    static fn () => BeneficiariesTest::data(3),
                 ],
                 'technicians' => [],
                 'estimates' => [],
                 'invoices' => [
-                    InvoicesTest::data(2),
+                    static fn () => InvoicesTest::data(2),
                 ],
                 'note' => "Il faudra envoyer le matériel sur Lyon avant l'avant-veille.",
                 'author' => UsersTest::data(1),
@@ -467,6 +513,7 @@ final class EventsTest extends ApiTestCase
                 'has_not_returned_materials' => null,
                 'has_unassigned_mandatory_positions' => null,
                 'is_archived' => true,
+                'is_editable' => false,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'is_departure_inventory_done' => true,
@@ -492,8 +539,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 0,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(5, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(5, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '0.50',
@@ -512,11 +559,16 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 0,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(3, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(3, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.75',
                                 'rental_price_period' => '6.13',
+                                'available_quantity' => 30,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 30, 'uncertain' => 0],
+                                ],
                             ],
                         ),
                     ],
@@ -532,8 +584,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 0,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '2.00',
                                 'rental_price_period' => '51.00',
@@ -571,6 +623,7 @@ final class EventsTest extends ApiTestCase
                 'total_replacement' => '115499.98',
                 'total_weight' => '34.100',
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'is_departure_inventory_done' => false,
@@ -601,8 +654,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '30.93',
                                 'rental_price_period' => '1546.19',
@@ -621,8 +674,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 0,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '300.00',
@@ -641,8 +694,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 0,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '30.75',
                                 'rental_price_period' => '9225.00',
@@ -680,6 +733,7 @@ final class EventsTest extends ApiTestCase
                 'total_replacement' => '17000.00',
                 'total_weight' => '0.000',
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'is_departure_inventory_done' => false,
@@ -710,8 +764,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => null,
                         'quantity_returned_broken' => null,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(8, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(8, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '1500.00',
@@ -720,7 +774,7 @@ final class EventsTest extends ApiTestCase
                     ],
                 ],
                 'beneficiaries' => [
-                    BeneficiariesTest::data(1),
+                    static fn () => BeneficiariesTest::data(1),
                 ],
                 'technicians' => [],
                 'note' => null,
@@ -751,6 +805,7 @@ final class EventsTest extends ApiTestCase
                 'total_replacement' => '0.00',
                 'total_weight' => '0.000',
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'is_departure_inventory_done' => false,
@@ -797,6 +852,7 @@ final class EventsTest extends ApiTestCase
                 'materials_count' => 7,
                 'currency' => 'EUR',
                 'total_without_global_discount' => '3353.62',
+                'global_discount_base' => '3353.62',
                 'global_discount_rate' => '0.0000',
                 'global_discount_breakdown' => [],
                 'total_global_discount' => '0.00',
@@ -804,11 +860,16 @@ final class EventsTest extends ApiTestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '3353.62',
+                        'breakdown' => [
+                            'service' => ['base' => '3353.62', 'total' => '670.72'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '670.72',
                     ],
                 ],
@@ -816,6 +877,7 @@ final class EventsTest extends ApiTestCase
                 'total_replacement' => '99099.98',
                 'total_weight' => '64.600',
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => true,
                 'is_confirmed' => true,
                 'is_departure_inventory_done' => false,
@@ -866,8 +928,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 1,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '3.25',
                                 'rental_price_period' => '162.47',
@@ -899,8 +961,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 0,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '300.00',
@@ -932,8 +994,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => 1,
                         'quantity_returned_broken' => 1,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '3.25',
                                 'rental_price_period' => '51.84',
@@ -965,8 +1027,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => null,
                         'quantity_returned_broken' => null,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '3.00',
                                 'rental_price_period' => '900.00',
@@ -1020,6 +1082,7 @@ final class EventsTest extends ApiTestCase
                 'total_replacement' => '1000.00',
                 'total_weight' => '4.800',
                 'is_archived' => false,
+                'is_editable' => true,
                 'is_billable' => false,
                 'is_confirmed' => false,
                 'is_departure_inventory_done' => false,
@@ -1050,8 +1113,8 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned' => null,
                         'quantity_returned_broken' => null,
                         'departure_comment' => null,
-                        'material' => array_merge(
-                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        'material' => static fn () => array_merge(
+                            MaterialsTest::data(6, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '22.63',
                                 'rental_price_period' => '1131.27',
@@ -1065,6 +1128,128 @@ final class EventsTest extends ApiTestCase
                 'author' => UsersTest::data(1),
                 'created_at' => '2024-02-12 18:02:29',
                 'updated_at' => '2024-02-14 14:22:36',
+            ],
+            [
+                'id' => 9,
+                'reference' => null,
+                'title' => 'Gala de bienfaisance 2025',
+                'description' => null,
+                'location' => 'Nantes',
+                'manager' => UsersTest::data(1),
+                'color' => null,
+                'mobilization_period' => [
+                    'start' => '2025-09-01 00:00:00',
+                    'end' => '2025-09-03 00:00:00',
+                    'isFullDays' => false,
+                ],
+                'operation_period' => [
+                    'start' => '2025-09-01',
+                    'end' => '2025-09-02',
+                    'isFullDays' => true,
+                ],
+                'materials_count' => 0,
+                'currency' => 'EUR',
+                'total_without_global_discount' => '800.00',
+                'global_discount_base' => '1000.00',
+                'global_discount_rate' => '5.0000',
+                'global_discount_breakdown' => [
+                    [
+                        'base' => '1000.00',
+                        'value' => '50.00',
+                        'total' => '950.00',
+                        'tax' => [
+                            'type' => TaxRegime::STANDARD->value,
+                            'value' => '20.000',
+                        ],
+                    ],
+                ],
+                'total_global_discount' => '50.00',
+                'total_without_taxes' => '750.00',
+                'global_tax_regime' => null,
+                'global_tax_exemption_code' => null,
+                'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
+                'total_taxes' => [
+                    [
+                        'type' => TaxRegime::STANDARD->value,
+                        'value' => '20.000',
+                        'base' => '750.00',
+                        'breakdown' => [
+                            'service' => ['base' => '750.00', 'total' => '150.00'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
+                        'total' => '150.00',
+                    ],
+                ],
+                'total_with_taxes' => '900.00',
+                'total_replacement' => '0.00',
+                'total_weight' => '0.000',
+                'is_archived' => false,
+                'is_editable' => true,
+                'is_billable' => true,
+                'is_confirmed' => true,
+                'is_departure_inventory_done' => false,
+                'departure_inventory_datetime' => null,
+                'departure_inventory_author' => null,
+                'is_return_inventory_started' => false,
+                'is_return_inventory_done' => false,
+                'return_inventory_datetime' => null,
+                'return_inventory_author' => null,
+                'has_materials' => false,
+                'has_missing_materials' => false,
+                'has_deleted_materials' => false,
+                'has_not_returned_materials' => null,
+                'has_unassigned_mandatory_positions' => false,
+                'categories' => [],
+                'parks' => [],
+                'positions' => [],
+                'materials' => [],
+                'extras' => [
+                    [
+                        'uuid' => 'd1e2f3a4-4c5b-4d6e-8f7a-9b0c1d2e3f4a',
+                        'is_service' => true,
+                        'description' => 'Prestation de sonorisation',
+                        'quantity' => 1,
+                        'unit_price' => '1000.00',
+                        'total_without_discount' => '1000.00',
+                        'discount_rate' => '0.0000',
+                        'total_discount' => '0.00',
+                        'total_without_taxes' => '1000.00',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => 1,
+                        'taxes' => [
+                            ['value' => '20.000'],
+                        ],
+                    ],
+                    [
+                        'uuid' => 'e2f3a4b5-5d6c-4e7f-9a8b-0c1d2e3f4a5b',
+                        'is_service' => true,
+                        'description' => 'Geste commercial',
+                        'quantity' => 1,
+                        'unit_price' => '-200.00',
+                        'total_without_discount' => '-200.00',
+                        'discount_rate' => '0.0000',
+                        'total_discount' => '0.00',
+                        'total_without_taxes' => '-200.00',
+                        'tax_regime' => TaxRegime::STANDARD->value,
+                        'tax_exemption_code' => null,
+                        'tax_id' => 1,
+                        'taxes' => [
+                            ['value' => '20.000'],
+                        ],
+                    ],
+                ],
+                'beneficiaries' => [
+                    static fn () => BeneficiariesTest::data(1),
+                ],
+                'technicians' => [],
+                'estimates' => [],
+                'invoices' => [],
+                'note' => null,
+                'author' => UsersTest::data(1),
+                'created_at' => '2025-08-01 09:00:00',
+                'updated_at' => null,
             ],
         ]);
 
@@ -1084,6 +1269,7 @@ final class EventsTest extends ApiTestCase
                     'is_confirmed',
                     'is_billable',
                     'is_archived',
+                    'is_editable',
                     'is_departure_inventory_done',
                     'is_return_inventory_done',
                     'return_inventory_datetime',
@@ -1129,6 +1315,7 @@ final class EventsTest extends ApiTestCase
                         'is_confirmed',
                         'is_billable',
                         'is_archived',
+                        'is_editable',
                         'is_departure_inventory_done',
                         'is_return_inventory_done',
                         'return_inventory_datetime',
@@ -1158,6 +1345,7 @@ final class EventsTest extends ApiTestCase
                         'technicians',
                         'is_confirmed',
                         'is_archived',
+                        'is_editable',
                         'is_departure_inventory_done',
                         'is_return_inventory_done',
                         'return_inventory_datetime',
@@ -1193,6 +1381,18 @@ final class EventsTest extends ApiTestCase
         }
     }
 
+    public function testGetOneAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - Les devis et factures ne sont pas retournés, mais les notes le sont.
+        $this->client->get('/api/events/1');
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+        $this->assertResponseHasNotKey('estimates');
+        $this->assertResponseHasNotKey('invoices');
+        $this->assertResponseHasKeyEquals('note', Event::findOrFail(1)->note);
+    }
+
     public function testCreateEvent(): void
     {
         static::setNow(Carbon::create(2019, 8, 20, 17, 20, 11));
@@ -1216,7 +1416,7 @@ final class EventsTest extends ApiTestCase
             'location' => 'Avignon',
         ];
         $expected = [
-            'id' => 9,
+            'id' => 10,
             'reference' => null,
             'title' => "Un nouvel événement",
             'description' => null,
@@ -1236,6 +1436,7 @@ final class EventsTest extends ApiTestCase
             'materials_count' => 0,
             'currency' => 'EUR',
             'total_without_global_discount' => '0.00',
+            'global_discount_base' => '0.00',
             'global_discount_rate' => '0.0000',
             'global_discount_breakdown' => [],
             'total_global_discount' => '0.00',
@@ -1243,12 +1444,14 @@ final class EventsTest extends ApiTestCase
             'global_tax_regime' => null,
             'global_tax_exemption_code' => null,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
             'total_taxes' => [],
             'total_with_taxes' => '0.00',
             'total_replacement' => '0.00',
             'total_weight' => '0.000',
             'is_confirmed' => true,
             'is_archived' => false,
+            'is_editable' => true,
             'is_billable' => true,
             'is_departure_inventory_done' => false,
             'departure_inventory_author' => null,
@@ -1314,7 +1517,7 @@ final class EventsTest extends ApiTestCase
         ]));
         $this->assertStatusCode(StatusCode::STATUS_CREATED);
         $this->assertResponseData(array_replace($expected, [
-            'id' => 10,
+            'id' => 11,
             'title' => "Encore un événement",
             'total_weight' => '36.900',
             'beneficiaries' => [
@@ -1332,7 +1535,7 @@ final class EventsTest extends ApiTestCase
             'technicians' => [
                 [
                     'id' => 5,
-                    'event_id' => 10,
+                    'event_id' => 11,
                     'technician_id' => 2,
                     'technician' => TechniciansTest::data(2),
                     'period' => [
@@ -1344,7 +1547,7 @@ final class EventsTest extends ApiTestCase
                 ],
                 [
                     'id' => 4,
-                    'event_id' => 10,
+                    'event_id' => 11,
                     'technician_id' => 1,
                     'technician' => TechniciansTest::data(1),
                     'period' => [
@@ -1382,7 +1585,7 @@ final class EventsTest extends ApiTestCase
                     'unit_replacement_price' => '19400.00',
                     'total_replacement_price' => '19400.00',
                     'material' => array_merge(
-                        MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                         [
                             'is_discountable' => true,
                             'degressive_rate' => '1.00',
@@ -1417,7 +1620,7 @@ final class EventsTest extends ApiTestCase
                     'unit_replacement_price' => '349.90',
                     'total_replacement_price' => '349.90',
                     'material' => array_merge(
-                        MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                         [
                             'degressive_rate' => '3.00',
                             'rental_price_period' => '76.50',
@@ -1450,7 +1653,7 @@ final class EventsTest extends ApiTestCase
                     'unit_replacement_price' => '59.00',
                     'total_replacement_price' => '118.00',
                     'material' => array_merge(
-                        MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                        MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT),
                         [
                             'degressive_rate' => '2.50',
                             'rental_price_period' => '39.88',
@@ -1461,16 +1664,22 @@ final class EventsTest extends ApiTestCase
             'materials_count' => 4,
             'has_materials' => true,
             'total_without_global_discount' => '306.26',
+            'global_discount_base' => '306.26',
             'total_global_discount' => '0.00',
             'total_without_taxes' => '306.26',
             'global_tax_regime' => null,
             'global_tax_exemption_code' => null,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
             'total_taxes' => [
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '306.26',
+                    'breakdown' => [
+                        'service' => ['base' => '306.26', 'total' => '61.25'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '61.25',
                 ],
             ],
@@ -1571,9 +1780,13 @@ final class EventsTest extends ApiTestCase
                 'invoices' => [
                     // - À cette date de test (2019-03-15), l'échéance de la facture #3
                     //   (2020-10-15) n'est pas encore dépassée, elle n'est donc pas en retard.
-                    array_replace(InvoicesTest::data(3), ['is_overdue' => false]),
+                    array_replace(InvoicesTest::data(3), [
+                        'status' => InvoiceStatus::PENDING->value,
+                        'is_overdue' => false,
+                    ]),
                 ],
                 'total_without_global_discount' => '31067.38',
+                'global_discount_base' => '31067.38',
                 'global_discount_rate' => '0.0000',
                 'global_discount_breakdown' => [],
                 'total_global_discount' => '0.00',
@@ -1581,17 +1794,26 @@ final class EventsTest extends ApiTestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '3392.38',
+                        'breakdown' => [
+                            'service' => ['base' => '3392.38', 'total' => '678.48'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '678.48',
                     ],
                     [
                         'type' => TaxRegime::EXEMPTED->value,
                         'reason' => [],
                         'base' => '27675.00',
+                        'breakdown' => [
+                            'service' => ['base' => '27675.00', 'total' => '0.00'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                     ],
                 ],
                 'total_with_taxes' => '31745.86',
@@ -1722,7 +1944,7 @@ final class EventsTest extends ApiTestCase
                         'unit_replacement_price' => '19400.00',
                         'total_replacement_price' => '38800.00',
                         'material' => array_merge(
-                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                            MaterialsTest::data(1, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '300.00',
@@ -1755,7 +1977,7 @@ final class EventsTest extends ApiTestCase
                         'unit_replacement_price' => '349.90',
                         'total_replacement_price' => '1399.60',
                         'material' => array_merge(
-                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                            MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '41.00',
                                 'rental_price_period' => '1045.50',
@@ -1788,7 +2010,7 @@ final class EventsTest extends ApiTestCase
                         'unit_replacement_price' => '59.00',
                         'total_replacement_price' => '177.00',
                         'material' => array_merge(
-                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                            MaterialsTest::data(4, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '30.93',
                                 'rental_price_period' => '493.33',
@@ -1819,9 +2041,13 @@ final class EventsTest extends ApiTestCase
                 'invoices' => [
                     // - À cette date de test (2019-03-15), l'échéance de la facture #3
                     //   (2020-10-15) n'est pas encore dépassée, elle n'est donc pas en retard.
-                    array_replace(InvoicesTest::data(3), ['is_overdue' => false]),
+                    array_replace(InvoicesTest::data(3), [
+                        'status' => InvoiceStatus::PENDING->value,
+                        'is_overdue' => false,
+                    ]),
                 ],
                 'total_without_global_discount' => '6461.99',
+                'global_discount_base' => '6461.99',
                 'global_discount_rate' => '0.0000',
                 'global_discount_breakdown' => [],
                 'total_global_discount' => '0.00',
@@ -1829,11 +2055,16 @@ final class EventsTest extends ApiTestCase
                 'global_tax_regime' => null,
                 'global_tax_exemption_code' => null,
                 'global_tax_exemption_reason' => null,
+                'global_tax_breakdown' => null,
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '6461.99',
+                        'breakdown' => [
+                            'service' => ['base' => '6461.99', 'total' => '1292.40'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '1292.40',
                     ],
                 ],
@@ -1899,7 +2130,8 @@ final class EventsTest extends ApiTestCase
         $this->assertResponseData(array_replace(
             self::data(1, Event::SERIALIZE_DETAILS),
             [
-                'id' => 9,
+                'id' => 10,
+                'is_editable' => true,
                 'mobilization_period' => [
                     'start' => '2021-07-01 00:00:00',
                     'end' => '2021-07-05 14:45:00',
@@ -1930,6 +2162,13 @@ final class EventsTest extends ApiTestCase
                             'departure_comment' => null,
                             'unit_replacement_price' => '19400.00',
                             'total_replacement_price' => '19400.00',
+                            'material' => [
+                                'available_quantity' => 4,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 4, 'uncertain' => 0],
+                                ],
+                            ],
                         ],
                         [
                             'name' => "Processeur DBX PA2",
@@ -1944,6 +2183,11 @@ final class EventsTest extends ApiTestCase
                             'material' => [
                                 'degressive_rate' => '3.00',
                                 'rental_price_period' => '76.50',
+                                'available_quantity' => 2,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                                ],
                             ],
                         ],
                         [
@@ -1974,6 +2218,7 @@ final class EventsTest extends ApiTestCase
                 ),
                 'has_unassigned_mandatory_positions' => true,
                 'total_without_global_discount' => '416.38',
+                'global_discount_base' => '416.38',
                 'global_discount_rate' => '0.0000',
                 'global_discount_breakdown' => [],
                 'total_global_discount' => '0.00',
@@ -1983,6 +2228,10 @@ final class EventsTest extends ApiTestCase
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '416.38',
+                        'breakdown' => [
+                            'service' => ['base' => '416.38', 'total' => '83.28'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '83.28',
                     ],
                 ],
@@ -2017,7 +2266,7 @@ final class EventsTest extends ApiTestCase
         $this->assertResponseData(array_replace(
             self::data(3, Event::SERIALIZE_DETAILS),
             [
-                'id' => 10,
+                'id' => 11,
                 'mobilization_period' => [
                     'start' => '2021-07-04 00:00:00',
                     'end' => '2021-07-05 00:00:00',
@@ -2029,6 +2278,7 @@ final class EventsTest extends ApiTestCase
                     'isFullDays' => true,
                 ],
                 'is_archived' => false,
+                'is_editable' => true,
                 'has_missing_materials' => false,
                 'is_departure_inventory_done' => false,
                 'departure_inventory_datetime' => null,
@@ -2052,7 +2302,7 @@ final class EventsTest extends ApiTestCase
                         'quantity_returned_broken' => null,
                         'departure_comment' => null,
                         'material' => array_merge(
-                            MaterialsTest::data(5, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                            MaterialsTest::data(5, Material::SERIALIZE_WITH_CONTEXT),
                             [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '0.50',
@@ -2069,6 +2319,11 @@ final class EventsTest extends ApiTestCase
                             'material' => [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '3.50',
+                                'available_quantity' => 30,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 30, 'uncertain' => 0],
+                                ],
                             ],
                         ],
                     ),
@@ -2082,6 +2337,11 @@ final class EventsTest extends ApiTestCase
                             'unit_replacement_price' => '349.90',
                             'total_replacement_price' => '349.90',
                             'material' => [
+                                'available_quantity' => 1,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 1, 'uncertain' => 0],
+                                ],
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '25.50',
                             ],
@@ -2111,7 +2371,7 @@ final class EventsTest extends ApiTestCase
         $this->assertResponseData(array_replace(
             self::data(4, Event::SERIALIZE_DETAILS),
             [
-                'id' => 11,
+                'id' => 12,
                 'color' => '#ef5b5b',
                 'mobilization_period' => [
                     'start' => '2021-07-03 14:30:00',
@@ -2138,6 +2398,11 @@ final class EventsTest extends ApiTestCase
                             'material' => [
                                 'degressive_rate' => '1.00',
                                 'rental_price_period' => '49.99',
+                                'available_quantity' => 2,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                                ],
                             ],
                         ],
                         [
@@ -2146,6 +2411,13 @@ final class EventsTest extends ApiTestCase
                             'quantity_returned' => null,
                             'quantity_returned_broken' => null,
                             'departure_comment' => null,
+                            'material' => [
+                                'available_quantity' => 3,
+                                'uncertain_quantity' => 0,
+                                'parks_quantity' => [
+                                    ['id' => 1, 'available' => 3, 'uncertain' => 0],
+                                ],
+                            ],
                         ],
                         [
                             'name' => "Volkswagen Transporter",
@@ -2185,7 +2457,7 @@ final class EventsTest extends ApiTestCase
         $this->assertResponseData(array_replace(
             self::data(7, Event::SERIALIZE_DETAILS),
             [
-                'id' => 12,
+                'id' => 13,
                 'mobilization_period' => [
                     'start' => '2023-05-26 00:00:00',
                     'end' => '2023-05-30 00:00:00',
@@ -2225,6 +2497,16 @@ final class EventsTest extends ApiTestCase
                             'departure_comment' => null,
                             'unit_replacement_price' => '419.00',
                             'total_replacement_price' => '838.00',
+                            'material' => array_replace_recursive(
+                                self::data(7, Event::SERIALIZE_DETAILS)['materials'][0]['material'],
+                                [
+                                    'available_quantity' => 0,
+                                    'uncertain_quantity' => 0,
+                                    'parks_quantity' => [
+                                        ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                                    ],
+                                ],
+                            ),
                         ],
                     ),
                     array_replace(
@@ -2241,6 +2523,16 @@ final class EventsTest extends ApiTestCase
                             'quantity_returned' => null,
                             'quantity_returned_broken' => null,
                             'departure_comment' => null,
+                            'material' => array_replace(
+                                self::data(7, Event::SERIALIZE_DETAILS)['materials'][1]['material'],
+                                [
+                                    'available_quantity' => 2,
+                                    'uncertain_quantity' => 0,
+                                    'parks_quantity' => [
+                                        ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                                    ],
+                                ],
+                            ),
                         ],
                     ),
                     array_replace(
@@ -2255,6 +2547,16 @@ final class EventsTest extends ApiTestCase
                             'departure_comment' => null,
                             'unit_replacement_price' => '59.00',
                             'total_replacement_price' => '118.00',
+                            'material' => array_replace(
+                                self::data(7, Event::SERIALIZE_DETAILS)['materials'][2]['material'],
+                                [
+                                    'available_quantity' => 0,
+                                    'uncertain_quantity' => 0,
+                                    'parks_quantity' => [
+                                        ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                                    ],
+                                ],
+                            ),
                         ],
                     ),
                     array_replace(
@@ -2274,22 +2576,41 @@ final class EventsTest extends ApiTestCase
                             'departure_comment' => null,
                             'unit_replacement_price' => '32000.00',
                             'total_replacement_price' => '32000.00',
+                            'material' => array_replace_recursive(
+                                self::data(7, Event::SERIALIZE_DETAILS)['materials'][3]['material'],
+                                [
+                                    'available_quantity' => 1,
+                                    'uncertain_quantity' => 0,
+                                    'parks_quantity' => [
+                                        ['id' => 2, 'available' => 1, 'uncertain' => 0],
+                                    ],
+                                ],
+                            ),
                         ],
                     ),
                 ],
                 'total_without_global_discount' => '1928.62',
+                'global_discount_base' => '1928.62',
                 'total_without_taxes' => '1928.62',
                 'total_taxes' => [
                     [
                         'type' => TaxRegime::STANDARD->value,
                         'value' => '20.000',
                         'base' => '1028.62',
+                        'breakdown' => [
+                            'service' => ['base' => '1028.62', 'total' => '205.72'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '205.72',
                     ],
                     [
                         'type' => TaxRegime::EXEMPTED->value,
                         'reason' => [],
                         'base' => '900.00',
+                        'breakdown' => [
+                            'service' => ['base' => '900.00', 'total' => '0.00'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                     ],
                 ],
                 'total_with_taxes' => '2134.34',
@@ -2299,6 +2620,29 @@ final class EventsTest extends ApiTestCase
                 'updated_at' => '2021-06-22 12:11:02',
             ],
         ));
+    }
+
+    public function testDuplicateEventAsSchedulingGroup(): void
+    {
+        static::setNow(Carbon::create(2021, 06, 22, 12, 11, 02));
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - Les données de facturation sont toujours conservées pour le groupe "scheduling".
+        $this->client->post('/api/events/1/duplicate', [
+            'operation_period' => [
+                'start' => '2021-07-01',
+                'end' => '2021-07-03',
+                'isFullDays' => true,
+            ],
+            'mobilization_period' => [
+                'start' => '2021-07-01 00:00:00',
+                'end' => '2021-07-05 14:45:00',
+                'isFullDays' => false,
+            ],
+            'keepBillingData' => false,
+        ]);
+        $this->assertStatusCode(StatusCode::STATUS_CREATED);
+        $this->assertResponseHasKeyEquals('global_discount_rate', '10.0000');
     }
 
     public function testUpdateDepartureInventory(): void
@@ -2446,6 +2790,7 @@ final class EventsTest extends ApiTestCase
             self::data(3, Event::SERIALIZE_DETAILS),
             [
                 'is_archived' => false,
+                'is_editable' => true,
                 'has_missing_materials' => false,
                 'is_departure_inventory_done' => false,
                 'departure_inventory_author' => null,
@@ -2652,6 +2997,7 @@ final class EventsTest extends ApiTestCase
             self::data(3, Event::SERIALIZE_DETAILS),
             [
                 'is_archived' => false,
+                'is_editable' => true,
                 'has_missing_materials' => false,
                 'is_departure_inventory_done' => false,
                 'departure_inventory_author' => null,
@@ -2806,6 +3152,7 @@ final class EventsTest extends ApiTestCase
             self::data(3, Event::SERIALIZE_DETAILS),
             [
                 'is_archived' => false,
+                'is_editable' => true,
                 'has_missing_materials' => false,
                 'is_return_inventory_started' => false,
                 'is_return_inventory_done' => false,
@@ -2919,16 +3266,22 @@ final class EventsTest extends ApiTestCase
                         'total_without_taxes' => '900.00',
                     ],
                 ],
+                'is_editable' => true,
                 'has_missing_materials' => false,
                 'has_not_returned_materials' => null,
                 'is_return_inventory_done' => false,
                 'return_inventory_author' => null,
                 'return_inventory_datetime' => null,
                 'total_without_global_discount' => '1303.80',
+                'global_discount_base' => '1303.80',
                 'total_without_taxes' => '1303.80',
                 'total_taxes' => [
                     0 => [
                         'base' => '991.80',
+                        'breakdown' => [
+                            'service' => ['base' => '991.80', 'total' => '198.36'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '198.36',
                     ],
                 ],
@@ -2980,11 +3333,25 @@ final class EventsTest extends ApiTestCase
                         'quantity' => 2,
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 1,
+                        'material' => [
+                            'available_quantity' => 2,
+                            'uncertain_quantity' => 0,
+                            'parks_quantity' => [
+                                ['id' => 1, 'available' => 2, 'uncertain' => 0],
+                            ],
+                        ],
                     ],
                     [
                         'quantity' => 3,
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 0,
+                        'material' => [
+                            'available_quantity' => 4,
+                            'uncertain_quantity' => 0,
+                            'parks_quantity' => [
+                                ['id' => 1, 'available' => 4, 'uncertain' => 0],
+                            ],
+                        ],
                     ],
                 ],
             ],
@@ -3051,10 +3418,15 @@ final class EventsTest extends ApiTestCase
                     ],
                 ],
                 'total_without_global_discount' => '1303.80',
+                'global_discount_base' => '1303.80',
                 'total_without_taxes' => '1303.80',
                 'total_taxes' => [
                     0 => [
                         'base' => '991.80',
+                        'breakdown' => [
+                            'service' => ['base' => '991.80', 'total' => '198.36'],
+                            'goods' => ['base' => '0.00', 'total' => '0.00'],
+                        ],
                         'total' => '198.36',
                     ],
                 ],
@@ -3088,6 +3460,7 @@ final class EventsTest extends ApiTestCase
         $this->assertResponseData(array_replace_recursive(
             $initialData,
             [
+                'is_editable' => false,
                 'is_return_inventory_done' => true,
                 'return_inventory_author' => UsersTest::data(1),
                 'return_inventory_datetime' => '2022-12-21 09:00:00',
@@ -3102,6 +3475,13 @@ final class EventsTest extends ApiTestCase
                     ],
                     [
                         'quantity_returned' => 3,
+                        'material' => [
+                            'available_quantity' => 4,
+                            'uncertain_quantity' => 0,
+                            'parks_quantity' => [
+                                ['id' => 1, 'available' => 4, 'uncertain' => 0],
+                            ],
+                        ],
                     ],
                 ],
             ],
@@ -3152,6 +3532,7 @@ final class EventsTest extends ApiTestCase
                 'is_return_inventory_done' => true,
                 'return_inventory_author' => 1,
                 'return_inventory_datetime' => '2023-05-30 19:15:00',
+                'updated_at' => '2024-05-05 23:43:15',
                 'materials' => [
                     [
                         'quantity_returned' => 1,
@@ -3160,10 +3541,16 @@ final class EventsTest extends ApiTestCase
                     [
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 1,
+                        'material' => [
+                            'updated_at' => '2024-05-05 23:43:15',
+                        ],
                     ],
                     [
                         'quantity_returned' => 2,
                         'quantity_returned_broken' => 1,
+                        'material' => [
+                            'updated_at' => '2024-05-05 23:43:15',
+                        ],
                     ],
                     [
                         'quantity_returned' => 1,
@@ -3287,6 +3674,27 @@ final class EventsTest extends ApiTestCase
         $this->assertNotNull(Event::find(4));
     }
 
+    public function testDeleteAndRestoreEventAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        // - Événement #4 : l'utilisateur en est l'auteur.
+        $this->client->delete('/api/events/4');
+        $this->assertStatusCode(StatusCode::STATUS_NO_CONTENT);
+        $this->client->put('/api/events/restore/4');
+        $this->assertStatusCode(StatusCode::STATUS_OK);
+
+        // - L'utilisateur n'est plus l'auteur de l'événement #4.
+        Event::findOrFail(4)->update(['author_id' => 2]);
+
+        $this->client->delete('/api/events/4');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
+
+        Event::findOrFail(4)->delete();
+        $this->client->put('/api/events/restore/4');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
+    }
+
     public function testGetMissingMaterials(): void
     {
         // - Get missing materials for event #3 (no missing materials)
@@ -3325,10 +3733,15 @@ final class EventsTest extends ApiTestCase
                 'unit_replacement_price' => '349.90',
                 'total_replacement_price' => '349.90',
                 'material' => array_merge(
-                    MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                    MaterialsTest::data(2, Material::SERIALIZE_WITH_CONTEXT),
                     [
                         'degressive_rate' => '2.00',
                         'rental_price_period' => '51.00',
+                        'available_quantity' => 0,
+                        'uncertain_quantity' => 0,
+                        'parks_quantity' => [
+                            ['id' => 1, 'available' => 0, 'uncertain' => 0],
+                        ],
                     ],
                 ),
             ],
@@ -3352,7 +3765,7 @@ final class EventsTest extends ApiTestCase
                 'unit_replacement_price' => '32000.00',
                 'total_replacement_price' => '96000.00',
                 'material' => array_merge(
-                    MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT_EXCERPT),
+                    MaterialsTest::data(7, Material::SERIALIZE_WITH_CONTEXT),
                     [
                         'degressive_rate' => '30.75',
                         'rental_price_period' => '9225.00',
@@ -3393,7 +3806,7 @@ final class EventsTest extends ApiTestCase
         $this->assertMatchesHtmlSnapshot((string) $responseStream);
 
         // - Téléchargement du fichier PDF de l'événement #7 (classé par parcs)
-        $responseStream = $this->client->get('/events/7/pdf?sortedBy=parks');
+        $responseStream = $this->client->get('/events/7/pdf', ['sortedBy' => 'parks']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertTrue($responseStream->isReadable());
         $this->assertMatchesHtmlSnapshot((string) $responseStream);
@@ -3422,7 +3835,7 @@ final class EventsTest extends ApiTestCase
     public function testSearch(): void
     {
         // - Retourne la liste des événement qui ont le terme "premier" dans le titre
-        $this->client->get('/api/events?search=premier');
+        $this->client->get('/api/events', ['search' => 'premier']);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             'count' => 2,
@@ -3433,7 +3846,7 @@ final class EventsTest extends ApiTestCase
         ]);
 
         // - Pareil, mais en excluant l'événement #3
-        $this->client->get('/api/events?search=premier&exclude=3');
+        $this->client->get('/api/events', ['search' => 'premier', 'exclude' => 3]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponseData([
             'count' => 1,
@@ -3445,19 +3858,25 @@ final class EventsTest extends ApiTestCase
 
     public function testCreateInvoice(): void
     {
-        static::setNow(Carbon::create(2022, 10, 22, 18, 42, 36));
+        static::setNow(Carbon::create(2027, 10, 22, 18, 42, 36));
+
+        // - Loxya Cloud actif (facture assujettie enrôlée au reporting).
+        $cloud = $this->createStub(Cloud::class);
+        $cloud->method('hasSubscription')->willReturn(true);
+        $cloud->method('hasVerifiedIdentity')->willReturn(true);
+        container()->set(Cloud::class, $cloud);
 
         $this->client->post('/api/events/2/invoices', [
             'order_number' => 'BC-0002',
             'lang' => 'en',
-            'due_date' => '2022-10-22',
+            'due_date' => '2027-10-22',
         ]);
         $this->assertStatusCode(StatusCode::STATUS_CREATED);
         $this->assertResponseData([
             'id' => 7,
             'format' => BillingFormat::current()->value,
             'order_number' => 'BC-0002',
-            'due_date' => '2022-10-22',
+            'due_date' => '2027-10-22',
             'due_delay' => null,
             'status' => InvoiceStatus::DRAFT->value,
             'url' => [
@@ -3466,48 +3885,92 @@ final class EventsTest extends ApiTestCase
             ],
             'buyer' => BeneficiariesTest::data(3, Beneficiary::SERIALIZE_DEFAULT),
             'is_electronic' => true,
+            'has_failures' => false,
+            'has_issues' => false,
+            'has_reporting' => true,
+            'has_data_reporting_only' => true,
+            'has_external_reporting' => false,
+            'reporting_channel' => ReportingChannel::DEFAULT->value,
+            'has_payment_reporting' => false,
+            'is_delivered' => false,
+            'is_manually_handled' => false,
+            'is_reportable' => true,
+            'is_unreportable' => false,
+            'is_reported' => false,
             'is_overdue' => false,
             'is_prepayment' => false,
             'is_credit_note' => false,
+            'is_cancellation' => false,
+            'is_internal' => false,
             'is_cancelled' => false,
             'is_prepayment_final' => false,
+            'is_cancellable' => false,
             'total_without_taxes' => '2192.33',
             'global_tax_regime' => null,
             'global_tax_exemption_code' => null,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
             'total_taxes' => [
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '1880.33',
+                    'breakdown' => [
+                        'service' => ['base' => '1880.33', 'total' => '376.07'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '376.07',
                 ],
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '5.500',
                     'base' => '310.00',
+                    'breakdown' => [
+                        'service' => ['base' => '310.00', 'total' => '17.05'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '17.05',
                 ],
                 [
                     'type' => TaxRegime::EXEMPTED->value,
                     'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
                     'base' => '2.00',
+                    'breakdown' => [
+                        'service' => ['base' => '0.00', 'total' => '0.00'],
+                        'goods' => ['base' => '2.00', 'total' => '0.00'],
+                    ],
                 ],
             ],
             'total_with_taxes' => '2585.45',
             'parent_estimate' => null,
             'parent_invoice' => null,
             'child_invoice' => null,
+            'child_invoices' => [],
             'currency' => 'EUR',
             'lang' => 'en',
+            'reporting' => null,
             'payments' => [],
-            'created_at' => '2022-10-22 18:42:36',
+            'created_at' => '2027-10-22 18:42:36',
         ]);
+    }
+
+    public function testCreateInvoiceAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->post('/api/events/1/invoices');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
     }
 
     public function testCreateEstimate(): void
     {
         static::setNow(Carbon::create(2022, 10, 22, 18, 42, 36));
+
+        Str::createUuidsUsingSequence([
+            '00000001-0000-4000-8000-000000000001',
+            '00000001-0000-4000-8000-000000000002',
+            '00000001-0000-4000-8000-000000000003',
+        ]);
 
         $this->client->post('/api/events/2/estimates', [
             'due_date' => '2022-11-05',
@@ -3520,37 +3983,204 @@ final class EventsTest extends ApiTestCase
             'due_delay' => null,
             'status' => EstimateStatus::DRAFT->value,
             'url' => 'http://loxya.test/estimates/6/pdf',
-            'buyer' => BeneficiariesTest::data(3, Beneficiary::SERIALIZE_DEFAULT),
+            'buyer' => array_replace(BeneficiariesTest::data(3, Beneficiary::SERIALIZE_DEFAULT), [
+                '@frozen' => BeneficiariesTest::data(3, Beneficiary::SERIALIZE_SUMMARY),
+            ]),
+            'booking' => array_replace(static::data(2, Event::SERIALIZE_BOOKING_DEFAULT), [
+                'estimates' => [
+                    [
+                        'id' => 6,
+                        'format' => BillingFormat::current()->value,
+                        'due_date' => '2022-11-05',
+                        'due_delay' => null,
+                        'status' => EstimateStatus::DRAFT->value,
+                        'url' => 'http://loxya.test/estimates/6/pdf',
+                        'buyer' => BeneficiariesTest::data(3, Beneficiary::SERIALIZE_SUMMARY),
+                        'has_final_invoice' => false,
+                        'total_without_taxes' => '2192.33',
+                        'global_tax_regime' => null,
+                        'global_tax_exemption_code' => null,
+                        'global_tax_exemption_reason' => null,
+                        'global_tax_breakdown' => null,
+                        'total_taxes' => [
+                            [
+                                'type' => TaxRegime::STANDARD->value,
+                                'value' => '20.000',
+                                'base' => '1880.33',
+                                'breakdown' => [
+                                    'service' => ['base' => '1880.33', 'total' => '376.07'],
+                                    'goods' => ['base' => '0.00', 'total' => '0.00'],
+                                ],
+                                'total' => '376.07',
+                            ],
+                            [
+                                'type' => TaxRegime::STANDARD->value,
+                                'value' => '5.500',
+                                'base' => '310.00',
+                                'breakdown' => [
+                                    'service' => ['base' => '310.00', 'total' => '17.05'],
+                                    'goods' => ['base' => '0.00', 'total' => '0.00'],
+                                ],
+                                'total' => '17.05',
+                            ],
+                            [
+                                'type' => TaxRegime::EXEMPTED->value,
+                                'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
+                                'base' => '2.00',
+                                'breakdown' => [
+                                    'service' => ['base' => '0.00', 'total' => '0.00'],
+                                    'goods' => ['base' => '2.00', 'total' => '0.00'],
+                                ],
+                            ],
+                        ],
+                        'total_with_taxes' => '2585.45',
+                        'currency' => 'EUR',
+                        'lang' => 'fr',
+                        'related_invoices' => [],
+                        'created_at' => '2022-10-22 18:42:36',
+                    ],
+                ],
+            ]),
+            'materials' => [
+                [
+                    'name' => 'Processeur DBX PA2',
+                    'reference' => 'DBXPA2',
+                    'description' => 'Système de diffusion numérique',
+                    'quantity' => 2,
+                    'unit_price' => '25.50',
+                    'degressive_rate' => '1.75',
+                    'unit_price_period' => '44.63',
+                    'discount_rate' => '10.0000',
+                    'total_without_discount' => '89.26',
+                    'total_discount' => '8.93',
+                    'total_without_taxes' => '80.33',
+                    'tax_regime' => TaxRegime::STANDARD->value,
+                    'tax_exemption_code' => null,
+                    'tax_id' => 1,
+                    'taxes' => [
+                        ['value' => '20.000'],
+                    ],
+                    'unit_replacement_price' => '349.90',
+                    'total_replacement_price' => '699.80',
+                    'is_hidden_on_bill' => false,
+                ],
+                [
+                    'name' => 'Yamaha CL3',
+                    'reference' => 'CL-3',
+                    'description' => 'Console numérique 64 entrées / 8 sorties + Master + Sub',
+                    'quantity' => 3,
+                    'unit_price' => '300.00',
+                    'degressive_rate' => '2.00',
+                    'unit_price_period' => '600.00',
+                    'discount_rate' => '0.0000',
+                    'total_without_discount' => '1800.00',
+                    'total_discount' => '0.00',
+                    'total_without_taxes' => '1800.00',
+                    'tax_regime' => TaxRegime::STANDARD->value,
+                    'tax_exemption_code' => null,
+                    'tax_id' => 1,
+                    'taxes' => [
+                        ['value' => '20.000'],
+                    ],
+                    'unit_replacement_price' => '19400.00',
+                    'total_replacement_price' => '58200.00',
+                    'is_hidden_on_bill' => false,
+                ],
+            ],
+            'lines' => [
+                [
+                    'uuid' => '00000001-0000-4000-8000-000000000002',
+                    'is_service' => true,
+                    'description' => 'Services additionnels',
+                    'quantity' => 2,
+                    'unit_price' => '155.00',
+                    'total_without_discount' => '310.00',
+                    'discount_rate' => '0.0000',
+                    'total_discount' => '0.00',
+                    'total_without_taxes' => '310.00',
+                    'tax_regime' => TaxRegime::STANDARD->value,
+                    'tax_exemption_code' => null,
+                    'tax_id' => 2,
+                    'taxes' => [
+                        ['value' => '5.500'],
+                    ],
+                ],
+                [
+                    'uuid' => '00000001-0000-4000-8000-000000000003',
+                    'is_service' => false,
+                    'description' => 'Achat pile',
+                    'quantity' => 1,
+                    'unit_price' => '2.00',
+                    'total_without_discount' => '2.00',
+                    'discount_rate' => '0.0000',
+                    'total_discount' => '0.00',
+                    'total_without_taxes' => '2.00',
+                    'tax_regime' => TaxRegime::EXEMPTED->value,
+                    'tax_exemption_code' => VatExemptionCodeEu::VATEX_EU_79_C->value,
+                    'tax_id' => null,
+                    'taxes' => null,
+                ],
+            ],
+            'will_report_invoice' => false,
+            'is_standalone' => false,
+            'is_editable' => true,
+            'is_resyncable' => true,
+            'is_outdated' => false,
             'has_final_invoice' => false,
+            'global_discount_rate' => '0.0000',
             'total_without_taxes' => '2192.33',
             'global_tax_regime' => null,
             'global_tax_exemption_code' => null,
             'global_tax_exemption_reason' => null,
+            'global_tax_breakdown' => null,
             'total_taxes' => [
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '20.000',
                     'base' => '1880.33',
+                    'breakdown' => [
+                        'service' => ['base' => '1880.33', 'total' => '376.07'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '376.07',
                 ],
                 [
                     'type' => TaxRegime::STANDARD->value,
                     'value' => '5.500',
                     'base' => '310.00',
+                    'breakdown' => [
+                        'service' => ['base' => '310.00', 'total' => '17.05'],
+                        'goods' => ['base' => '0.00', 'total' => '0.00'],
+                    ],
                     'total' => '17.05',
                 ],
                 [
                     'type' => TaxRegime::EXEMPTED->value,
                     'reason' => [VatExemptionCodeEu::VATEX_EU_79_C->value],
                     'base' => '2.00',
+                    'breakdown' => [
+                        'service' => ['base' => '0.00', 'total' => '0.00'],
+                        'goods' => ['base' => '2.00', 'total' => '0.00'],
+                    ],
                 ],
             ],
             'total_with_taxes' => '2585.45',
             'currency' => 'EUR',
             'lang' => 'fr',
+            'special_mentions' => null,
             'related_invoices' => [],
             'created_at' => '2022-10-22 18:42:36',
         ]);
+
+        Str::createUuidsNormally();
+    }
+
+    public function testCreateEstimateAsSchedulingGroup(): void
+    {
+        User::findOrFail(1)->update(['group' => Group::SCHEDULING]);
+
+        $this->client->post('/api/events/1/estimates');
+        $this->assertStatusCode(StatusCode::STATUS_FORBIDDEN);
     }
 
     public function testCreateAssignment(): void

@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import config from '@/globals/config';
 import isTruthy from '@/utils/isTruthy';
@@ -80,7 +80,7 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                 (totals: CurrencyTotals, invoice: Invoice): CurrencyTotals => {
                     const total = totals.get(invoice.currency.code) ?? {
                         currency: invoice.currency,
-                        total: new Decimal(0),
+                        total: Decimal.zero(),
                     };
 
                     total.total = (
@@ -113,7 +113,7 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                         if (invoice.number === undefined) {
                             return (
                                 <span class="BeneficiaryViewBillingInvoices__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -151,7 +151,7 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                         if (invoice.date === undefined) {
                             return (
                                 <span class="BeneficiaryViewBillingInvoices__cell__empty">
-                                    {'\u2014'}
+                                    {'\u{2014}'}
                                 </span>
                             );
                         }
@@ -169,20 +169,20 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                     sortable: (ascending: boolean) => (
                         (a: Invoice, b: Invoice): number => {
                             const aTotal = a.is_credit_note
-                                ? a.total_without_taxes.neg()
+                                ? a.total_without_taxes.negated()
                                 : a.total_without_taxes;
 
-                            const bTotal = a.is_credit_note
-                                ? b.total_without_taxes.neg()
+                            const bTotal = b.is_credit_note
+                                ? b.total_without_taxes.negated()
                                 : b.total_without_taxes;
 
-                            const result = aTotal.cmp(bTotal);
+                            const result = aTotal.compareTo(bTotal);
                             return ascending ? result : -result;
                         }
                     ),
                     render: (h: CreateElement, invoice: Invoice) => (
                         invoice.is_credit_note
-                            ? formatAmount(invoice.total_without_taxes.neg(), invoice.currency)
+                            ? formatAmount(invoice.total_without_taxes.negated(), invoice.currency)
                             : formatAmount(invoice.total_without_taxes, invoice.currency)
                     ),
                 },
@@ -196,20 +196,20 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                     sortable: (ascending: boolean) => (
                         (a: Invoice, b: Invoice): number => {
                             const aTotal = a.is_credit_note
-                                ? a.total_with_taxes.neg()
+                                ? a.total_with_taxes.negated()
                                 : a.total_with_taxes;
 
-                            const bTotal = a.is_credit_note
-                                ? b.total_with_taxes.neg()
+                            const bTotal = b.is_credit_note
+                                ? b.total_with_taxes.negated()
                                 : b.total_with_taxes;
 
-                            const result = aTotal.cmp(bTotal);
+                            const result = aTotal.compareTo(bTotal);
                             return ascending ? result : -result;
                         }
                     ),
                     render: (h: CreateElement, invoice: Invoice) => (
                         invoice.is_credit_note
-                            ? formatAmount(invoice.total_with_taxes.neg(), invoice.currency)
+                            ? formatAmount(invoice.total_with_taxes.negated(), invoice.currency)
                             : formatAmount(invoice.total_with_taxes, invoice.currency)
                     ),
                 },
@@ -224,16 +224,24 @@ const BeneficiaryViewBillingInvoices = defineComponent({
                         (a: Invoice, b: Invoice): number => {
                             const direction = ascending ? 1 : -1;
 
-                            // - On tente avec les statuts.
                             const orderedStatuses = [
                                 InvoiceStatus.DRAFT,
+                                InvoiceStatus.REPORTING_ERROR,
+                                InvoiceStatus.REPORTING_STALLED,
+                                InvoiceStatus.REPORTING_UNDELIVERED,
+                                InvoiceStatus.DISPUTED,
+                                InvoiceStatus.REFUSED,
                                 InvoiceStatus.OVERDUE,
                                 InvoiceStatus.PENDING,
                                 InvoiceStatus.SENT,
+                                InvoiceStatus.MADE_AVAILABLE,
+                                InvoiceStatus.ACCEPTED,
+                                InvoiceStatus.PAYMENT_REPORTED,
                                 InvoiceStatus.PARTIALLY_PAID,
                                 InvoiceStatus.PAID,
                                 InvoiceStatus.OBSOLETE,
                                 InvoiceStatus.CANCELLED,
+                                InvoiceStatus.INTERNAL,
                             ];
 
                             // - Une facture partiellement payée en retard est traitée
@@ -354,6 +362,9 @@ const BeneficiaryViewBillingInvoices = defineComponent({
             if (shouldRefetch) {
                 this.fetchData();
                 this.$emit('refetchNeeded');
+
+                // - Actualise les statistiques factures.
+                this.$store.dispatch('invoicesStats/fetch');
             }
         },
 

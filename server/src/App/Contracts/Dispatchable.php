@@ -14,8 +14,7 @@ abstract class Dispatchable
      */
     public static function dispatch(...$args)
     {
-        /** @var Dispatcher $dispatcher */
-        $dispatcher = container('events');
+        $dispatcher = container(Dispatcher::class);
 
         // @phpstan-ignore-next-line new.static
         return $dispatcher->dispatch(new static(...$args));

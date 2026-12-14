@@ -24,8 +24,7 @@ final class Each extends AbstractRule
 {
     use CanValidateIterable;
 
-    /** @var Validatable */
-    private $rule;
+    private Validatable $rule;
 
     /**
      * Initializes the constructor.
@@ -38,6 +37,7 @@ final class Each extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if (!$this->isIterable($input)) {
@@ -65,6 +65,7 @@ final class Each extends AbstractRule
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         if (!$this->isIterable($input)) {

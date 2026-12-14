@@ -16,7 +16,7 @@ final class AddPublicCalendarSettings extends AbstractMigration
             ],
             [
                 'key' => 'calendar.public.uuid',
-                'value' => (string) Str::uuid(),
+                'value' => Str::rawUuid(),
             ],
         ];
         $this->table('settings')->insert($data)->save();
@@ -28,7 +28,7 @@ final class AddPublicCalendarSettings extends AbstractMigration
 
         $qb = $this->getDeleteBuilder();
         $qb
-            ->delete(sprintf('%ssettings', $prefix))
+            ->delete($prefix . 'settings')
             ->where(static fn ($exp) => (
                 $exp->in('key', [
                     'calendar.public.enabled',

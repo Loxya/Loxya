@@ -21,12 +21,14 @@ inventory-for-park: "Inventory for park: \"%s\""
 inventory-created-by: "Inventory created by %s"
 
 related-invoice: Related invoice
+related-credit-note: Related credit note
 related-invoice-mention: "{number} ({date})"
 
 related-estimate: Related estimate
 related-estimate-mention: "Estimate No.\_{number}"
 
 credit-note-on-invoice: "Credit note on invoice No.\_{number}"
+invoice-on-credit-note: "Invoice cancelling credit note No.\_{number}"
 prepayment-invoice-on-estimate: "Prepayment invoice on estimate No.\_{number}"
 
 document-draft:
@@ -70,6 +72,7 @@ previous-quantity: "Previous quantity"
 recount-quantity: "Recount quantity"
 current-quantity: "Current quantity"
 out-of-order-quantity: "Out-of-order quantity"
+available-quantity-for-period: "Available quantity (%s)"
 is-new: "Added"
 is-lost: "Lost"
 is-broken: "Broken"
@@ -100,6 +103,8 @@ total: "Total"
 total-vat: "Total VAT"
 subtotal: "Subtotal"
 subtotal-without-prepayments: "Subtotal w/o prepayments"
+subtotal-without-deductions: "Subtotal w/o allowances"
+other-deductions: "Other allowances"
 prepayments-deduction: "Prepayment deduction"
 prepayments-recovery: "Prepayment recovery"
 total-excl-tax: "Total ex. tax"
@@ -110,6 +115,7 @@ total-credit: "Amount to deduct"
 payment-informations: "Payment"
 accepted-payment-methods: "Accepted payment methods"
 bank-details: "Bank details"
+bank: "Bank"
 bic: "BIC"
 account-holder: "Account holder"
 estimate-acceptance-date: "Date of acceptance of the estimate:"
@@ -163,6 +169,7 @@ optional: "(Optional)"
 date-dots: "Date:"
 signature: "Signature:"
 label: "Label"
+labels: "Labels"
 park-value: "Park: %s"
 enable-javascript-message: "Please enable JavaScript to use this application."
 prepayment-line: "Deposit on estimate No.\_{number}"
@@ -227,9 +234,16 @@ business-registration-id:
     generic: "Business No.: %s"
     "0002": "SIREN No.: %s"
     "0009": "SIRET No.: %s"
+    "0229": "TAHITI No.: %s"
+    "0228": "RIDET No.: %s"
     "0208": "Company No.: %s"
     "0183": "Business ID: %s"
     "CD:RCCM": "RCCM No.: %s"
+
+# - Voir le enum `AssociationIdentifierScheme`
+association-identifier:
+    generic: "Association No.: %s"
+    "FR:RNA": "RNA No.: %s"
 
 business-registration-id-full:
     generic: "Registered at %s / No. %s"
@@ -268,3 +282,55 @@ payment-method:
     card: Credit / Debit Card
     cheque: Cheque
     transfer: Bank transfer
+
+reporting-reasons:
+    VAT_RATE_INCORRECT: A VAT rate is incorrect.
+    TOTAL_AMOUNT_INCORRECT: The total amount is incorrect.
+    CALCULATION_ERROR: The document contains a calculation error.
+    LEGAL_INFORMATION_MISSING: A mandatory legal notice is missing.
+    INCORRECT_RECIPIENT: The document is not addressed to the right recipient.
+    EINVOICING_ADDRESS_INCORRECT: The electronic invoicing address is incorrect.
+    UNKNOWN_TRANSACTION: The client does not recognize the invoiced transaction.
+    PO_REFERENCE_INCORRECT_OR_MISSING: The purchase order number is incorrect or missing.
+    CONTRACT_REFERENCE_MISSING: Missing contract reference, although it is required for processing.
+    DUPLICATE_INVOICE: The document has already been issued or received.
+    DOUBLE_INVOICING: The transaction has already been invoiced.
+    CONTRACT_TERMINATED: The contract has ended.
+    UNKNOWN_ISSUER: The client stated that they do not know you.
+    FINANCE_TERMS_INCORRECT: The financial terms are incorrect.
+    PRICES_INCORRECT: The prices are incorrect.
+    SIRET_INCORRECT_OR_MISSING: The client's SIRET number is incorrect or missing.
+    ROUTING_CODE_INCORRECT: The client's routing code is incorrect or missing.
+    REFERENCE_INCORRECT: A reference is incorrect.
+    UNIT_PRICE_INCORRECT: A unit price is incorrect.
+    DISCOUNT_INCORRECT: A discount is incorrect.
+    QUANTITY_INCORRECT: An invoiced quantity is incorrect.
+    ITEM_INCORRECT: An invoiced item is incorrect.
+    ITEM_QUALITY_INSUFFICIENT: A delivered item is defective.
+    DELIVERY_ISSUE: The delivery is incomplete or not as expected.
+    PAYMENT_TERMS_INCORRECT: The payment terms are incorrect.
+    BANK_DETAILS_INCORRECT: The bank details are incorrect.
+    OTHER: Other reason, not specified.
+    MISSING_DOCUMENTS: A supporting document is missing or insufficient.
+    VALIDATION_FAILURE: Some information in the document is invalid.
+    INVALID_SIGNATURE: The electronic signature of the document is not valid.
+    ROUTING_FAILURE: The document could not be delivered to the client.
+    DUPLICATED_INVOICE: A document with the same number has already been transmitted this year.
+    SENDING_FAILURE: Sending the document failed.
+    B2G_CHECKS_FAILURE: Public sector invoicing rules are not met.
+    ATTACHMENT_REFERENCE_ERROR: An attachment is incorrectly referenced.
+    ATTACHMENT_ASSOCIATION_ERROR: An attachment could not be linked to the document.
+    EMPTY_FILE: The transmitted file is empty.
+    INVALID_FILE_TYPE: The format of the transmitted file is not accepted.
+    SYNTAX_ERROR: The transmitted file could not be read.
+    ATTACHMENT_SIZE_EXCEEDED: An attachment is too large.
+    INVALID_ATTACHMENT_NAME: An attachment's name contains forbidden characters.
+    EMPTY_ATTACHMENT: An attachment is empty.
+    INVALID_ATTACHMENT_EXTENSION: An attachment's format is not accepted.
+    FILE_SIZE_EXCEEDED: The transmitted file is too large.
+    ANTIVIRUS_FAILURE: The transmitted file was blocked by the antivirus check.
+    CORRECTION_REJECTED: The correction of the declaration could not be applied.
+    "@UNHANDLED_REASON": "Unrecognized reason ({code})."
+    NON_TRANSMISE: >-
+        The client has no active electronic invoicing address,
+        the document was not delivered to them.

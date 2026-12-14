@@ -1,6 +1,7 @@
 import './index.scss';
 import { defineComponent } from 'vue';
 import apiEvents from '@/stores/api/events';
+import { BookingEntity } from '@/stores/api/bookings';
 import MaterialDetails from '@/themes/default/modals/MaterialDetails';
 
 import type { PropType } from 'vue';
@@ -23,7 +24,7 @@ type BookableMaterialWithQuantityMissing = (
 
 type Props = {
     /**
-     * Le bookable ({@see {@link Bookable}}) dont on
+     * Le bookable (voir {@link Bookable}) dont on
      * veut afficher le matériel manquant.
      */
     bookable: Bookable,
@@ -77,7 +78,12 @@ const MissingMaterials = defineComponent({
         async fetchData() {
             const { bookable } = this;
             try {
-                this.missingMaterials = await apiEvents.missingMaterials(bookable.id);
+                this.missingMaterials = await (() => {
+                    if ([BookingEntity.EVENT, BookableEntity.EVENT].includes(bookable.entity)) {
+                        return apiEvents.missingMaterials(bookable.id);
+                    }
+                    throw new Error(`Unsupported entity ${(bookable as any).entity}`);
+                })();
             } catch {
                 this.hasCriticalError = true;
             }
@@ -94,6 +100,7 @@ const MissingMaterials = defineComponent({
     render() {
         const {
             __,
+            bookable,
             missingMaterials,
             hasCriticalError,
             hasMissingMaterials,
@@ -119,6 +126,13 @@ const MissingMaterials = defineComponent({
             return null;
         }
 
+        const renderHelp = (): JSX.Node => {
+            if ([BookingEntity.EVENT, BookableEntity.EVENT].includes(bookable.entity)) {
+                return __('help.event');
+            }
+            return __('help.general');
+        };
+
         return (
             <div class="MissingMaterials">
                 <div class="MissingMaterials__header">
@@ -126,7 +140,7 @@ const MissingMaterials = defineComponent({
                         {__('title')}
                     </h3>
                     <p class="MissingMaterials__header__help">
-                        {__('help.event')}
+                        {renderHelp()}
                     </p>
                 </div>
                 <ul class="MissingMaterials__list">

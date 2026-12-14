@@ -27,7 +27,7 @@ final class Type extends AbstractRule
      * Collection of available types for validation.
      *
      */
-    private const AVAILABLE_TYPES = [
+    private const array AVAILABLE_TYPES = [
         'array' => 'array',
         'bool' => 'boolean',
         'boolean' => 'boolean',
@@ -44,10 +44,8 @@ final class Type extends AbstractRule
 
     /**
      * Type to validate input against.
-     *
-     * @var string
      */
-    private $type;
+    private string $type;
 
     /**
      * Initializes the rule.

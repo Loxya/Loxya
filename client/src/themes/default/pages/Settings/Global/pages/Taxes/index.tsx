@@ -7,6 +7,7 @@ import { defineComponent } from 'vue';
 import apiTaxes from '@/stores/api/taxes';
 import apiSettings from '@/stores/api/settings';
 import formatOptions from '@/utils/formatOptions';
+import stringCompare from '@/utils/stringCompare';
 import { ApiErrorCode } from '@/stores/api/@codes';
 import Fragment from '@/components/Fragment';
 import FormField from '@/themes/default/components/FormField';
@@ -95,7 +96,7 @@ const TaxesGlobalSettings = defineComponent({
                             const direction = ascending ? 1 : -1;
 
                             if (!isSimpleVatSystem) {
-                                const nameComparison = (a.name ?? '').localeCompare(b.name ?? '');
+                                const nameComparison = stringCompare(a.name ?? '', b.name ?? '', true);
                                 if (nameComparison !== 0) {
                                     return nameComparison * direction;
                                 }
@@ -103,8 +104,8 @@ const TaxesGlobalSettings = defineComponent({
 
                             if (!a.is_group && !b.is_group) {
                                 const valueComparison = isSimpleVatSystem
-                                    ? a.value.comparedTo(b.value)
-                                    : b.value.comparedTo(a.value);
+                                    ? a.value.compareTo(b.value)
+                                    : b.value.compareTo(a.value);
 
                                 if (valueComparison !== 0) {
                                     return valueComparison * direction;
@@ -289,7 +290,7 @@ const TaxesGlobalSettings = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('confirm-delete'),
-                confirmButtonText: __('global.yes-delete'),
+                action: __('global.yes-delete'),
             });
             if (!isConfirmed) {
                 return;

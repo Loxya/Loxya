@@ -17,6 +17,7 @@ final class Nullable extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         if ($input === null) {
@@ -29,6 +30,7 @@ final class Nullable extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function check($input): void
     {
         if ($input === null) {
@@ -41,6 +43,7 @@ final class Nullable extends AbstractWrapper
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function validate($input): bool
     {
         if ($input === null) {

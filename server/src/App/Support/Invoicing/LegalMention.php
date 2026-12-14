@@ -39,7 +39,6 @@ enum LegalMention: string
      */
     public function getSubjectCode(): string
     {
-        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts
         return match ($this) {
             self::SELLER_IDENTITY => ZugferdTextSubjectCodeQualifiers::UNTDID_4451_REG,
             self::VAT_DUE_ON_INVOICE => ZugferdTextSubjectCodeQualifiers::UNTDID_4451_REG,

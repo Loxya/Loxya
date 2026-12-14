@@ -14,67 +14,43 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class InvoicePeriod implements XmlSerializable, XmlDeserializable
 {
-    private $startDate;
+    private ?\DateTime $startDate = null;
 
-    private $endDate;
+    private ?\DateTime $endDate = null;
 
-    private $descriptionCode;
+    private ?int $descriptionCode = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return DateTime
-     */
     public function getStartDate(): ?DateTime
     {
         return $this->startDate;
     }
 
-    /**
-     * @param DateTime $startDate
-     *
-     * @return static
-     */
-    public function setStartDate(?DateTime $startDate)
+    public function setStartDate(?DateTime $startDate): static
     {
         $this->startDate = $startDate;
         return $this;
     }
 
-    /**
-     * @return DateTime
-     */
     public function getEndDate(): ?DateTime
     {
         return $this->endDate;
     }
 
-    /**
-     * @param DateTime $endDate
-     *
-     * @return static
-     */
-    public function setEndDate(?DateTime $endDate)
+    public function setEndDate(?DateTime $endDate): static
     {
         $this->endDate = $endDate;
         return $this;
     }
 
-    /**
-     * @return int
-     */
     public function getDescriptionCode(): ?int
     {
         return $this->descriptionCode;
     }
 
-    /**
-     * @param int $descriptionCode
-     *
-     * @return static
-     */
-    public function setDescriptionCode(?int $descriptionCode)
+    public function setDescriptionCode(?int $descriptionCode): static
     {
         $this->descriptionCode = $descriptionCode;
         return $this;
@@ -84,10 +60,8 @@ class InvoicePeriod implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->descriptionCode === null && ($this->startDate === null && $this->endDate === null)) {
             throw new InvalidArgumentException('Missing startDate or endDate or descriptionCode');
@@ -96,10 +70,6 @@ class InvoicePeriod implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -124,12 +94,8 @@ class InvoicePeriod implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

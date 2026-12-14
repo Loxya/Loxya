@@ -24,7 +24,7 @@ final class AddReferenceToReservations extends AbstractMigration
         foreach (array_column($reservationsData, 'id') as $reservationId) {
             $qb = $this->getUpdateBuilder();
             $qb
-                ->update(sprintf('%sreservations', $prefix))
+                ->update($prefix . 'reservations')
                 ->set('reference', Str::shortid())
                 ->where(['id' => $reservationId])
                 ->execute();

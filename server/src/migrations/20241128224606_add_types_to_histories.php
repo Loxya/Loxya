@@ -80,7 +80,7 @@ final class AddTypesToHistories extends AbstractMigration
         $this->execute(sprintf(
             "DELETE FROM `%sreservation_history` WHERE `type` IN ('%s')",
             $prefix,
-            join("','", $typesToRemove),
+            implode("','", $typesToRemove),
         ));
 
         $reservationHistoryEntries = $this->table('reservation_history', ['signed' => true]);
@@ -111,7 +111,7 @@ final class AddTypesToHistories extends AbstractMigration
         $this->execute(sprintf(
             "DELETE FROM `%sevent_history` WHERE `type` IN ('%s')",
             $prefix,
-            join("','", $typesToRemove),
+            implode("','", $typesToRemove),
         ));
 
         $eventHistoryEntries = $this->table('event_history', ['signed' => true]);

@@ -40,7 +40,16 @@ final class CalendarController extends BaseController
     {
         $uuid = $request->getAttribute('uuid');
         $settings = Setting::getWithKey('calendar.public');
-        if (!$settings['enabled'] || !$uuid || $uuid !== $settings['uuid']) {
+        if (!$settings['enabled']) {
+            throw new HttpNotFoundException($request);
+        }
+
+        $isUuidValid = (
+            is_string($uuid) &&
+            is_string($settings['uuid']) &&
+            hash_equals($settings['uuid'], $uuid)
+        );
+        if (!$isUuidValid) {
             throw new HttpNotFoundException($request);
         }
 
@@ -96,18 +105,18 @@ final class CalendarController extends BaseController
                                     ->orWhere('operation_end_date', '>', $minDate)
                                     ->orWhere('mobilization_end_date', '>', $minDate);
                             })
-                            ->orderBy('mobilization_start_date', 'asc')
-                            ->orderBy('operation_start_date', 'asc');
+                            ->orderBy('mobilization_start_date', \SortDirection::Ascending)
+                            ->orderBy('operation_start_date', \SortDirection::Ascending);
 
                     case PublicCalendarPeriodDisplay::OPERATION->value:
                         return $query
                             ->where('operation_end_date', '>', $minDate)
-                            ->orderBy('operation_start_date', 'asc');
+                            ->orderBy('operation_start_date', \SortDirection::Ascending);
 
                     case PublicCalendarPeriodDisplay::MOBILIZATION->value:
                         return $query
                             ->where('mobilization_end_date', '>', $minDate)
-                            ->orderBy('mobilization_start_date', 'asc');
+                            ->orderBy('mobilization_start_date', \SortDirection::Ascending);
 
                     default:
                         throw new \LogicException(sprintf(
@@ -192,6 +201,7 @@ final class CalendarController extends BaseController
         // @see https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxcical/1fc7b244-ecd1-4d28-ac0c-2bb4df855a1f
         $calendar->setPublishedTTL(new \DateInterval('PT5M'));
 
+        /** @var Response $response */
         return $response
             ->withStatus(StatusCode::STATUS_OK)
             ->withFile(

@@ -11,153 +11,97 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class LegalMonetaryTotal implements XmlSerializable, XmlDeserializable
 {
-    private $lineExtensionAmount = 0;
+    private float $lineExtensionAmount = 0.0;
 
-    private $taxExclusiveAmount = 0;
+    private float $taxExclusiveAmount = 0.0;
 
-    private $taxInclusiveAmount = 0;
+    private float $taxInclusiveAmount = 0.0;
 
-    private $allowanceTotalAmount;
+    private ?float $allowanceTotalAmount = null;
 
-    private $chargeTotalAmount;
+    private ?float $chargeTotalAmount = null;
 
-    private $prepaidAmount;
+    private ?float $prepaidAmount = null;
 
-    private $payableAmount = 0;
+    private float $payableAmount = 0.0;
 
-    private $payableRoundingAmount;
+    private ?float $payableRoundingAmount = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return float
-     */
-    public function getLineExtensionAmount(): ?float
+    public function getLineExtensionAmount(): float
     {
         return $this->lineExtensionAmount;
     }
 
-    /**
-     * @param float $lineExtensionAmount
-     *
-     * @return static
-     */
-    public function setLineExtensionAmount(?float $lineExtensionAmount)
+    public function setLineExtensionAmount(float $lineExtensionAmount): static
     {
         $this->lineExtensionAmount = $lineExtensionAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
-    public function getTaxExclusiveAmount(): ?float
+    public function getTaxExclusiveAmount(): float
     {
         return $this->taxExclusiveAmount;
     }
 
-    /**
-     * @param float $taxExclusiveAmount
-     *
-     * @return static
-     */
-    public function setTaxExclusiveAmount(?float $taxExclusiveAmount)
+    public function setTaxExclusiveAmount(float $taxExclusiveAmount): static
     {
         $this->taxExclusiveAmount = $taxExclusiveAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
-    public function getTaxInclusiveAmount(): ?float
+    public function getTaxInclusiveAmount(): float
     {
         return $this->taxInclusiveAmount;
     }
 
-    /**
-     * @param float $taxInclusiveAmount
-     *
-     * @return static
-     */
-    public function setTaxInclusiveAmount(?float $taxInclusiveAmount)
+    public function setTaxInclusiveAmount(float $taxInclusiveAmount): static
     {
         $this->taxInclusiveAmount = $taxInclusiveAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getAllowanceTotalAmount(): ?float
     {
         return $this->allowanceTotalAmount;
     }
 
-    /**
-     * @param float $allowanceTotalAmount
-     *
-     * @return static
-     */
-    public function setAllowanceTotalAmount(?float $allowanceTotalAmount)
+    public function setAllowanceTotalAmount(?float $allowanceTotalAmount): static
     {
         $this->allowanceTotalAmount = $allowanceTotalAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
     public function getChargeTotalAmount(): ?float
     {
         return $this->chargeTotalAmount;
     }
 
-    /**
-     * @param float $chargeTotalAmount
-     *
-     * @return static
-     */
-    public function setChargeTotalAmount(?float $chargeTotalAmount)
+    public function setChargeTotalAmount(?float $chargeTotalAmount): static
     {
         $this->chargeTotalAmount = $chargeTotalAmount;
         return $this;
     }
 
-    /**
-     * @return ?float
-     */
     public function getPrepaidAmount(): ?float
     {
         return $this->prepaidAmount;
     }
 
-    /**
-     * @param ?float $prepaidAmount
-     *
-     * @return static
-     */
-    public function setPrepaidAmount(?float $prepaidAmount)
+    public function setPrepaidAmount(?float $prepaidAmount): static
     {
         $this->prepaidAmount = $prepaidAmount;
         return $this;
     }
 
-    /**
-     * @return float
-     */
-    public function getPayableAmount(): ?float
+    public function getPayableAmount(): float
     {
         return $this->payableAmount;
     }
 
-    /**
-     * @param float $payableAmount
-     *
-     * @return static
-     */
-    public function setPayableAmount(?float $payableAmount)
+    public function setPayableAmount(float $payableAmount): static
     {
         $this->payableAmount = $payableAmount;
         return $this;
@@ -168,12 +112,7 @@ class LegalMonetaryTotal implements XmlSerializable, XmlDeserializable
         return $this->payableRoundingAmount;
     }
 
-    /**
-     * @param float|null $payableRoundingAmount
-     *
-     * @return LegalMonetaryTotal
-     */
-    public function setPayableRoundingAmount(?float $payableRoundingAmount): LegalMonetaryTotal
+    public function setPayableRoundingAmount(?float $payableRoundingAmount): static
     {
         $this->payableRoundingAmount = $payableRoundingAmount;
         return $this;
@@ -181,10 +120,6 @@ class LegalMonetaryTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -276,12 +211,8 @@ class LegalMonetaryTotal implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

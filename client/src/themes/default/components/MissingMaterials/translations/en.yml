@@ -9,4 +9,4 @@ help:
         The equipment listed below is unavailable because it is used elsewhere, the
         number needed is too high, or there are some out of order.
 
-missing--count: "Need {quantity}, missing\u00A0{missing}"
+missing-count: "Need {quantity}, missing\u00A0{missing}"

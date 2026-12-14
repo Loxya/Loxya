@@ -1,6 +1,7 @@
 import './index.scss';
 import apiEvents from '@/stores/api/events';
 import apiRoles from '@/stores/api/roles';
+import { Group } from '@/stores/api/groups';
 import stringCompare from '@/utils/stringCompare';
 import formatOptions from '@/utils/formatOptions';
 import { confirm } from '@/utils/alert';
@@ -27,7 +28,7 @@ type Props = {
     /** L'événement en cours d'édition. */
     event: EventDetails,
 
-    /** L'assignation à éditer. */
+    /** L'assignation à modifier. */
     assignment: EventTechnician,
 
     /**
@@ -93,6 +94,14 @@ const EventEditStepTechniciansAssignmentEdition = defineComponent({
         };
     },
     computed: {
+        canCreateRole(): boolean {
+            return this.$store.getters['auth/is']([
+                Group.ADMINISTRATION,
+                Group.SUPERVISION,
+                Group.OPERATION,
+            ]);
+        },
+
         allRoles(): Role[] {
             return this.$store.state.roles.list ?? [];
         },
@@ -258,7 +267,7 @@ const EventEditStepTechniciansAssignmentEdition = defineComponent({
             const isConfirmed = await confirm({
                 type: 'danger',
                 text: __('technician-item.confirm-permanently-delete'),
-                confirmButtonText: __('global.yes-permanently-delete'),
+                action: __('global.yes-permanently-delete'),
             });
             if (!isConfirmed) {
                 this.isDeleting = false;
@@ -290,6 +299,7 @@ const EventEditStepTechniciansAssignmentEdition = defineComponent({
             name,
             data,
             rolesOptions,
+            canCreateRole,
             isSaving,
             isDeleting,
             validationErrors,
@@ -330,7 +340,7 @@ const EventEditStepTechniciansAssignmentEdition = defineComponent({
                             label={`${__('global.position-held')} (${__('global.optional')})`}
                             error={validationErrors?.role_id}
                             onCreate={handleCreateRole}
-                            canCreate
+                            canCreate={canCreateRole}
                         />
                     </form>
                 </div>

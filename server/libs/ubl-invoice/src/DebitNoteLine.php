@@ -9,22 +9,14 @@ use function Sabre\Xml\Deserializer\mixedContent;
 
 class DebitNoteLine extends InvoiceLine
 {
-    public $xmlTagName = 'DebitNoteLine';
+    public string $xmlTagName = 'DebitNoteLine';
 
-    /**
-     * @return float
-     */
     public function getDebitedQuantity(): ?float
     {
         return $this->invoicedQuantity;
     }
 
-    /**
-     * @param ?float $debitedQuantity
-     *
-     * @return static
-     */
-    public function setDebitedQuantity(?float $debitedQuantity)
+    public function setDebitedQuantity(?float $debitedQuantity): static
     {
         $this->invoicedQuantity = $debitedQuantity;
         return $this;
@@ -32,12 +24,9 @@ class DebitNoteLine extends InvoiceLine
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    #[\Override]
+    public static function xmlDeserialize(Reader $reader): static
     {
         $mixedContent = mixedContent($reader);
         $collection = new ArrayCollection($mixedContent);

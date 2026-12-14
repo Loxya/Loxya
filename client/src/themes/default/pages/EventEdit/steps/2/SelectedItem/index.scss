@@ -1,0 +1,129 @@
+@use '~@/themes/default/style/globals';
+
+.EventEditStepBeneficiariesSelectedItem {
+    position: relative;
+    display: flex;
+    padding: 20px 22px;
+    border-radius: 12px;
+    background-color: globals.$bg-color-list-item-emphasis;
+    user-select: none;
+    gap: 12px;
+
+    &__drag-handle {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 5px 0 15px;
+        color: globals.$text-muted-color;
+        cursor: grab;
+
+        &:active {
+            cursor: grabbing;
+        }
+    }
+
+    &__body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-self: safe center;
+        min-width: 0;
+        gap: 10px;
+    }
+
+    //
+    // - Content
+    //
+
+    &__heading {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+
+        &__data {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        &__badge {
+            align-self: flex-start;
+            margin-left: auto;
+        }
+    }
+
+    &__identity {
+        &__name {
+            color: globals.$text-base-color;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: -0.012em;
+        }
+    }
+
+    &__company {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        color: globals.$text-base-color;
+        font-size: 0.90625rem;
+        font-weight: 500;
+        gap: globals.$spacing-small;
+
+        &__icon {
+            flex: 0 0 auto;
+            color: globals.$text-light-color;
+            font-size: 0.875rem;
+        }
+
+        &__name {
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+    }
+
+    &__meta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding-right: 50px;
+        gap: 16px;
+
+        &__item {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 5px;
+
+            &__label {
+                color: globals.$text-light-color;
+                font-family: monospace;
+                font-size: 0.625rem;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+            }
+
+            &__value {
+                color: globals.$text-base-color;
+                font-size: 1rem;
+                line-height: 1.45;
+                white-space: pre-line;
+
+                &__link {
+                    color: globals.$text-base-color;
+                }
+            }
+        }
+    }
+
+    //
+    // - State : Draggable.
+    //
+
+    &--draggable {
+        padding-left: 5px;
+    }
+}

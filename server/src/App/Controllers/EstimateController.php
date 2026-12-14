@@ -3,20 +3,21 @@ declare(strict_types=1);
 
 namespace Loxya\Controllers;
 
-use Brick\Math\BigDecimal as Decimal;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
 use Illuminate\Database\Eloquent\Builder;
 use Loxya\Config\Config;
 use Loxya\Config\Enums\BillingMode;
-use Loxya\Errors\Exception\HttpConflictException;
 use Loxya\Errors\Exception\HttpUnprocessableEntityException;
 use Loxya\Http\Request;
 use Loxya\Models\Beneficiary;
+use Loxya\Models\Enums\EstimateResync;
 use Loxya\Models\Enums\EstimateStatus;
 use Loxya\Models\Estimate;
+use Loxya\Models\Event;
 use Loxya\Models\Invoice;
 use Loxya\Services\Auth;
 use Loxya\Support\Arr;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\ValidationsException;
 use Loxya\Support\Validation\Validator as V;
 use Psr\Http\Message\ResponseInterface;
@@ -71,7 +72,7 @@ final class EstimateController extends BaseController
                 $subQuery->where('total_without_taxes', $amount['operator'], $amount['value'])
             ))
             ->when($orderBy !== null, static fn (Builder $subQuery) => (
-                $subQuery->customOrderBy($orderBy['column'], $orderBy['direction'])
+                $subQuery->orderBy($orderBy['column'], $orderBy['direction'])
             ));
 
         $results = $this->paginate($request, $query, $limit);
@@ -166,7 +167,7 @@ final class EstimateController extends BaseController
             ? Beneficiary::find((int) $buyerId)
             : null;
 
-        if ($buyer === null) {
+        if ($buyer === null || !$buyer->is_estimable) {
             throw new ValidationsException(['buyer_id' => __('invalid-field')]);
         }
 
@@ -178,6 +179,108 @@ final class EstimateController extends BaseController
 
         $payload = $estimate->serialize(Estimate::SERIALIZE_DETAILS);
         return $response->withJson($payload, StatusCode::STATUS_CREATED);
+    }
+
+    public function update(Request $request, Response $response): ResponseInterface
+    {
+        if (Config::get('billingMode') === BillingMode::NONE) {
+            throw new HttpNotFoundException($request);
+        }
+
+        $resync = $request->getEnumQueryParam('resync', EstimateResync::class, EstimateResync::NONE);
+
+        $id = $request->getIntegerAttribute('id');
+        $estimate = Estimate::findOrFail($id);
+
+        if (!$estimate->is_draft) {
+            throw new HttpUnprocessableEntityException($request, (
+                "Only draft estimates can be edited."
+            ));
+        }
+
+        if (!$estimate->is_editable) {
+            throw new HttpUnprocessableEntityException($request, (
+                "The estimate can no longer be edited."
+            ));
+        }
+
+        $postData = (array) $request->getParsedBody();
+        if (empty($postData)) {
+            throw new HttpBadRequestException($request, "No data was provided.");
+        }
+
+        // - L'acheteur n'est modifiable que pour un devis sans booking lié.
+        $buyer = null;
+        $shouldResync = $resync !== EstimateResync::NONE;
+        if ($estimate->is_standalone) {
+            $buyerId = Arr::pull($postData, 'buyer_id');
+            if ($buyerId === null) {
+                throw new ValidationsException(['buyer_id' => __('mandatory-field')]);
+            }
+
+            $buyer = is_int($buyerId) || ctype_digit((string) $buyerId)
+                ? Beneficiary::withTrashed()->find((int) $buyerId)
+                : null;
+
+            $isBuyerUsable = $buyer !== null && (
+                $buyer->id === $estimate->buyer_id ||
+                (!$buyer->trashed() && $buyer->is_estimable)
+            );
+            if (!$isBuyerUsable) {
+                throw new ValidationsException(['buyer_id' => __('invalid-field')]);
+            }
+
+            if ($shouldResync && ($buyer->trashed() || !$buyer->is_estimable)) {
+                throw new HttpUnprocessableEntityException($request, (
+                    "The estimate cannot be resynchronized: its buyer has been deleted or is incomplete."
+                ));
+            }
+        } elseif ($shouldResync) {
+            $booking = $estimate->booking;
+            if ($booking === null || ($booking instanceof Event && $booking->trashed())) {
+                throw new HttpUnprocessableEntityException($request, (
+                    "The estimate cannot be resynchronized: its booking no longer exists."
+                ));
+            }
+            if (!$booking->is_billable) {
+                throw new HttpUnprocessableEntityException($request, (
+                    "The estimate cannot be resynchronized: its booking is no longer billable."
+                ));
+            }
+
+            $bookingBuyer = $booking instanceof Event
+                ? $booking->mainBeneficiary
+                : $booking->borrower;
+
+            // - L'emprunteur d'une réservation peut avoir été supprimé depuis.
+            $isBookingBuyerUsable = (
+                $bookingBuyer !== null &&
+                !$bookingBuyer->trashed() &&
+                $bookingBuyer->is_estimable
+            );
+            if (!$isBookingBuyerUsable) {
+                throw new HttpUnprocessableEntityException($request, (
+                    "The estimate cannot be resynchronized: the beneficiary " .
+                    "of its booking is missing or incomplete."
+                ));
+            }
+
+            // - Les lignes additionnelles du devis sont aussi reportées dans le booking.
+            if ($resync === EstimateResync::FULL && !$booking->is_editable) {
+                throw new HttpUnprocessableEntityException($request, (
+                    "The estimate cannot be fully resynchronized: its booking is no longer editable."
+                ));
+            }
+        }
+
+        try {
+            $estimate = $estimate->edit($postData, $buyer, $resync);
+        } catch (\InvalidArgumentException) {
+            throw new HttpBadRequestException($request);
+        }
+
+        $data = $estimate->serialize(Estimate::SERIALIZE_DETAILS);
+        return $response->withJson($data, StatusCode::STATUS_OK);
     }
 
     public function createInvoice(Request $request, Response $response): ResponseInterface
@@ -226,10 +329,12 @@ final class EstimateController extends BaseController
     public function delete(Request $request, Response $response): ResponseInterface
     {
         $id = $request->getIntegerAttribute('id');
-
         $estimate = Estimate::withTrashed()->findOrFail($id);
+
         if ($estimate->is_used) {
-            throw new HttpConflictException($request, "The estimate cannot be deleted because it is in use.");
+            throw new HttpUnprocessableEntityException($request, (
+                "The estimate cannot be deleted because it is in use."
+            ));
         }
 
         // - Note: Les brouillons sont supprimés définitivement directement.

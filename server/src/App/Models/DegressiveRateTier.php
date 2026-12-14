@@ -4,12 +4,13 @@ declare(strict_types=1);
 namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
-use Brick\Math\BigDecimal as Decimal;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Contracts\Serializable;
 use Loxya\Models\Casts\AsDecimal;
 use Loxya\Models\Traits\Serializer;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Validator as V;
 
 /**
@@ -23,22 +24,20 @@ use Loxya\Support\Validation\Validator as V;
  * @property bool $is_rate
  * @property Decimal $value
  */
+#[Table('degressive_rate_tiers', timestamps: false)]
 final class DegressiveRateTier extends BaseModel implements Serializable
 {
     use Serializer;
-
-    protected $table = 'degressive_rate_tiers';
-    public $timestamps = false;
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'degressive_rate_id' => V::custom([$this, 'checkDegressiveRateId']),
-            'from_day' => V::custom([$this, 'checkFromDay']),
+            'degressive_rate_id' => V::custom($this->checkDegressiveRateId(...)),
+            'from_day' => V::custom($this->checkFromDay(...)),
             'is_rate' => V::boolType(),
-            'value' => V::custom([$this, 'checkValue']),
+            'value' => V::custom($this->checkValue(...)),
         ];
     }
 
@@ -48,7 +47,7 @@ final class DegressiveRateTier extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkDegressiveRateId(mixed $value)
+    protected function checkDegressiveRateId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -60,7 +59,7 @@ final class DegressiveRateTier extends BaseModel implements Serializable
         return DegressiveRate::includes($value);
     }
 
-    public function checkFromDay(mixed $value)
+    protected function checkFromDay(mixed $value): mixed
     {
         V::intVal()->min(1)->check($value);
 
@@ -80,7 +79,7 @@ final class DegressiveRateTier extends BaseModel implements Serializable
         return !$alreadyExists ?: 'degressive-rate-day-already-exists';
     }
 
-    public function checkValue(mixed $value)
+    protected function checkValue(mixed $value): mixed
     {
         V::floatVal()->check($value);
         $value = Decimal::of($value);
@@ -109,6 +108,7 @@ final class DegressiveRateTier extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<DegressiveRate, $this> */
     public function degressiveRate(): BelongsTo
     {
         return $this->belongsTo(DegressiveRate::class);

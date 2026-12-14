@@ -28,5 +28,37 @@
         "tax_exemption_code": "VATEX-EU-79-C",
         "tax_id": null,
         "taxes": null
+    },
+    {
+        "id": 3,
+        "uuid": "d1e2f3a4-4c5b-4d6e-8f7a-9b0c1d2e3f4a",
+        "event_id": 9,
+        "is_service": true,
+        "description": "Prestation de sonorisation",
+        "unit_price": "1000.00",
+        "discount_rate": "0.0000",
+        "quantity": 1,
+        "tax_regime": "S",
+        "tax_exemption_code": null,
+        "tax_id": 1,
+        "taxes": [
+            { "value": "20.000" }
+        ]
+    },
+    {
+        "id": 4,
+        "uuid": "e2f3a4b5-5d6c-4e7f-9a8b-0c1d2e3f4a5b",
+        "event_id": 9,
+        "is_service": true,
+        "description": "Geste commercial",
+        "unit_price": "-200.00",
+        "discount_rate": "0.0000",
+        "quantity": 1,
+        "tax_regime": "S",
+        "tax_exemption_code": null,
+        "tax_id": 1,
+        "taxes": [
+            { "value": "20.000" }
+        ]
     }
 ]

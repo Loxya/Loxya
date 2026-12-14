@@ -1,11 +1,11 @@
 # check=skip=SecretsUsedInArgOrEnv
 
 # - Doit correspondre à la version du `.nvmrc`
-ARG NODE_VERSION=22.19.0
+ARG NODE_VERSION=24.16.0
 
 ARG WEASYPRINT_VERSION=69.0
 
-FROM php:8.3-fpm-alpine AS app-base
+FROM php:8.5-fpm-alpine AS app-base
 WORKDIR /
 
 # - Métadonnées.
@@ -23,18 +23,29 @@ ENV LOXYA_CONTAINERIZED=true
 # - Persistent / Runtime dependencies
 RUN set -eux; \
     apk add --no-cache \
-        autoconf \
-        gcc \
         curl \
         nginx \
         supervisor \
         tzdata \
         unzip \
-        dcron \
-        logrotate \
         fontconfig \
         ttf-dejavu \
         jq;
+
+# - Supercronic
+ARG TARGETARCH
+ARG SUPERCRONIC_VERSION=0.2.46
+RUN set -eux; \
+    case "${TARGETARCH}" in \
+        amd64) _arch='amd64'; _sha1='5bcefed628e32adc08e32634db2d10e9230dbca0' ;; \
+        arm64) _arch='arm64'; _sha1='639ab81a72771990790df7ee87d9acfe88e5fa83' ;; \
+        *) echo "Unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    _bin="supercronic-linux-${_arch}"; \
+    curl -fsSLO "https://github.com/aptible/supercronic/releases/download/v${SUPERCRONIC_VERSION}/${_bin}"; \
+    echo "${_sha1}  ${_bin}" | sha1sum -c -; \
+    chmod +x "${_bin}"; \
+    mv "${_bin}" /usr/local/bin/supercronic;
 
 # - WeasyPrint
 ARG WEASYPRINT_VERSION
@@ -73,11 +84,11 @@ RUN set -eux; \
     chown -R loxya:loxya /home/loxya; \
     chown -R loxya:loxya /run;
 
-# - Rotation des logs
-COPY ./config/logrotate /etc/logrotate.d/loxya
+# - Logging
+COPY --chmod=0755 ./config/logged /usr/local/bin/logged
 
 # - PHP Extension Installer
-COPY --from=mlocati/php-extension-installer:2.9.20 /usr/bin/install-php-extensions /usr/local/bin/
+COPY --from=mlocati/php-extension-installer:2.11.1 /usr/bin/install-php-extensions /usr/local/bin/
 
 # - PHP extensions
 RUN install-php-extensions \
@@ -137,10 +148,13 @@ COPY ./config/supervisord.conf /etc/supervisord.conf
 RUN set -eux; \
     mkdir -p \
         /opt/loxya \
-        /var/loxya/logs; \
+        /var/loxya/logs \
+        /etc/crontabs; \
+    touch /etc/crontabs/loxya; \
     chown -R loxya:loxya \
         /opt/loxya \
-        /var/loxya; \
+        /var/loxya \
+        /etc/crontabs; \
     chmod -R 2770 \
         /opt/loxya \
         /var/loxya;
@@ -151,14 +165,21 @@ EXPOSE 80
 ENV PYTHONWARNINGS="ignore"
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]
 
-HEALTHCHECK --timeout=10s CMD curl --silent --fail http://127.0.0.1/php-ping || exit 1
+HEALTHCHECK --start-period=15s --timeout=10s CMD curl --silent --fail http://127.0.0.1/php-ping || exit 1
 
 FROM node:${NODE_VERSION}-alpine AS node
 
 FROM app-base AS app-dev
 
+RUN set -eux; \
+    apk add --no-cache \
+        git \
+        libstdc++;
+
+# - Git configuration
+COPY ./config/gitconfig /etc/gitconfig
+
 # - Node
-COPY --from=node /usr/lib /usr/lib
 COPY --from=node /usr/local/share /usr/local/share
 COPY --from=node /usr/local/lib /usr/local/lib
 COPY --from=node /usr/local/include /usr/local/include
@@ -166,20 +187,24 @@ COPY --from=node /usr/local/bin /usr/local/bin
 COPY --from=node /opt /opt
 
 RUN set -eux; \
-    apk add --no-cache git; \
-    npm install -g prettier@3.8.1;
-
-# - Git configuration
-COPY ./config/gitconfig /etc/gitconfig
+    npm install -g prettier@3.8.3;
 
 # - Nginx dev. configuration
 COPY ./config/vhosts/default.dev.conf /etc/nginx/vhosts/default.conf
 
+# - Seuls les échecs des tâches CRON sont journalisés en développement.
+RUN sed -i 's|/usr/local/bin/supercronic |/usr/local/bin/supercronic -quiet -no-reap |' /etc/supervisord.conf
+
 # - Composer
-COPY --from=composer:2.9.2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.10.0 /usr/bin/composer /usr/bin/composer
 
 # - Working dir
 WORKDIR /opt/loxya
+
+COPY --chmod=0750 ./entrypoint.dev.sh /entrypoint.sh
+ENTRYPOINT ["/entrypoint.sh"]
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisord.conf"]
 
 FROM app-base AS app-release
 
@@ -202,6 +227,9 @@ RUN set -eux; \
         /etc/loxya \
         /tmp/loxya \
         /var/loxya;
+
+# - Le code étant figé dans l'image, OPcache n'a pas à revérifier les fichiers PHP.
+RUN echo 'opcache.validate_timestamps = 0' >> ${PHP_INI_DIR}/conf.d/custom.ini
 
 # - Copie des sources
 COPY --chown=loxya:loxya --from=source . /opt/loxya

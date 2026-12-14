@@ -19,6 +19,7 @@ final class NoneOf extends AbstractComposite
     /**
      * {@inheritDoc}
      */
+    #[\Override]
     public function assert($input): void
     {
         $exceptions = $this->getAllThrownExceptions($input);

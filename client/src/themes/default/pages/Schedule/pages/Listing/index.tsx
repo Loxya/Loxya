@@ -35,7 +35,7 @@ import {
     convertFiltersToRouteQuery,
 } from './_utils';
 
-// - Modals
+// - Modales
 import EventDetails from '@/themes/default/modals/EventDetails';
 
 import type Period from '@/utils/period';
@@ -150,6 +150,7 @@ const ScheduleListing = defineComponent({
                 Group.ADMINISTRATION,
                 Group.SUPERVISION,
                 Group.OPERATION,
+                Group.SCHEDULING,
             ]);
         },
 

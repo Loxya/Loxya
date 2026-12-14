@@ -71,11 +71,8 @@ final class Cnpj extends AbstractRule
      */
     private function getDigits(string $input): array
     {
-        return array_map(
-            'intval',
-            str_split(
-                (string) preg_replace('/\D/', '', $input),
-            ),
-        );
+        return array_map(intval(...), str_split(
+            (string) preg_replace('/\D/', '', $input),
+        ));
     }
 }

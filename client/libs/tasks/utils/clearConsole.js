@@ -1,8 +1,8 @@
 const clearConsole = () => {
     process.stdout.write(
         process.platform === 'win32'
-            ? '\x1B[2J\x1B[0f'
-            : '\x1B[2J\x1B[3J\x1B[H',
+            ? '\u{1B}[2J\u{1B}[0f'
+            : '\u{1B}[2J\u{1B}[3J\u{1B}[H',
     );
 };
 

@@ -12,6 +12,10 @@ final class PropertyCategoryTest extends TestCase
 {
     public function testAttachCategoriesToProperty(): void
     {
+        //
+        // - Tests avec une caractéristique liée au matériel
+        //
+
         $property = Property::findOrFail(2);
 
         // Pour la caractéristique #2 ("Couleur", qui n'avait pas de limite),
@@ -27,6 +31,10 @@ final class PropertyCategoryTest extends TestCase
 
     public function testDetachCategoriesFromProperty(): void
     {
+        //
+        // - Tests avec une caractéristique liée au matériel
+        //
+
         $property = Property::findOrFail(3);
 
         // On enlève la limite de catégorie #1 ("Son") à la caractéristique #3 ("Puissance"),

@@ -15,12 +15,15 @@ use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberUtil;
 use Loxya\Config\Config;
 use Loxya\Models\Enums\LegalEntityType;
+use Loxya\Models\Estimate;
 use Loxya\Models\Invoice;
+use Loxya\Models\InvoicePayment;
 use Loxya\Services\I18n;
 use Loxya\Support\Addressing\AddressField;
 use Loxya\Support\Addressing\AdministrativeAreaType;
 use Loxya\Support\Addressing\LocalityType;
 use Loxya\Support\Addressing\PostalCodeType;
+use Loxya\Support\Data\AssociationIdentifierScheme;
 use Loxya\Support\Data\CountryMetadata\CountryMetadataInterface;
 use Loxya\Support\Data\ElectronicInvoiceFormat;
 use Loxya\Support\Data\IdentifierScheme;
@@ -29,19 +32,21 @@ use Loxya\Support\Data\LegalType\LegalTypeInterface;
 use Loxya\Support\Invoicing\BusinessProcessType\BusinessProcessTypeInterface;
 use Loxya\Support\Invoicing\BuyerInterface;
 use Loxya\Support\Invoicing\LegalMention;
+use Loxya\Support\Invoicing\ReportingChannel;
 use Loxya\Support\Invoicing\StrictTaxRegime;
 use Loxya\Support\Invoicing\TaxRegime;
 use Loxya\Support\Invoicing\UblSpecification;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeEu;
 use Loxya\Support\Invoicing\VatExemptionCode\VatExemptionCodeInterface;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Validator as V;
 use Punic\Currency;
 use Punic\Territory;
 
-/** Données liées à un pays. */
+/** Un pays. */
 final class Country implements \JsonSerializable
 {
-    private string $code;
+    private readonly string $code;
 
     /** @var class-string<CountryMetadataInterface> */
     private string|null $metadataClass;
@@ -80,7 +85,7 @@ final class Country implements \JsonSerializable
      */
     public function getName(?string $locale = null): string
     {
-        $locale ??= container('i18n')->getLocale();
+        $locale ??= container(I18n::class)->getLocale();
         $normalizedLocale = \Locale::canonicalize($locale) ?: $locale;
 
         $name = Territory::getName($this->code, $normalizedLocale);
@@ -302,7 +307,7 @@ final class Country implements \JsonSerializable
             return V::notEmpty()->validate($value);
         }
 
-        return preg_match($metadataClass::getActivityCodePattern(), $value) > 0;
+        return $metadataClass::isValidActivityCode($value);
     }
 
     /**
@@ -349,6 +354,22 @@ final class Country implements \JsonSerializable
     }
 
     /**
+     * Retourne l'identifiant sous lequel est désigné un acheteur étranger.
+     *
+     * @param BuyerInterface $buyer L'acheteur à identifier.
+     *
+     * @return array{scheme: string, value: string}|null L'identifiant, ou `null` à
+     *                                                   défaut d'en avoir un.
+     */
+    public function inferForeignBuyerIdentifier(BuyerInterface $buyer): array|null
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::inferForeignBuyerIdentifier($buyer)
+            : null;
+    }
+
+    /**
      * Permet de vérifier qu'une valeur est un numéro de T.V.A. valide pour le pays.
      *
      * @param string $value La valeur à vérifier.
@@ -359,7 +380,7 @@ final class Country implements \JsonSerializable
     {
         $metadataClass = $this->getMetadataClass();
         if ($metadataClass !== null) {
-            return preg_match($metadataClass::getVatNumberPattern(), $value) > 0;
+            return $metadataClass::isValidVatNumber($value);
         }
 
         // - Pour les pays membres de l'UE sans classe de métadonnées spécifique,
@@ -413,7 +434,7 @@ final class Country implements \JsonSerializable
 
     /**
      * Permet de vérifier qu'une valeur est un identifiant de
-     * routage e-facturation correct pour le pays.
+     * routage e-facturation valide pour le pays.
      *
      * @param string $value La valeur à vérifier.
      *
@@ -422,15 +443,14 @@ final class Country implements \JsonSerializable
     public function isValidInvoiceRoutingIdentifier(string $value): bool
     {
         $metadataClass = $this->getMetadataClass();
-        $pattern = $metadataClass !== null
-            ? $metadataClass::getInvoiceRoutingIdentifierPattern()
-            : null;
 
-        if ($pattern === null) {
+        // - Si on a pas de données, on part du principe
+        //   que c'est valide si non vide...
+        if ($metadataClass === null) {
             return V::notEmpty()->validate($value);
         }
 
-        return preg_match($pattern, $value) > 0;
+        return $metadataClass::isValidInvoiceRoutingIdentifier($value);
     }
 
     /**
@@ -483,9 +503,9 @@ final class Country implements \JsonSerializable
      *
      * @param string $value L'identifiant de routage dont on veut récupérer les méta-données.
      *
-     * @return array{ scheme: InvoiceRoutingIdentifierScheme, value: string }|null Les méta-données, ou `null` si l'identifiant est invalide.
+     * @return array{ scheme: InvoiceRoutingIdentifierScheme, value: string } Les méta-données.
      */
-    public function getInvoiceRoutingIdentifierMetadata(string $value): array|null
+    public function getInvoiceRoutingIdentifierMetadata(string $value): array
     {
         if (!$this->isValidInvoiceRoutingIdentifier($value)) {
             throw new \InvalidArgumentException("Invalid routing identifier.");
@@ -500,7 +520,7 @@ final class Country implements \JsonSerializable
 
     /**
      * Permet de vérifier qu'une valeur est un numéro de
-     * téléphone correct pour le pays.
+     * téléphone valide pour le pays.
      *
      * @param string $value  La valeur à vérifier.
      * @param bool   $strict Si `true`, le numéro devra impérativement être un numéro du
@@ -598,7 +618,7 @@ final class Country implements \JsonSerializable
     public function getLanguages(): array
     {
         return array_map(
-            static fn (string $locale) => \Locale::getPrimaryLanguage($locale),
+            \Locale::getPrimaryLanguage(...),
             $this->getLocales(),
         );
     }
@@ -643,11 +663,12 @@ final class Country implements \JsonSerializable
     /**
      * Retourne les fuseaux horaires du pays.
      *
-     * @return array La liste des identifiants IANA (e.g. `Europe/Paris`) supportés par le pays.
+     * @return string[] La liste des identifiants IANA (e.g. `Europe/Paris`) supportés par le pays.
      */
     public function getTimezones(): array
     {
-        return \DateTimeZone::listIdentifiers(\DateTimeZone::PER_COUNTRY, $this->code);
+        $identifiers = \DateTimeZone::listIdentifiers(\DateTimeZone::PER_COUNTRY, $this->code);
+        return $identifiers !== false ? $identifiers : [];
     }
 
     /**
@@ -721,7 +742,7 @@ final class Country implements \JsonSerializable
 
     /**
      * Permet de vérifier qu'une valeur est un identifiant
-     * de société correct pour le pays.
+     * de société valide pour le pays.
      *
      * @param string $value       La valeur à vérifier.
      * @param bool   $preciseOnly Si `true`, seul l'identifiant le plus précis est accepté
@@ -746,7 +767,7 @@ final class Country implements \JsonSerializable
         }
 
         return Arr::some($identifiers, static fn ($identifier) => (
-            preg_match($identifier['pattern'], $value) > 0
+            $identifier['isMatching']($value)
         ));
     }
 
@@ -773,6 +794,73 @@ final class Country implements \JsonSerializable
     public function normalizeCompanyIdentifier(string $value): string
     {
         $metadata = $this->getCompanyIdentifierMetadata($value);
+        return $metadata === null ? $value : $metadata['value'];
+    }
+
+    /**
+     * Le pays dispose-t-il d'un identifiant d'association (e.g. le RNA en France) ?
+     *
+     * @return bool `true` si le pays dispose d'un identifiant d'association, `false` sinon.
+     */
+    public function hasAssociationIdentifier(): bool
+    {
+        // - Sans données pour le pays, on part du principe qu'il existe
+        //   potentiellement un identifiant d'association.
+        $metadataClass = $this->getMetadataClass();
+        if ($metadataClass === null) {
+            return true;
+        }
+        return $metadataClass::getAssociationIdentifier() !== null;
+    }
+
+    /**
+     * Permet de vérifier qu'une valeur est un identifiant
+     * d'association valide pour le pays.
+     *
+     * @param string $value L'identifiant d'association à vérifier.
+     *
+     * @return bool `true` si la valeur est potentiellement valide, `false` sinon.
+     */
+    public function isValidAssociationIdentifier(string $value): bool
+    {
+        // - Si on a pas de données, on part du principe
+        //   que c'est valide si non vide...
+        $metadataClass = $this->getMetadataClass();
+        if ($metadataClass === null) {
+            return V::notEmpty()->validate($value);
+        }
+
+        $identifier = $metadataClass::getAssociationIdentifier();
+        if ($identifier === null) {
+            return false;
+        }
+
+        return $identifier['isMatching']($value);
+    }
+
+    /**
+     * Retourne le schema d'un identifiant d'association.
+     *
+     * @param string $value L'identifiant dont on veut récupérer le "schema".
+     *
+     * @return AssociationIdentifierScheme|null Le schema, ou `null` s'il n'a pas pu être récupéré.
+     */
+    public function getAssociationIdentifierScheme(string $value): AssociationIdentifierScheme|null
+    {
+        $metadata = $this->getAssociationIdentifierMetadata($value);
+        return $metadata !== null ? $metadata['scheme'] : null;
+    }
+
+    /**
+     * Normalise un identifiant d'association.
+     *
+     * @param string $value L'identifiant à normaliser.
+     *
+     * @return string L'identifiant, normalisé.
+     */
+    public function normalizeAssociationIdentifier(string $value): string
+    {
+        $metadata = $this->getAssociationIdentifierMetadata($value);
         return $metadata === null ? $value : $metadata['value'];
     }
 
@@ -881,15 +969,18 @@ final class Country implements \JsonSerializable
      *
      * @param ?bool $extended Dois-t'on retourner la liste étendue des taxes ?
      *
-     * @return ?list<float> Liste des taux de T.V.A. autorisés, ou `null`
-     *                      si on a pas l'information.
+     * @return ?list<Decimal> Liste des taux de T.V.A. autorisés, ou `null`
+     *                        si on a pas l'information.
      */
     public function getVatRates(?bool $extended = true): ?array
     {
         $metadataClass = $this->getMetadataClass();
-        return $metadataClass !== null
-            ? $metadataClass::getVatRates($extended)
-            : null;
+        if ($metadataClass === null) {
+            return null;
+        }
+
+        $rawVatRates = $metadataClass::getVatRates($extended);
+        return array_map(Decimal::of(...), $rawVatRates);
     }
 
     /**
@@ -963,8 +1054,7 @@ final class Country implements \JsonSerializable
     public function getInheritedCode(): string
     {
         return match ($this->code) {
-            'GP', 'MQ', 'GF', 'YT', 'RE',
-            'BL', 'MF', 'PM', 'WF', 'TF' => 'FR',
+            'GP', 'MQ', 'RE' => 'FR',
             default => $this->code,
         };
     }
@@ -1005,6 +1095,32 @@ final class Country implements \JsonSerializable
     }
 
     /**
+     * Le numéro de T.V.A. est-il requis pour un acheteur "société" dans le pays ?
+     *
+     * @param Country|string|null $buyerCountry Pays de l'acheteur.
+     *                                          Si non spécifié, le pays sera réputé être le pays courant.
+     *
+     * @return bool `true` si le numéro de T.V.A. est requis, `false` sinon.
+     */
+    public function requireBuyerVatNumber(Country|string|null $buyerCountry = null): bool
+    {
+        $buyerCountry = is_string($buyerCountry)
+            ? new Country($buyerCountry)
+            : $buyerCountry;
+
+        $metadataClass = $this->getMetadataClass();
+        if ($metadataClass !== null) {
+            return $metadataClass::requireBuyerVatNumber($buyerCountry);
+        }
+
+        // - Si l'acheteur est dans le pays courant, son immatriculation l'identifie
+        //   déjà. Hors de la zone T.V.A., il n'a pas de numéro à fournir. Entre les
+        //   deux, c'est son numéro de T.V.A. qui l'identifie.
+        $isCurrentCountry = $buyerCountry === null || $this->isSame($buyerCountry);
+        return !$isCurrentCountry && $this->isSameVatArea($buyerCountry);
+    }
+
+    /**
      * L'adresse est-elle requise pour un acheteur dans le pays ?
      *
      * @param bool $isCompany Est-ce que l'acheteur est une société ?
@@ -1020,13 +1136,17 @@ final class Country implements \JsonSerializable
     }
 
     /**
-     * Est-ce qu'une facture peut-être générée pour cet acheteur ?
+     * Est-ce qu'un devis peut être généré pour cet acheteur ?
+     *
+     * Un devis n'a pas à porter les identifiants de l'acheteur : seules ses
+     * coordonnées comptent, et les numéros éventuellement renseignés doivent
+     * être valides. Une facture, elle, les exige (cf. `isInvoiceable`).
      *
      * @param BuyerInterface $buyer L'acheteur concerné.
      *
-     * @return bool `true` si une facture peut-être générée, `false` sinon.
+     * @return bool `true` si un devis peut être généré, `false` sinon.
      */
-    public function isInvoiceable(BuyerInterface $buyer): bool
+    public function isEstimable(BuyerInterface $buyer): bool
     {
         $isCompany = $buyer->getBuyerType() === LegalEntityType::COMPANY;
         $buyerAddress = $buyer->getBuyerAddress();
@@ -1079,10 +1199,65 @@ final class Country implements \JsonSerializable
             return true;
         }
 
-        // - Si le numéro d'enregistrement (e.g. SIREN) est requis ou non vide
-        //   et qu'il est invalide, on ne peut pas facturer.
+        // - Si le numéro d'enregistrement (e.g. SIREN)
+        //   est spécifié, il doit être valide.
         $registrationId = $buyer->getBuyerRegistrationId();
-        $shouldCheckRegistrationId = $this->requireBuyerRegistrationId($buyerCountry) || $registrationId !== null;
+        if ($registrationId !== null) {
+            $isValidRegistrationId = V::create()
+                ->registrationId($buyerCountry)
+                ->validate($registrationId);
+
+            if (!$isValidRegistrationId) {
+                return false;
+            }
+        }
+
+        // - Si le numéro de T.V.A est spécifié, il doit être valide.
+        $vatNumber = $buyer->getBuyerVatNumber();
+        if ($vatNumber !== null) {
+            $isValidVatNumber = V::create()
+                ->vatNumber($buyerCountry)
+                ->validate($vatNumber);
+
+            if (!$isValidVatNumber) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Est-ce qu'une facture peut-être générée pour cet acheteur ?
+     *
+     * @param BuyerInterface $buyer L'acheteur concerné.
+     *
+     * @return bool `true` si une facture peut-être générée, `false` sinon.
+     */
+    public function isInvoiceable(BuyerInterface $buyer): bool
+    {
+        // - Une facture suppose d'abord tout ce qu'un devis suppose.
+        if (!$this->isEstimable($buyer)) {
+            return false;
+        }
+
+        // - Si c'est un particulier, on est bon.
+        $isCompany = $buyer->getBuyerType() === LegalEntityType::COMPANY;
+        if (!$isCompany) {
+            return true;
+        }
+
+        /** @var Country $buyerCountry */
+        $buyerCountry = $buyer->getBuyerAddress()?->getCountry();
+
+        // - Si le numéro d'enregistrement (e.g. SIREN) est requis ou non
+        //   vide et qu'il est invalide, on ne peut pas facturer.
+        $registrationId = $buyer->getBuyerRegistrationId();
+        $shouldCheckRegistrationId = $registrationId !== null || (
+            // - Seule une entité déclarée sans immatriculation peut légitimement
+            //   ne pas avoir de numéro d'enregistrement.
+            !$buyer->isBuyerUnregistered() && $this->requireBuyerRegistrationId($buyerCountry)
+        );
         if ($shouldCheckRegistrationId) {
             $isValidRegistrationId = V::create()
                 ->registrationId($buyerCountry, preciseOnly: $buyer->isBuyerPublicEntity())
@@ -1093,9 +1268,14 @@ final class Country implements \JsonSerializable
             }
         }
 
-        // - Si l'entreprise a un numéro de T.V.A. spécifié mais invalide, on ne peut pas facturer.
+        // - Si le numéro de T.V.A. est requis et qu'il est invalide, on ne peut pas facturer.
         $vatNumber = $buyer->getBuyerVatNumber();
-        if ($vatNumber !== null) {
+        $shouldCheckVatNumber = $vatNumber !== null || (
+            !$buyer->isBuyerUnregistered() &&
+            !$buyer->isBuyerVatExempted() &&
+            $this->requireBuyerVatNumber($buyerCountry)
+        );
+        if ($shouldCheckVatNumber) {
             $isValidVatNumber = V::create()
                 ->vatNumber($buyerCountry)
                 ->validate($vatNumber);
@@ -1223,7 +1403,8 @@ final class Country implements \JsonSerializable
     }
 
     /**
-     * Retourne les formats de e-invoicing utilisés pour le pays courant.
+     * Retourne les formats de e-invoicing utilisés pour le
+     * pays courant, dans l'ordre d'importance.
      *
      * @return list<ElectronicInvoiceFormat> Les formats e-invoicing possibles.
      */
@@ -1243,6 +1424,121 @@ final class Country implements \JsonSerializable
     public function useElectronicInvoices(): bool
     {
         return !empty($this->getElectronicInvoiceFormats());
+    }
+
+    /**
+     * Le pays a-t-il, à ce jour, la facturation électronique
+     * (e-invoicing et/ou e-reporting) active et prise en charge par Loxya ?
+     *
+     * @return bool `true` si la facturation électronique est active, `false` sinon.
+     */
+    public function hasInvoiceReporting(): bool
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::hasInvoiceReporting()
+            : false;
+    }
+
+    /**
+     * La facturation électronique était-elle en vigueur, dans ce pays,
+     * pour cette facture (ou future facture pour un devis) ?
+     *
+     * @param Invoice|Estimate $document La facture ou le devis à partir duquel une facture sera générée.
+     *
+     * @return bool `true` si la facturation électronique était en vigueur, `false` sinon.
+     */
+    public function isInReportingEra(Invoice|Estimate $document): bool
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::isInReportingEra($document)
+            : false;
+    }
+
+    /**
+     * Une facture (ou future facture pour un devis) doit-elle faire l'objet d'un
+     * reporting (e-invoicing / e-reporting) dans ce pays ?
+     *
+     * @param Invoice|Estimate $document La facture ou le devis à partir duquel une facture sera générée.
+     *
+     * @return bool `true` si la facture doit être reportée, `false` sinon.
+     */
+    public function mustReportInvoice(Invoice|Estimate $document): bool
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::mustReportInvoice($document)
+            : false;
+    }
+
+    /**
+     * Les paiements d'une facture (ou future facture pour un devis) doivent-ils
+     * faire l'objet d'un e-reporting (T.V.A. exigible à l'encaissement) dans ce pays ?
+     *
+     * @param Invoice|Estimate $document La facture ou le devis à partir duquel une facture sera générée.
+     *
+     * @return bool `true` si les paiements doivent être reportés, `false` sinon.
+     */
+    public function mustReportPayment(Invoice|Estimate $document): bool
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::mustReportPayment($document)
+            : false;
+    }
+
+    /**
+     * Par quel circuit une facture (ou future facture pour un devis)
+     * est-elle transmise, dans ce pays ?
+     *
+     * Certaines factures sont attendues sur un portail dédié que Loxya n'alimente
+     * pas : leur transmission reste alors à la charge de l'organisation, et le
+     * circuit rendu dit lequel.
+     *
+     * @param Invoice|Estimate $document La facture ou le devis à partir
+     *                                   duquel une facture sera générée.
+     *
+     * @return ReportingChannel Le circuit de transmission de la facture.
+     */
+    public function getInvoiceReportingChannel(Invoice|Estimate $document): ReportingChannel
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::getInvoiceReportingChannel($document)
+            : ReportingChannel::DEFAULT;
+    }
+
+    /**
+     * Le signalement d'une facture (ou future facture pour un devis) passe-t-il,
+     * dans ce pays, par un circuit extérieur à Loxya ?
+     *
+     * @param Invoice|Estimate $document La facture ou le devis à partir
+     *                                   duquel une facture sera générée.
+     *
+     * @return bool `true` si le signalement échappe à Loxya, `false` sinon.
+     */
+    public function hasExternalInvoiceReporting(Invoice|Estimate $document): bool
+    {
+        return $this->getInvoiceReportingChannel($document) !== ReportingChannel::DEFAULT;
+    }
+
+    /**
+     * Ventilation par taux de la part d'un paiement dont les
+     * données doivent être transmises, dans ce pays.
+     *
+     * @param InvoicePayment $payment Le paiement concerné.
+     *
+     * @return list<array{ rate: Decimal, amount: Decimal }>|null
+     *         La ventilation par taux de la part transmissible, en T.T.C.,
+     *         ou `null` à défaut de ventilation connue pour le paiement.
+     */
+    public function getReportablePaymentTaxes(InvoicePayment $payment): ?array
+    {
+        $metadataClass = $this->getMetadataClass();
+        return $metadataClass !== null
+            ? $metadataClass::getReportablePaymentTaxes($payment)
+            : null;
     }
 
     /**
@@ -1409,7 +1705,7 @@ final class Country implements \JsonSerializable
         );
     }
 
-    public function __toString()
+    public function __toString(): string
     {
         return $this->getCode();
     }
@@ -1417,7 +1713,7 @@ final class Country implements \JsonSerializable
     /**
      * Permet de récupérer le pays sous forme d'une entité sérialisée en JSON.
      *
-     * @return array Le pays sous forme d'une valeur sérialisée en JSON.
+     * @return string Le pays sous forme d'une valeur sérialisée en JSON.
      */
     public function jsonSerialize(): mixed
     {
@@ -1435,7 +1731,8 @@ final class Country implements \JsonSerializable
      *
      * @param string $value L'identifiant de société dont on veut récupérer les méta-données.
      *
-     * @return array{ scheme: IdentifierScheme, value: string }|null Les méta-données, ou `null` si aucun identifiant ne correspond.
+     * @return array{ scheme: IdentifierScheme, value: string, main: string }|null
+     *         Les méta-données, ou `null` si aucun identifiant ne correspond.
      */
     private function getCompanyIdentifierMetadata(string $value): array|null
     {
@@ -1445,19 +1742,45 @@ final class Country implements \JsonSerializable
         }
 
         $identifiers = $metadataClass::getCompanyIdentifiers();
-        $identifierMetadata = Arr::first($identifiers, static fn ($identifier) => (
-            preg_match($identifier['pattern'], $value) > 0
+        $metadata = Arr::first($identifiers, static fn ($identifier) => (
+            $identifier['isMatching']($value)
         ));
-        if ($identifierMetadata === null) {
+        if ($metadata === null) {
             return null;
         }
 
-        $normalized = $identifierMetadata['normalize']($value);
+        $normalized = $metadata['normalize']($value);
         $isCompound = is_array($normalized);
         return [
-            'scheme' => $identifierMetadata['scheme'],
+            'scheme' => $metadata['scheme'],
             'value' => $isCompound ? $normalized['current'] : $normalized,
             'main' => $isCompound ? $normalized['main'] : $normalized,
+        ];
+    }
+
+    /**
+     * Retourne les métadonnées de l'identifiant d'association du pays.
+     *
+     * @param string $value L'identifiant de société dont on veut récupérer les méta-données.
+     *
+     * @return array{ scheme: IdentifierScheme, value: string }|null
+     *         Les métadonnées, ou `null` si le pays n'a pas d'identifiant d'association.
+     */
+    private function getAssociationIdentifierMetadata(string $value): array|null
+    {
+        $metadataClass = $this->getMetadataClass();
+        if ($metadataClass === null) {
+            return null;
+        }
+
+        $metadata = $metadataClass::getAssociationIdentifier();
+        if ($metadata === null || !$metadata['isMatching']($value)) {
+            return null;
+        }
+
+        return [
+            'scheme' => $metadata['scheme'],
+            'value' => $metadata['normalize']($value),
         ];
     }
 

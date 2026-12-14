@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
+use Carbon\CarbonImmutable;
 use Loxya\Config\Config;
+use Loxya\Support\Math\Decimal;
 use Phinx\Migration\AbstractMigration;
 
 final class AddInvoicePayments extends AbstractMigration
@@ -10,7 +11,7 @@ final class AddInvoicePayments extends AbstractMigration
     public function up(): void
     {
         $prefix = Config::get('db.prefix');
-        $now = (new \DateTimeImmutable())->format('Y-m-d H:i:s');
+        $now = CarbonImmutable::now()->format('Y-m-d H:i:s');
 
         $invoice_payments = $this->table('invoice_payments', ['signed' => true]);
         $invoice_payments
@@ -64,7 +65,7 @@ final class AddInvoicePayments extends AbstractMigration
                 'global_tax_regime',
                 'total_taxes',
             ])
-            ->from(sprintf('%sinvoices', $prefix))
+            ->from($prefix . 'invoices')
             ->where(['status' => 'paid'])
             ->execute()->fetchAll('assoc');
 
@@ -133,7 +134,7 @@ final class AddInvoicePayments extends AbstractMigration
         }
 
         $this->getUpdateBuilder()
-            ->update(sprintf('%sinvoices', $prefix))
+            ->update($prefix . 'invoices')
             ->set('status', 'sent')
             ->where(['status' => 'paid'])
             ->execute();
@@ -165,7 +166,7 @@ final class AddInvoicePayments extends AbstractMigration
         //   des paiements couvre l'intégralité du total T.T.C.
         $invoicesData = $this->getSelectBuilder()
             ->select(['id', 'total_with_taxes'])
-            ->from(sprintf('%sinvoices', $prefix))
+            ->from($prefix . 'invoices')
             ->execute()->fetchAll('assoc');
 
         foreach ($invoicesData as $invoice) {
@@ -176,7 +177,7 @@ final class AddInvoicePayments extends AbstractMigration
 
             $payments = $this->getSelectBuilder()
                 ->select(['amount'])
-                ->from(sprintf('%sinvoice_payments', $prefix))
+                ->from($prefix . 'invoice_payments')
                 ->where(['invoice_id' => $invoice['id']])
                 ->execute()->fetchAll('assoc');
 
@@ -189,7 +190,7 @@ final class AddInvoicePayments extends AbstractMigration
             }
 
             $this->getUpdateBuilder()
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set('status', 'paid')
                 ->where(['id' => $invoice['id']])
                 ->execute();

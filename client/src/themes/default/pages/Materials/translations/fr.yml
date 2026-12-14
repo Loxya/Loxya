@@ -1,12 +1,17 @@
 title: Matériel
+title-for-park: "Matériel du parc «\_{name}\_»"
 title-trash: Matériel supprimé
+title-trash-for-park: "Matériel supprimé du parc «\_{name}\_»"
 
 action-add: Nouveau matériel
+manage-list-templates: Gérer les modèles de liste
 manage-properties: Gérer les caractéristiques
 print-complete-list: Imprimer la liste complète du matériel (PDF)
+export-materials-csv: Exporter la liste complète du matériel (CSV)
 period-to-display-available-quantities: Période à utiliser pour afficher les quantités disponibles.
 
 available-qty-total-qty: "Qté dispo.\_/\_totale"
+next-maintenance: Prochaine maintenance
 
 confirm-delete: "Mettre ce matériel à la corbeille\_?"
 confirm-permanently-delete: "Voulez-vous vraiment supprimer définitivement ce matériel\_?"

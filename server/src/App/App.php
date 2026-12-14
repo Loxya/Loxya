@@ -9,6 +9,7 @@ use Loxya\Errors\ErrorHandler;
 use Loxya\Http\Request;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface as RequestHandler;
 use RKA\Middleware\IpAddress as IpAddressMiddleware;
 use Slim\App as CoreApp;
@@ -22,7 +23,7 @@ use Slim\Routing\RouteCollectorProxy;
 /**
  * App.
  *
- * @method self add(\Psr\Http\Server\MiddlewareInterface|string|callable $middleware)
+ * @method self add(MiddlewareInterface|string|callable $middleware)
  * @method Response handle(Request $request)
  */
 final class App
@@ -57,7 +58,7 @@ final class App
         $this->app->run($request);
     }
 
-    public function __call($name, $arguments)
+    public function __call(string $name, array $arguments)
     {
         return \call_user_func_array([$this->app, $name], $arguments);
     }
@@ -77,7 +78,7 @@ final class App
 
         // phpcs:ignore SlevomatCodingStandard.Functions.StaticClosure.ClosureNotStatic
         $this->app->add(function (Request $request, RequestHandler $handler): ResponseInterface {
-            /** @var \Slim\Http\Response $response */
+            /** @var Response $response */
             $response = $handler->handle($request);
 
             $response = $response->withHeader('Access-Control-Allow-Origin', '*');

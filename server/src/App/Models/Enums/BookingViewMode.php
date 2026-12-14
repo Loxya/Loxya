@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Loxya\Models\Enums;
 
 /**
- * Modes d'affichage des bookings (événements ou réservations).
+ * Modes d'affichage des bookings (événements).
  */
 enum BookingViewMode: string
 {

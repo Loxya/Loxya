@@ -7,12 +7,12 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 
 final class AsSet implements CastsAttributes
 {
-    public function get($model, string $key, $value, array $attributes): ?array
+    public function get($model, string $key, mixed $value, array $attributes): array|null
     {
         return $value !== null ? explode(',', $value) : null;
     }
 
-    public function set($model, string $key, $value, array $attributes): ?string
+    public function set($model, string $key, mixed $value, array $attributes): string|null
     {
         return is_array($value) ? implode(',', $value) : $value;
     }

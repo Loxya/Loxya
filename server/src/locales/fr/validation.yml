@@ -1153,6 +1153,9 @@ start-date-too-close:
 start-date-is-already-past:
     "La date de début est déjà passée."
 
+effective-end-date-must-be-past:
+    "La date de fin effective doit être passée."
+
 period-conflict-with-existing-one:
     "Cette période entre en conflit avec une période déjà existante."
 
@@ -1198,15 +1201,6 @@ missing-outgoing-quantity:
 missing-returned-quantity:
     "Veuillez spécifier la quantité retournée."
 
-missing-units-departure-status:
-    "Veuillez spécifier le statut de départ de chaque unité."
-
-missing-units-return-status:
-    "Veuillez spécifier le statut de retour de chaque unité."
-
-invalid-unit-return-status:
-    "Le statut de certaines unités est invalide."
-
 effective-quantity-not-valid:
     "Quantité effective invalide."
 
@@ -1225,32 +1219,11 @@ broken-quantity-cannot-be-greater-than-total-quantity:
 broken-quantity-cannot-be-greater-than-returned-quantity:
     "La quantité en panne ne peut pas être supérieure à la quantité retournée."
 
-outgoing-units-count-exceed-outgoing-quantity:
-    "Le compte des unités sortantes ne peut pas excéder la quantité sortante totale."
-
-returned-units-count-exceed-returned-quantity:
-    "Le compte des unités retournées ne peut pas excéder la quantité retournée totale."
-
-returned-broken-units-count-exceed-returned-broken-quantity:
-    "Le compte des unités retournées cassées ne peut pas excéder la quantité retournée cassée totale."
-
-material-units-cannot-be-broken-and-lost-at-the-same-time:
-    "Les unités ne peuvent pas être «\_en panne\_» et «\_perdues\_» en même temps."
-
-some-units-states-are-not-valid:
-    "Certains états d'unité sont invalides."
-
 only-existing-inventories-can-be-marked-as-terminated:
     "Seuls les inventaires existants peuvent être marqués comme terminés."
 
 this-material-was-not-present-in-submitted-inventory:
     "Ce matériel n'était pas présent dans l'inventaire soumis."
-
-managed-units-of-material-has-changed-please-check-its-quantities:
-    "La gestion des unités du matériel a changé, veuillez vérifier ses quantités."
-
-material-units-were-updated-since-submission:
-    "Les unités de matériel ont été mises à jour depuis la soumission."
 
 some-informations-are-not-valid:
     "Certaines informations ne sont pas valides."

@@ -12,9 +12,15 @@ import type { StrictTaxRegime } from '@/utils/invoicing/tax-regime';
 const metadata: CountryMetadata = Object.freeze({
     hasSimpleVatSystem: true,
     useElectronicInvoices: false,
+    useElectronicReporting: false,
+    hasAssociationIdentifier: false,
     canInferDefaultInvoiceRoutingIdentifier: false,
 
     requireBuyerRegistrationId(): boolean {
+        return false;
+    },
+
+    requireBuyerVatNumber(): boolean {
         return false;
     },
 

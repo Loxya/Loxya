@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import formatAmount from '@/utils/formatAmount';
 import Item from './Item';
@@ -66,11 +66,11 @@ const MaterialsSortedCategory = defineComponent({
                 (total: Decimal, embeddedMaterial: EmbeddedMaterial) => {
                     const totalWithoutTaxes = 'total_without_taxes' in embeddedMaterial
                         ? embeddedMaterial.total_without_taxes
-                        : new Decimal(0);
+                        : Decimal.zero();
 
                     return total.plus(totalWithoutTaxes);
                 },
-                new Decimal(0),
+                Decimal.zero(),
             );
         },
     },

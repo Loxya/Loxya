@@ -34,7 +34,7 @@ columns:
     name: Name of the property
     entities: "Used for"
     type: Data type
-    is-totalisable: "Totalisable\_?"
+    is-totalisable: "Totalisable?"
     limited-to-categories: Limited to categories
 
 types:

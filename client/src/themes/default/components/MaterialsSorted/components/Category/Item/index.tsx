@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal from '@/utils/decimal';
 import { defineComponent } from 'vue';
 import MaterialPopover from '@/themes/default/components/Popover/Material';
 import formatAmount from '@/utils/formatAmount';
@@ -54,12 +54,12 @@ const MaterialsSortedCategoryItem = defineComponent({
     computed: {
         unitPricePeriod(): Decimal {
             if (!this.withBilling) {
-                return new Decimal(0);
+                return Decimal.zero();
             }
 
             return 'unit_price_period' in this.material
                 ? this.material.unit_price_period
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         quantity(): number {
@@ -69,13 +69,13 @@ const MaterialsSortedCategoryItem = defineComponent({
         totalWithoutDiscount(): Decimal {
             return 'total_without_discount' in this.material
                 ? this.material.total_without_discount
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         discountRate(): Decimal {
             return 'discount_rate' in this.material
                 ? this.material.discount_rate
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         hasDiscount(): boolean {
@@ -85,13 +85,13 @@ const MaterialsSortedCategoryItem = defineComponent({
         totalDiscount(): Decimal {
             return 'total_discount' in this.material
                 ? this.material.total_discount
-                : new Decimal(0);
+                : Decimal.zero();
         },
 
         totalWithoutTaxes(): Decimal {
             return 'total_without_taxes' in this.material
                 ? this.material.total_without_taxes
-                : new Decimal(0);
+                : Decimal.zero();
         },
     },
     render() {

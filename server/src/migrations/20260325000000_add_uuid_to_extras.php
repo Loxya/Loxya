@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-use Illuminate\Support\Str;
 use Loxya\Config\Config;
+use Loxya\Support\Str;
 use Phinx\Migration\AbstractMigration;
 
 final class AddUuidToExtras extends AbstractMigration
@@ -24,17 +24,17 @@ final class AddUuidToExtras extends AbstractMigration
             // - Génération des UUID pour les lignes existantes.
             $rows = $this->getSelectBuilder()
                 ->select(['id'])
-                ->from(sprintf('%s%s', $prefix, $tableName))
+                ->from($prefix . $tableName)
                 ->execute()->fetchAll('assoc');
 
             $usedUuids = [];
             foreach ($rows as $row) {
                 do {
-                    $uuid = (string) Str::uuid();
+                    $uuid = Str::rawUuid();
                 } while (in_array($uuid, $usedUuids, true));
 
                 $this->getUpdateBuilder()
-                    ->update(sprintf('%s%s', $prefix, $tableName))
+                    ->update($prefix . $tableName)
                     ->set('uuid', $uuid)
                     ->where(['id' => $row['id']])
                     ->execute();

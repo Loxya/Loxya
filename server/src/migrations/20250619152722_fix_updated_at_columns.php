@@ -5,7 +5,7 @@ use Phinx\Migration\AbstractMigration;
 
 final class FixUpdatedAtColumns extends AbstractMigration
 {
-    private const TABLES = [
+    private const array TABLES = [
         'attributes',
         'beneficiaries',
         'carts',

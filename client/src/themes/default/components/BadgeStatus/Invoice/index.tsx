@@ -58,9 +58,18 @@ const BadgeStatusInvoice = defineComponent({
                         [InvoiceStatus.OBSOLETE]: BadgeType.DANGER,
                         [InvoiceStatus.PENDING]: BadgeType.WARNING,
                         [InvoiceStatus.SENT]: BadgeType.INFO,
+                        [InvoiceStatus.MADE_AVAILABLE]: BadgeType.INFO,
+                        [InvoiceStatus.ACCEPTED]: BadgeType.INFO,
+                        [InvoiceStatus.PAYMENT_REPORTED]: BadgeType.INFO,
                         [InvoiceStatus.OVERDUE]: BadgeType.DANGER,
                         [InvoiceStatus.PAID]: BadgeType.SUCCESS,
+                        [InvoiceStatus.DISPUTED]: BadgeType.WARNING,
+                        [InvoiceStatus.REFUSED]: BadgeType.DANGER,
+                        [InvoiceStatus.REPORTING_ERROR]: BadgeType.DANGER,
+                        [InvoiceStatus.REPORTING_STALLED]: BadgeType.WARNING,
+                        [InvoiceStatus.REPORTING_UNDELIVERED]: BadgeType.WARNING,
                         [InvoiceStatus.CANCELLED]: BadgeType.DANGER,
+                        [InvoiceStatus.INTERNAL]: BadgeType.DEFAULT,
                     } as const;
                     return statusBadgeType[invoice.status];
                 })()}

@@ -13,7 +13,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class MinException extends ValidationException
 {
-    public const INCLUSIVE = 'inclusive';
+    public const string INCLUSIVE = 'inclusive';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [

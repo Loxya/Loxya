@@ -42,6 +42,13 @@ enum ApiErrorCode: int
     case PASSWORD_RESET_TOO_MANY_ATTEMPTS = 132;
 
     //
+    // - Erreurs liées à la facturation électronique.
+    //
+
+    /** La transmission électronique n'a pas pu aboutir. */
+    case INVOICE_TRANSMISSION_FAILED = 200;
+
+    //
     // - Erreurs liées aux formulaires.
     //
 

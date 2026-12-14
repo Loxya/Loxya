@@ -16,6 +16,14 @@
     {%- endif -%}
 {% endmacro %}
 
+{% macro associationIdentifierLabelled(party) %}
+    {%- if party.associationIdentifier is not empty -%}
+        {%- set associationIdScheme = party.country.getAssociationIdentifierScheme(party.associationIdentifier) -%}
+        {%- set associationIdTranslationKey = 'association-identifier.' ~ (associationIdScheme ? associationIdScheme.value : 'generic') -%}
+        {{- __(associationIdTranslationKey, party.associationIdentifier, __('association-identifier.generic', party.associationIdentifier)) -}}
+    {%- endif -%}
+{% endmacro %}
+
 {% macro vatNumberLabelled(party) %}
     {%- if party.vatNumber is not empty -%}
         {%- set vatNumberTranslationKey = 'vat-number.' ~ (party.country.code ?? 'generic') -%}
@@ -241,6 +249,7 @@
                         ) -%}
                         {%- set hasIdentifiers = buyer.isCompany and (
                             buyer.identifier is not empty or
+                            (buyer.isAssociation and buyer.associationIdentifier is not empty) or
                             showVatNumber
                         ) -%}
                         {%- if hasIdentifiers ~%}
@@ -248,6 +257,11 @@
                             {%- if buyer.identifier is not empty -%}
                             <li class="buyer__identifiers__item">
                                 {{- _self.registrationIdLabelled(buyer) -}}
+                            </li>
+                            {%- endif ~%}
+                            {%- if buyer.isAssociation and buyer.associationIdentifier is not empty -%}
+                            <li class="buyer__identifiers__item">
+                                {{- _self.associationIdentifierLabelled(buyer) -}}
                             </li>
                             {%- endif ~%}
                             {%- if showVatNumber ~%}
@@ -676,13 +690,23 @@
             {% if hasGlobalDiscount or hasTaxes -%}
             <div class="totals__lines__item">
                 <dt class="totals__lines__item__label">
-                    {{- __(hasGlobalDiscount ? 'subtotal' : 'total-excl-tax') -}}
+                    {%- if not hasGlobalDiscount -%}
+                        {{ __('total-excl-tax') }}
+                    {%- elseif hasDeductions -%}
+                        {{ __('subtotal-without-deductions') }}
+                    {%- else -%}
+                        {{ __('subtotal') }}
+                    {%- endif -%}
                 </dt>
                 <dd class="totals__lines__item__value">
-                    {{-
-                        (hasGlobalDiscount ? totalWithoutGlobalDiscount : totalWithoutTaxes)
-                            |format_currency(currency, locale=locale)
-                    -}}
+                    {%- with -%}
+                    {%- set amount = (
+                        hasGlobalDiscount
+                            ? (hasDeductions ? globalDiscountBase : totalWithoutGlobalDiscount)
+                            : totalWithoutTaxes
+                    ) %}
+                    {{- amount|format_currency(currency, locale=locale) -}}
+                    {%- endwith -%}
                 </dd>
             </div>
             {% endif -%}
@@ -696,6 +720,16 @@
                 </dt>
                 <dd class="totals__lines__item__value">
                     {{- totalGlobalDiscount.negated()|format_currency(currency, locale=locale) -}}
+                </dd>
+            </div>
+            {% endif -%}
+            {% if hasGlobalDiscount and hasDeductions -%}
+            <div class="totals__lines__item">
+                <dt class="totals__lines__item__label">
+                    {{- __('other-deductions') -}}
+                </dt>
+                <dd class="totals__lines__item__value">
+                    {{- totalDeductions|format_currency(currency, locale=locale) -}}
                 </dd>
             </div>
             {% endif -%}
@@ -759,6 +793,11 @@
 {%- set hasLegalMentions = legalMentions|length > 0 or specialMentions is not empty -%}
 {%- set hasProperties = showTotalisableProperties and totalisableProperties is not empty -%}
 {%- set hasPaymentInformations = totalWithTaxes.isGreaterThan(0) and paymentMethods|length > 0 -%}
+{%- set hasBankInformations = (
+    bankTransferData.bank is not empty or
+    bankTransferData.bic is not empty or
+    bankTransferData.holder is not empty
+) -%}
 <div class="extras">
     {#- -- Informations de paiement -- ~#}
     {%- if hasPaymentInformations ~%}
@@ -787,8 +826,19 @@
                     <div class="extras__payment-infos__bank__iban">
                         {{- bankTransferData.iban|format_iban -}}
                     </div>
-                    {%- if bankTransferData.bic is not empty or bankTransferData.holder is not empty ~%}
+                    {%- if hasBankInformations ~%}
+                    {%- if bankTransferData.bank is not empty or bankTransferData.bic is not empty ~%}
                     <dl class="extras__payment-infos__bank__details">
+                        {%- if bankTransferData.bank is not empty ~%}
+                        <div class="extras__payment-infos__bank__details__item">
+                            <dt class="extras__payment-infos__bank__details__item__label">
+                                {{- __('bank') -}}
+                            </dt>
+                            <dd class="extras__payment-infos__bank__details__item__value">
+                                {{- bankTransferData.bank -}}
+                            </dd>
+                        </div>
+                        {%- endif -%}
                         {%- if bankTransferData.bic is not empty ~%}
                         <div class="extras__payment-infos__bank__details__item">
                             <dt class="extras__payment-infos__bank__details__item__label">
@@ -799,7 +849,10 @@
                             </dd>
                         </div>
                         {%- endif -%}
-                        {%- if bankTransferData.holder is not empty ~%}
+                    </dl>
+                    {%- endif -%}
+                    {%- if bankTransferData.holder is not empty ~%}
+                    <dl class="extras__payment-infos__bank__details">
                         <div class="extras__payment-infos__bank__details__item">
                             <dt class="extras__payment-infos__bank__details__item__label">
                                 {{- __('account-holder') -}}
@@ -808,8 +861,8 @@
                                 {{- bankTransferData.holder -}}
                             </dd>
                         </div>
-                        {%- endif -%}
                     </dl>
+                    {%- endif -%}
                     {%- endif -%}
                 </div>
                 {%- endif -%}

@@ -8,6 +8,30 @@ use Illuminate\Support\Arr as ArrCore;
 class Arr extends ArrCore
 {
     /**
+     * Trie récursivement les clés d'un tableau, sans changer l'ordre des listes.
+     *
+     * @param array $array Le tableau à trier.
+     *
+     * @return array Le tableau, dont les clés (à tous les niveaux) ont été triées.
+     */
+    public static function sortKeysRecursive(array $array): array
+    {
+        $array = array_map(
+            static fn ($value) => (
+                is_array($value)
+                    ? static::sortKeysRecursive($value)
+                    : $value
+            ),
+            $array,
+        );
+
+        if (!static::isList($array)) {
+            ksort($array);
+        }
+        return $array;
+    }
+
+    /**
      * Permet de mapper sur un tableau tout en ayant accès aux clés de celui-ci.
      *
      * @param callable $callback Un callback qui sera appelé avec la clé et la valeur
@@ -24,39 +48,16 @@ class Arr extends ArrCore
     }
 
     /**
-     * Vérifie si au moins un élément du tableau satisfait le callback donné.
+     * Vérifie si une valeur est présente dans un tableau.
      *
-     * @param array    $array    Le tableau à tester.
-     * @param callable $callback Un callback recevant la valeur et la clé, qui doit retourner un booléen.
+     * @param mixed $value La valeur à rechercher.
+     * @param array $array Le tableau dans lequel chercher.
      *
-     * @return bool `true` si au moins une valeur satisfait la condition, sinon `false`.
+     * @return bool `true` si la valeur est présente, sinon `false`.
      */
-    public static function some(array $array, callable $callback): bool
+    public static function in(mixed $value, array $array): bool
     {
-        foreach ($array as $key => $value) {
-            if ($callback($value, $key)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Vérifie si tous les éléments du tableau satisfont le callback donné.
-     *
-     * @param array    $array    Le tableau à tester.
-     * @param callable $callback Un callback recevant la valeur et la clé, qui doit retourner un booléen.
-     *
-     * @return bool `true` si toutes les valeurs satisfont la condition, sinon `false`.
-     */
-    public static function every(array $array, callable $callback): bool
-    {
-        foreach ($array as $key => $value) {
-            if (!$callback($value, $key)) {
-                return false;
-            }
-        }
-        return true;
+        return in_array($value, $array, true);
     }
 
     /**
@@ -115,7 +116,8 @@ class Arr extends ArrCore
      *
      * @return array Nouveau tableau ne contenant que les chemins demandés.
      */
-    public static function only($array, $paths)
+    #[\Override]
+    public static function only($array, $paths): array
     {
         // - Sentinelle unique permettant de distinguer "clé absente"
         //   d'une clé présente mais contenant `null`.

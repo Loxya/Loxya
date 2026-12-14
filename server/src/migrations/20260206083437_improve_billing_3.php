@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 
-use Brick\Math\BigDecimal as Decimal;
 use Loxya\Config\Config;
+use Loxya\Support\Math\Decimal;
 use Loxya\Support\Validation\Validator as V;
 use Phinx\Migration\AbstractMigration;
 
@@ -274,17 +274,17 @@ final class ImproveBilling3 extends AbstractMigration
                 'company_locality' => 'company.locality',
                 'company_country' => 'company.country',
             ])
-            ->from(['estimate' => sprintf('%sestimates', $prefix)])
+            ->from(['estimate' => $prefix . 'estimates'])
             ->innerJoin(
-                ['buyer' => sprintf('%sbeneficiaries', $prefix)],
+                ['buyer' => $prefix . 'beneficiaries'],
                 'estimate.buyer_id = buyer.id',
             )
             ->innerJoin(
-                ['person' => sprintf('%spersons', $prefix)],
+                ['person' => $prefix . 'persons'],
                 'buyer.person_id = person.id',
             )
             ->leftJoin(
-                ['company' => sprintf('%scompanies', $prefix)],
+                ['company' => $prefix . 'companies'],
                 'buyer.company_id = company.id',
             )
             ->execute()->fetchAll('assoc');
@@ -309,7 +309,7 @@ final class ImproveBilling3 extends AbstractMigration
             }
 
             $this->getUpdateBuilder()
-                ->update(sprintf('%sestimates', $prefix))
+                ->update($prefix . 'estimates')
                 ->set($sellerData)
                 ->set([
                     'buyer_type' => $isCompany ? 'company' : 'individual',
@@ -671,17 +671,17 @@ final class ImproveBilling3 extends AbstractMigration
                 'company_locality' => 'company.locality',
                 'company_country' => 'company.country',
             ])
-            ->from(['invoice' => sprintf('%sinvoices', $prefix)])
+            ->from(['invoice' => $prefix . 'invoices'])
             ->innerJoin(
-                ['buyer' => sprintf('%sbeneficiaries', $prefix)],
+                ['buyer' => $prefix . 'beneficiaries'],
                 'invoice.buyer_id = buyer.id',
             )
             ->innerJoin(
-                ['person' => sprintf('%spersons', $prefix)],
+                ['person' => $prefix . 'persons'],
                 'buyer.person_id = person.id',
             )
             ->leftJoin(
-                ['company' => sprintf('%scompanies', $prefix)],
+                ['company' => $prefix . 'companies'],
                 'buyer.company_id = company.id',
             )
             ->execute()->fetchAll('assoc');
@@ -706,7 +706,7 @@ final class ImproveBilling3 extends AbstractMigration
             }
 
             $this->getUpdateBuilder()
-                ->update(sprintf('%sinvoices', $prefix))
+                ->update($prefix . 'invoices')
                 ->set($sellerData)
                 ->set([
                     'buyer_type' => $isCompany ? 'company' : 'individual',

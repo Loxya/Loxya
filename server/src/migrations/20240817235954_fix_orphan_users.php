@@ -24,7 +24,7 @@ final class FixOrphanUsers extends AbstractMigration
             $qb = $this->getInsertBuilder();
             $qb
                 ->insert(['user_id', 'first_name', 'last_name'])
-                ->into(sprintf('%spersons', $prefix))
+                ->into($prefix . 'persons')
                 ->values([
                     'user_id' => $datum['id'],
                     'first_name' => '?',

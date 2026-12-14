@@ -16,18 +16,85 @@
 
     &__content {
         width: 100%;
-        max-width: 650px;
+        max-width: 960px;
         margin: 0 auto;
     }
 
-    &__title {
-        margin-top: 0;
-        font-size: 1.5rem;
-        font-weight: 200;
+    &__header {
+        margin-bottom: globals.$spacing-large;
+
+        &__title {
+            margin-top: 0;
+            margin-bottom: globals.$spacing-thin;
+            color: globals.$text-base-color;
+            font-size: 1.5rem;
+            font-weight: 500;
+        }
+
+        &__help {
+            margin: 0;
+            font-style: italic;
+        }
     }
 
-    &__help {
-        margin-top: 0;
+    &__manager {
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-large;
+    }
+
+    &__section {
+        display: flex;
+        flex-direction: column;
+        gap: globals.$spacing-medium;
+
+        &__header {
+            &__title {
+                margin: 0;
+                color: globals.$text-base-color;
+                font-size: 1.3rem;
+                font-weight: 400;
+            }
+
+            &__hint {
+                margin: 0;
+                color: globals.$text-light-color;
+                font-size: 0.9rem;
+                font-style: italic;
+            }
+        }
+    }
+
+    &__selected {
+        &__empty {
+            margin: 0;
+            padding: globals.$spacing-large;
+            border: 1px dashed globals.$divider-color;
+            border-radius: globals.$border-radius-large;
+            color: globals.$text-light-color;
+            font-style: italic;
+            text-align: center;
+        }
+
+        &__list {
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+            padding: 0;
+            gap: globals.$spacing-medium;
+            list-style: none;
+        }
+    }
+
+    &__directory {
+        padding-top: globals.$spacing-large;
+        border-top: 1px solid globals.$divider-color;
+    }
+
+    &__add-more {
+        display: flex;
+        padding-top: globals.$spacing-medium;
+        border-top: 1px solid globals.$divider-color;
     }
 
     &__actions {

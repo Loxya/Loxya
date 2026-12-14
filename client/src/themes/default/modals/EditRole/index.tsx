@@ -66,11 +66,11 @@ const EditRole = defineComponent({
         },
 
         title(): string {
-            const { __, isNew } = this;
+            const { __, isNew, role } = this;
 
             return isNew
                 ? __('title-create')
-                : __('title-edit');
+                : __('title-edit', { name: role!.name });
         },
     },
     mounted() {

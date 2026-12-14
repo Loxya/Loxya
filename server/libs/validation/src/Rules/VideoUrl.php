@@ -24,7 +24,7 @@ use function sprintf;
  */
 final class VideoUrl extends AbstractRule
 {
-    private const SERVICES = [
+    private const array SERVICES = [
         // phpcs:disable Generic.Files.LineLength.TooLong
         'youtube' => '@^https?://(www\.)?(?:youtube\.com/(?:[^/]+/.+/|(?:v|e(?:mbed)?)/|.*[?&]v=)|youtu\.be/)([^\"&?/]{11})@i',
         'vimeo' => '@^https?://(www\.)?(player\.)?(vimeo\.com/)((channels/[A-z]+/)|(groups/[A-z]+/videos/)|(video/))?([0-9]+)@i',
@@ -32,8 +32,7 @@ final class VideoUrl extends AbstractRule
         // phpcs:enable Generic.Files.LineLength.TooLong
     ];
 
-    /** @var string|null */
-    private $service;
+    private ?string $service;
 
     /**
      * Create a new instance VideoUrl.

@@ -48,6 +48,6 @@ final class Equivalent extends AbstractRule
             return false;
         }
 
-        return mb_strtoupper((string) $input) === mb_strtoupper((string) $this->compareTo);
+        return mb_strtoupper($input) === mb_strtoupper((string) $this->compareTo);
     }
 }

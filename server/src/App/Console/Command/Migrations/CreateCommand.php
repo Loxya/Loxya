@@ -16,6 +16,7 @@ final class CreateCommand extends CoreCreateCommand
 {
     use ConfigurationTrait;
 
+    #[\Override]
     protected function configure(): void
     {
         $this
@@ -23,6 +24,7 @@ final class CreateCommand extends CoreCreateCommand
             ->addArgument('name', InputArgument::REQUIRED, "Nom de la classe de la migration (en CamelCase).");
     }
 
+    #[\Override]
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         // - Phinx utilise `environment` plutôt que `env`, donc on ajoute l'alias artificiellement.

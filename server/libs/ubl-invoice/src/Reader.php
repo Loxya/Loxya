@@ -3,14 +3,15 @@ declare(strict_types=1);
 
 namespace NumNum\UBL;
 
+use Sabre\Xml\Reader as XmlReader;
 use Sabre\Xml\Service;
 use function Sabre\Xml\Deserializer\keyValue;
 
 class Reader
 {
-    public static $currencyID;
+    public static string $currencyID;
 
-    public static function ubl($currencyId = 'EUR'): Service
+    public static function ubl(?string $currencyId = 'EUR'): Service
     {
         self::$currencyID = $currencyId;
 
@@ -35,7 +36,7 @@ class Reader
             Schema::CAC . 'AllowanceCharge' => AllowanceCharge::xmlDeserialize(...),
             Schema::CAC . 'Attachment' => Attachment::xmlDeserialize(...),
             Schema::CAC . 'BillingReference' => BillingReference::xmlDeserialize(...),
-            Schema::CAC . 'BillingReferenceLine' => static fn ($reader)
+            Schema::CAC . 'BillingReferenceLine' => static fn (XmlReader $reader)
                 => keyValue($reader)[Schema::CBC . 'ID'] ?? null,
             Schema::CAC . 'ClassifiedTaxCategory' => ClassifiedTaxCategory::xmlDeserialize(...),
             Schema::CAC . 'CommodityClassification' => CommodityClassification::xmlDeserialize(...),

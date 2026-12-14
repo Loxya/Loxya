@@ -4,7 +4,7 @@ import apiParks from '@/stores/api/parks';
 import Button from '@/themes/default/components/Button';
 import formatAmount from '@/utils/formatAmount';
 
-import type Decimal from 'decimal.js';
+import type Decimal from '@/utils/decimal';
 import type { PropType, Raw } from 'vue';
 import type { Park } from '@/stores/api/parks';
 

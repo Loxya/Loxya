@@ -3,8 +3,7 @@ declare(strict_types=1);
 
 namespace Loxya\Models;
 
-use Brick\Math\BigDecimal as Decimal;
-use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +12,8 @@ use Loxya\Contracts\Serializable;
 use Loxya\Models\Traits\Serializer;
 use Loxya\Support\Arr;
 use Loxya\Support\Assert;
+use Loxya\Support\Math\Decimal;
+use Loxya\Support\Math\RoundingMode;
 use Loxya\Support\Validation\Rules\SchemaStrict;
 use Loxya\Support\Validation\ValidationsException;
 use Loxya\Support\Validation\Validator as V;
@@ -29,19 +30,17 @@ use Respect\Validation\Rules as Rule;
  * @property-read Collection<array-key, DegressiveRateTier> $tiers
  * @property-read Collection<array-key, Material> $materials
  */
+#[Table('degressive_rates', timestamps: false)]
 final class DegressiveRate extends BaseModel implements Serializable
 {
     use Serializer;
-
-    protected $table = 'degressive_rates';
-    public $timestamps = false;
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'name' => V::custom([$this, 'checkName']),
+            'name' => V::custom($this->checkName(...)),
         ];
     }
 
@@ -51,7 +50,7 @@ final class DegressiveRate extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkName(mixed $value)
+    protected function checkName(mixed $value): mixed
     {
         V::notEmpty()
             ->length(1, 30)
@@ -73,12 +72,14 @@ final class DegressiveRate extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return HasMany<DegressiveRateTier, $this> */
     public function tiers(): HasMany
     {
         return $this->hasMany(DegressiveRateTier::class, 'degressive_rate_id')
             ->orderBy('from_day');
     }
 
+    /** @return HasMany<Material, $this> */
     public function materials(): HasMany
     {
         return $this->hasMany(Material::class, 'degressive_rate_id')
@@ -99,12 +100,12 @@ final class DegressiveRate extends BaseModel implements Serializable
         'name' => 'string',
     ];
 
-    public function getIsUsedAttribute(): bool
+    protected function getIsUsedAttribute(): bool
     {
         return $this->exists && $this->materials->count() > 0;
     }
 
-    public function getIsDefaultAttribute(): bool
+    protected function getIsDefaultAttribute(): bool
     {
         if (!$this->exists) {
             return false;
@@ -115,7 +116,7 @@ final class DegressiveRate extends BaseModel implements Serializable
     }
 
     /** @return Collection<array-key, DegressiveRateTier> */
-    public function getTiersAttribute(): Collection
+    protected function getTiersAttribute(): Collection
     {
         return $this->getRelationValue('tiers');
     }
@@ -136,6 +137,7 @@ final class DegressiveRate extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function edit(array $data): static
     {
         return dbTransaction(function () use ($data) {
@@ -185,7 +187,7 @@ final class DegressiveRate extends BaseModel implements Serializable
 
             if ($tiers->isNotEmpty()) {
                 $errors = $tiers
-                    ->filter(static fn ($tier) => !$tier->isValid())
+                    ->reject(static fn ($tier) => $tier->isValid())
                     ->map(static fn ($tier) => $tier->validationErrors())
                     ->all();
 
@@ -235,6 +237,7 @@ final class DegressiveRate extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function delete()
     {
         // - Si le tarif dégressif est utilisé, il ne peut pas être supprimé.

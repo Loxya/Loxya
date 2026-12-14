@@ -429,7 +429,11 @@
     </table>
 
     <div class="{{ showMobilizationPeriod or showBookingDescription ? 'spaceBottom5' : 'vspace5' }}">
+        {% if booking.entity == 'event' and booking.title is not empty -%}
         <p class="strong">{{ __('event', booking.title) }}</p>
+        {% elseif booking.entity == 'reservation' and booking.reference is not empty -%}
+        <h2>{{ __('reservation-number', booking.reference) }}</h2>
+        {% endif -%}
         <p class="strong">
             {{ booking.period|format_period('full', locale=locale)|ucfirst -}}
             {% if booking.location %}, {{ __('in-location', booking.location) }}{% endif ~%}

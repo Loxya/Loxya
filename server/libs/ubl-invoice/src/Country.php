@@ -11,46 +11,30 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class Country implements XmlSerializable, XmlDeserializable
 {
-    private $identificationCode;
+    private ?string $identificationCode = null;
 
-    private $listId;
+    private ?string $listId = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return string|null
-     */
     public function getIdentificationCode(): ?string
     {
         return $this->identificationCode;
     }
 
-    /**
-     * @param string|null $identificationCode
-     *
-     * @return static
-     */
-    public function setIdentificationCode(?string $identificationCode)
+    public function setIdentificationCode(?string $identificationCode): static
     {
         $this->identificationCode = $identificationCode;
         return $this;
     }
 
-    /**
-     * @return string|null
-     */
     public function getListId(): ?string
     {
         return $this->listId;
     }
 
-    /**
-     * @param string|null $listId
-     *
-     * @return static
-     */
-    public function setListId(?string $listId)
+    public function setListId(?string $listId): static
     {
         $this->listId = $listId;
         return $this;
@@ -58,10 +42,6 @@ class Country implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -80,12 +60,8 @@ class Country implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

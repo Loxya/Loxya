@@ -36,7 +36,7 @@ use const PHP_EOL;
 class NestedValidationException extends ValidationException implements IteratorAggregate
 {
     /** @var ValidationException[] */
-    private $exceptions = [];
+    private array $exceptions = [];
 
     /**
      * Returns the exceptions that are children of the exception.
@@ -105,13 +105,14 @@ class NestedValidationException extends ValidationException implements IteratorA
             $lastDepth = $currentDepth;
             $lastDepthOriginal = $currentDepthOriginal;
 
-            $childrenExceptions->attach($childException, $currentDepth);
+            $childrenExceptions->offsetSet($childException, $currentDepth);
         }
 
         return $childrenExceptions;
     }
 
-    public function getMessages()
+    /** @return list<string> */
+    public function getMessages(): array
     {
         $messages = [$this->getMessage()];
         foreach ($this as $exception) {
@@ -185,6 +186,7 @@ class NestedValidationException extends ValidationException implements IteratorA
         return !$childException instanceof NonOmissibleException;
     }
 
+    #[\Override]
     public function setName(string $name): void
     {
         parent::setName($name);

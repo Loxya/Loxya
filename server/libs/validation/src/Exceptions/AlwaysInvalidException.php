@@ -14,7 +14,7 @@ namespace Respect\Validation\Exceptions;
  */
 final class AlwaysInvalidException extends ValidationException
 {
-    public const SIMPLE = 'simple';
+    public const string SIMPLE = 'simple';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [

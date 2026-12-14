@@ -5,6 +5,7 @@ namespace Loxya\Models;
 
 use Adbar\Dot as DotArray;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Loxya\Config\Enums\Feature;
@@ -28,28 +29,27 @@ use Loxya\Support\Validation\Validator as V;
  * @property int|null $role_id
  * @property-read Role|null $role
  *
- * @method static Builder|static inPeriod(PeriodInterface $period)
+ * @method static Builder<static> inPeriod(PeriodInterface $period)
  */
+#[Table('event_technicians', timestamps: false)]
 final class EventTechnician extends BaseModel implements Serializable
 {
     use Serializer;
 
     // - Types de sérialisation.
-    public const SERIALIZE_FOR_EVENT = 'default-for-event';
-    public const SERIALIZE_FOR_TECHNICIAN = 'default-for-technician';
-
-    public $timestamps = false;
+    public const string SERIALIZE_FOR_EVENT = 'default-for-event';
+    public const string SERIALIZE_FOR_TECHNICIAN = 'default-for-technician';
 
     public function __construct(array $attributes = [])
     {
         parent::__construct($attributes);
 
         $this->validation = fn () => [
-            'event_id' => V::custom([$this, 'checkEventId']),
-            'technician_id' => V::custom([$this, 'checkTechnicianId']),
-            'start_date' => V::custom([$this, 'checkDates']),
-            'end_date' => V::custom([$this, 'checkDates']),
-            'role_id' => V::custom([$this, 'checkRoleId']),
+            'event_id' => V::custom($this->checkEventId(...)),
+            'technician_id' => V::custom($this->checkTechnicianId(...)),
+            'start_date' => V::custom($this->checkDates(...)),
+            'end_date' => V::custom($this->checkDates(...)),
+            'role_id' => V::custom($this->checkRoleId(...)),
         ];
     }
 
@@ -59,7 +59,7 @@ final class EventTechnician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function checkEventId(mixed $value)
+    protected function checkEventId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
 
@@ -78,7 +78,7 @@ final class EventTechnician extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkTechnicianId(mixed $value)
+    protected function checkTechnicianId(mixed $value): mixed
     {
         V::notEmpty()->intVal()->check($value);
 
@@ -92,13 +92,13 @@ final class EventTechnician extends BaseModel implements Serializable
             : true;
     }
 
-    public function checkRoleId(mixed $value)
+    protected function checkRoleId(mixed $value): mixed
     {
         V::nullable(V::intVal())->check($value);
         return $value === null || Role::includes($value);
     }
 
-    public function checkDates()
+    protected function checkDates(): mixed
     {
         $dateChecker = V::notEmpty()->dateTime();
 
@@ -153,18 +153,21 @@ final class EventTechnician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    /** @return BelongsTo<Event, $this> */
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class, 'event_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Technician, $this> */
     public function technician(): BelongsTo
     {
         return $this->belongsTo(Technician::class, 'technician_id')
             ->withTrashed();
     }
 
+    /** @return BelongsTo<Role, $this> */
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class, 'role_id');
@@ -176,6 +179,7 @@ final class EventTechnician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
+    #[\Override]
     public function save(array $options = [])
     {
         if (!isFeatureEnabled(Feature::TECHNICIANS)) {
@@ -198,22 +202,22 @@ final class EventTechnician extends BaseModel implements Serializable
         'role_id' => 'integer',
     ];
 
-    public function getPeriodAttribute(): Period
+    protected function getPeriodAttribute(): Period
     {
         return new Period($this->start_date, $this->end_date);
     }
 
-    public function getTechnicianAttribute(): Technician
+    protected function getTechnicianAttribute(): Technician
     {
         return $this->getRelationValue('technician');
     }
 
-    public function getEventAttribute(): Event
+    protected function getEventAttribute(): Event
     {
         return $this->getRelationValue('event');
     }
 
-    public function getRoleAttribute(): Role|null
+    protected function getRoleAttribute(): Role|null
     {
         return $this->getRelationValue('role');
     }
@@ -233,7 +237,7 @@ final class EventTechnician extends BaseModel implements Serializable
         'role_id',
     ];
 
-    public function setPeriodAttribute(mixed $rawPeriod): void
+    protected function setPeriodAttribute(mixed $rawPeriod): void
     {
         $period = Period::tryFrom($rawPeriod);
 
@@ -296,7 +300,7 @@ final class EventTechnician extends BaseModel implements Serializable
     // -
     // ------------------------------------------------------
 
-    public function scopeInPeriod(Builder $query, PeriodInterface $period): Builder
+    protected function scopeInPeriod(Builder $query, PeriodInterface $period): Builder
     {
         $start = $period->getStartDate();
         $end = $period->getEndDate();

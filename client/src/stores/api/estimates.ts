@@ -5,13 +5,16 @@ import BillingFormat from './@enums/billing-format';
 import VatExemptionCode from '@/utils/invoicing/vat-exemption-code';
 import { withPaginationEnvelope } from './@schema';
 import { BeneficiarySchema, BeneficiarySummarySchema } from './beneficiaries';
+import { CompanySummarySchema } from './companies';
 import { InvoiceDetailsSchema, InvoiceExcerptSchema } from './invoices';
+import { BookingSchema } from './bookings';
 
 import type { Raw } from 'vue';
-import type { Tax } from './taxes';
 import type Day from '@/utils/day';
-import type Decimal from 'decimal.js';
+import type { Tax } from './taxes';
 import type { ZodRawShape } from 'zod';
+import type Decimal from '@/utils/decimal';
+import type { SetOptional } from 'type-fest';
 import type { SchemaInfer } from '@/utils/validation';
 import type { InvoiceDetails } from './invoices';
 import type {
@@ -59,11 +62,58 @@ export enum EstimateStatus {
     EXPIRED = 'expired',
 }
 
+/** Modes de resynchronisation d'un devis lors de sa modification. */
+export enum EstimateResync {
+    /** Les informations figées dans le devis sont conservées. */
+    NONE = 'none',
+
+    /**
+     * Les informations figées dans le devis (vendeur, acheteur et, pour un devis lié
+     * à un booking, son matériel) sont reprises de leur état actuel.
+     */
+    SIMPLE = 'simple',
+
+    /**
+     * Comme `simple` et, en plus, les lignes additionnelles du devis sont reportées
+     * dans son booking (uniquement possible pour un devis lié à un booking).
+     */
+    FULL = 'full',
+}
+
+//
+// - Schemas secondaires
+//
+
+const EstimateLineTaxSchema = z.union([
+    // - Format standard.
+    z.strictObject({
+        name: z.string().optional(),
+        value: z.decimal(),
+    }),
+    // - Format "legacy".
+    z.strictObject({
+        name: z.string(),
+        is_rate: z.boolean(),
+        value: z.decimal(),
+    }),
+]);
+
 const LegacyEstimateTaxSchema = z.strictObject({
     name: z.string(),
     is_rate: z.boolean(),
     value: z.decimal(),
     total: z.decimal(),
+});
+
+const TaxBreakdownSchema = z.strictObject({
+    service: z.strictObject({
+        base: z.decimal(),
+        total: z.decimal(),
+    }),
+    goods: z.strictObject({
+        base: z.decimal(),
+        total: z.decimal(),
+    }),
 });
 
 const EstimateTaxSchema = z.union([
@@ -74,6 +124,7 @@ const EstimateTaxSchema = z.union([
         value: z.decimal(),
         base: z.decimal(),
         total: z.decimal(),
+        breakdown: TaxBreakdownSchema,
     }),
     // - Exemption / régime non-standard.
     z.strictObject({
@@ -86,22 +137,75 @@ const EstimateTaxSchema = z.union([
         ]),
         reason: z.string().array(),
         base: z.decimal(),
+        breakdown: TaxBreakdownSchema,
     }),
 ]);
+
+const EstimateMaterialSchema = z.strictObject({
+    name: z.string(),
+    reference: z.string(),
+    description: z.string().nullable(),
+    quantity: z.number().positive(),
+    unit_price: z.decimal(),
+    degressive_rate: z.decimal().nullable(),
+    unit_price_period: z.decimal().nullable(),
+    total_without_discount: z.decimal(),
+    discount_rate: z.decimal(),
+    total_discount: z.decimal(),
+    total_without_taxes: z.decimal(),
+    tax_regime: z.enum(TaxRegime).nullable(),
+    tax_exemption_code: z.enum(VatExemptionCode).nullable(),
+    tax_id: z.number().nullable(),
+    taxes: z.lazy(() => EstimateLineTaxSchema.array()).nullable(),
+    unit_replacement_price: z.decimal().nullable(),
+    total_replacement_price: z.decimal().nullable(),
+    is_hidden_on_bill: z.boolean(),
+});
+
+const EstimateLineSchema = z.strictObject({
+    uuid: z.uuid(),
+    is_service: z.boolean(),
+    description: z.string(),
+    quantity: z.number().positive(),
+    unit_price: z.decimal(),
+    total_without_discount: z.decimal(),
+    discount_rate: z.decimal(),
+    total_discount: z.decimal(),
+    total_without_taxes: z.decimal(),
+    tax_regime: z.enum(TaxRegime).nullable(),
+    tax_exemption_code: z.enum(VatExemptionCode).nullable(),
+    tax_id: z.number().nullable(),
+    taxes: z.lazy(() => EstimateLineTaxSchema.array()).nullable(),
+});
+
+const FrozenBuyerCompanySchema = z.lazy(() => (
+    CompanySummarySchema.partial({ id: true })
+));
+
+const FrozenBuyerSchema = z.lazy(() => (
+    BeneficiarySummarySchema.extend({
+        company: FrozenBuyerCompanySchema.nullable(),
+    })
+));
+
+//
+// - Schemas principaux
+//
 
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 const createEstimateSchemaFactory = <T extends ZodRawShape>(augmentation: T) => {
     const schema = z
         .strictObject({
             id: z.number(),
-            status: z.nativeEnum(EstimateStatus),
+            status: z.enum(EstimateStatus),
             date: z.datetime().optional(),
             url: z.string(),
             has_final_invoice: z.boolean(),
             total_without_taxes: z.decimal(),
-            global_tax_regime: z.nativeEnum(TaxRegime).nullable(),
-            global_tax_exemption_code: z.nativeEnum(VatExemptionCode).nullable(),
+            global_tax_regime: z.enum(TaxRegime).nullable(),
+            global_tax_exemption_code: z.enum(VatExemptionCode).nullable(),
             global_tax_exemption_reason: z.string().nullable(),
+            global_tax_breakdown: TaxBreakdownSchema.nullable(),
             total_with_taxes: z.decimal(),
             currency: z.currency(),
             created_at: z.datetime(),
@@ -117,7 +221,10 @@ const createEstimateSchemaFactory = <T extends ZodRawShape>(augmentation: T) => 
             total_taxes: z.lazy(() => LegacyEstimateTaxSchema.array()),
         }),
         schema.extend({
-            format: z.literal(BillingFormat.V3),
+            format: z.union([
+                z.literal(BillingFormat.V3),
+                z.literal(BillingFormat.V4),
+            ]),
             number: z.string().optional(),
             total_taxes: z.lazy(() => EstimateTaxSchema.array()).nullable(),
         }),
@@ -128,7 +235,7 @@ export const EstimateExcerptSchema = createEstimateSchemaFactory({});
 
 export const EstimateSchema = createEstimateSchemaFactory({
     due_date: z.day().nullable(),
-    due_delay: z.number().int().nullable(),
+    due_delay: z.int().nullable(),
     buyer: z.lazy(() => BeneficiarySummarySchema),
     lang: z.string(),
     related_invoices: z.lazy(() => InvoiceExcerptSchema.array()),
@@ -136,9 +243,24 @@ export const EstimateSchema = createEstimateSchemaFactory({
 
 export const EstimateDetailsSchema = createEstimateSchemaFactory({
     due_date: z.day().nullable(),
-    due_delay: z.number().int().nullable(),
-    buyer: z.lazy(() => BeneficiarySchema),
+    due_delay: z.int().nullable(),
     lang: z.string(),
+    buyer: z.lazy(() => (
+        BeneficiarySchema.extend({
+            // - L'acheteur, tel qu'il a été figé dans le devis.
+            '@frozen': FrozenBuyerSchema,
+        })
+    )),
+    booking: z.lazy(() => BookingSchema).nullable(),
+    materials: EstimateMaterialSchema.array(),
+    lines: EstimateLineSchema.array(),
+    will_report_invoice: z.boolean(),
+    is_standalone: z.boolean(),
+    is_editable: z.boolean(),
+    is_resyncable: z.boolean(),
+    is_outdated: z.boolean(),
+    global_discount_rate: z.decimal(),
+    special_mentions: z.string().nullable(),
     related_invoices: z.lazy(() => InvoiceExcerptSchema.array()),
 });
 
@@ -148,13 +270,25 @@ export const EstimateDetailsSchema = createEstimateSchemaFactory({
 // -
 // ------------------------------------------------------
 
+//
+// - Main Types
+//
+
 export type EstimateExcerpt = SchemaInfer<typeof EstimateExcerptSchema>;
 
 export type Estimate = SchemaInfer<typeof EstimateSchema>;
 
 export type EstimateDetails = SchemaInfer<typeof EstimateDetailsSchema>;
 
+//
+// - Secondary Types
+//
+
 export type EstimateTax = SchemaInfer<typeof EstimateTaxSchema>;
+
+export type EstimateMaterial = SchemaInfer<typeof EstimateMaterialSchema>;
+
+export type EstimateLine = SchemaInfer<typeof EstimateLineSchema>;
 
 //
 // - Création de facture
@@ -187,10 +321,15 @@ type GetAllParams = (
 );
 
 //
-// - Création
+// - Édition
 //
 
-export type EstimateCreateLine = {
+type BillingLineTaxData = {
+    name?: string,
+    value: Raw<Decimal>,
+};
+
+export type EstimateEditLine = {
     uuid: string,
     is_service: boolean,
     description: string | null,
@@ -200,7 +339,10 @@ export type EstimateCreateLine = {
     tax_regime: TaxRegime | null,
     tax_exemption_code: VatExemptionCode | null,
     tax_id: Tax['id'] | null,
+    taxes?: BillingLineTaxData[] | null,
 };
+
+export type EstimateCreateLine = EstimateEditLine;
 
 export type EstimateCreate = {
     buyer_id: number,
@@ -210,6 +352,10 @@ export type EstimateCreate = {
     global_discount_rate: Raw<Decimal>,
     special_mentions?: string | null,
 };
+
+export type EstimateEdit = (
+    SetOptional<EstimateCreate, 'buyer_id'>
+);
 
 // ------------------------------------------------------
 // -
@@ -229,6 +375,12 @@ const one = async (id: Estimate['id']): Promise<EstimateDetails> => {
 
 const create = async (data: EstimateCreate): Promise<EstimateDetails> => {
     const response = await requester.post('/estimates', data);
+    return EstimateDetailsSchema.parse(response);
+};
+
+const update = async (id: Estimate['id'], data: EstimateEdit, resync?: EstimateResync): Promise<EstimateDetails> => {
+    const params = resync !== undefined ? { resync } : undefined;
+    const response = await requester.put(`/estimates/${id}`, data, { params });
     return EstimateDetailsSchema.parse(response);
 };
 
@@ -257,6 +409,7 @@ export default {
     updateStatus,
     finalize,
     create,
+    update,
     createInvoice,
     remove,
 };

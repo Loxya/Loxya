@@ -4,7 +4,7 @@ import config, { ReturnPolicy } from '@/globals/config';
 import type DateTime from '@/utils/datetime';
 import type { BookingContext } from '../_types';
 
-const getTimelineBookingClassNames = (context: BookingContext, now: DateTime): string[] => {
+const getTimelineBookingClassNames = (context: BookingContext, now: DateTime, keepColorWhenPast: boolean): string[] => {
     const { isExcerpt, booking } = context;
     const isOngoing = now.isBetween(booking.mobilization_period);
     const isPast = booking.mobilization_period.isBefore(now);
@@ -41,6 +41,10 @@ const getTimelineBookingClassNames = (context: BookingContext, now: DateTime): s
 
         if (!isOverdue && isConfirmed && !isReturnInventoryDone && hasMaterials) {
             classNames.push('timeline-event--no-return-inventory');
+        }
+
+        if (keepColorWhenPast) {
+            classNames.push('timeline-event--keep-color');
         }
     }
 

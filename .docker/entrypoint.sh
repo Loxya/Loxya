@@ -63,21 +63,35 @@ echo "   pm.start_servers = $START_SERVERS"
 #
 
 echo "[Entrypoint] Génération des tâches CRON..."
+
+# - Décalage des timing CRON propre au conteneur, dérivé du nom d'hôte.
+#   Permet d'éviter de déclencher les `@daily` / `@hourly` au même instant
+#   dans le cas ou plusieurs conteneurs seraient en execution simultanément
+#   (et donc mitiger un éventuel pic de charge lié).
+CRON_JITTER_SEED=$(hostname | cksum | cut -d' ' -f1)
+CRON_JITTER_HOUR=$(( CRON_JITTER_SEED / 60 % 5 )) # - Fenêtre 0h-4h.
+CRON_JITTER_MINUTE=$(( CRON_JITTER_SEED % 60 ))
+
 LOXYA_CRON_SOURCE="/opt/loxya/src/App/Config/CRON.json"
 LOXYA_CRON_PATH="/etc/crontabs/loxya"
+
+# - On repart toujours d'un fichier vide.
+echo -n '' > "$LOXYA_CRON_PATH"
+chown loxya:loxya "$LOXYA_CRON_PATH"
+chmod 640 "$LOXYA_CRON_PATH"
+
 if [ -f "$LOXYA_CRON_SOURCE" ]; then
-    echo -n '' > "$LOXYA_CRON_PATH" && chmod 640 "$LOXYA_CRON_PATH"
     jq -c '.[]' "$LOXYA_CRON_SOURCE" | while read -r task; do
         time=$(echo "$task" | jq -r '.time // empty')
         command=$(echo "$task" | jq -r '.command')
 
         if [ -n "$time" ]; then
             case "${time#@}" in
-                daily)   schedule="0 0 * * *" ;;
-                hourly)  schedule="0 * * * *" ;;
-                weekly)  schedule="0 0 * * 0" ;;
-                monthly) schedule="0 0 1 * *" ;;
-                yearly)  schedule="0 0 1 1 *" ;;
+                daily)   schedule="$CRON_JITTER_MINUTE $CRON_JITTER_HOUR * * *" ;;
+                hourly)  schedule="$CRON_JITTER_MINUTE * * * *" ;;
+                weekly)  schedule="$CRON_JITTER_MINUTE $CRON_JITTER_HOUR * * 0" ;;
+                monthly) schedule="$CRON_JITTER_MINUTE $CRON_JITTER_HOUR 1 * *" ;;
+                yearly)  schedule="$CRON_JITTER_MINUTE $CRON_JITTER_HOUR 1 1 *" ;;
                 *)       schedule="@$time" ;;
             esac
         else
@@ -86,20 +100,17 @@ if [ -f "$LOXYA_CRON_SOURCE" ]; then
             day=$(echo "$task" | jq -r '.day // "*"')
             month=$(echo "$task" | jq -r '.month // "*"')
             weekday=$(echo "$task" | jq -r '.weekday // "*"')
+            second=$(echo "$task" | jq -r '.second // empty')
             schedule="$minute $hour $day $month $weekday"
+
+            if [ -n "$second" ]; then
+                schedule="$second $schedule *"
+            fi
         fi
-
-        full_command="OUTPUT=\`/opt/loxya/bin/console $command 2>&1\` || echo \"[ERROR] \$(date) - \$OUTPUT\" >> /var/loxya/logs/cron.log; exit 0"
-        echo "$schedule $full_command" >> "$LOXYA_CRON_PATH"
+        echo "$schedule /opt/loxya/bin/console $command" >> "$LOXYA_CRON_PATH"
     done
-
-    if [ ! -s "$LOXYA_CRON_PATH" ]; then
-        echo "=> Aucun CRON actif, suppression du fichier CRON."
-        rm -f "$LOXYA_CRON_PATH"
-    fi
 else
     echo "=> Aucun CRON à configurer."
-    rm -rf "$LOXYA_CRON_PATH"
 fi
 
 #

@@ -66,11 +66,11 @@ const EditTag = defineComponent({
         },
 
         title(): string {
-            const { __, isNew } = this;
+            const { __, isNew, tag } = this;
 
             return isNew
                 ? __('title-create')
-                : __('title-edit');
+                : __('title-edit', { name: tag!.name });
         },
     },
     mounted() {

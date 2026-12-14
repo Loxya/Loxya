@@ -10,21 +10,25 @@ use Loxya\Errors\Exception\ApiTooManyRequestsException;
 use Loxya\Errors\Exception\HttpTooManyRequestsException;
 use Loxya\Errors\Renderer\HtmlErrorRenderer;
 use Loxya\Errors\Renderer\JsonErrorRenderer;
+use Loxya\Services\Monitoring;
 use Loxya\Support\Validation\ValidationsException;
 use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpException;
 use Slim\Handlers\ErrorHandler as CoreErrorHandler;
+use Slim\Interfaces\ErrorRendererInterface;
 
 class ErrorHandler extends CoreErrorHandler
 {
     protected string $defaultErrorRendererContentType = 'application/json';
     protected $defaultErrorRenderer = JsonErrorRenderer::class;
 
+    /** @var array<string, class-string<ErrorRendererInterface>> */
     protected array $errorRenderers = [
         'application/json' => JsonErrorRenderer::class,
         'text/html' => HtmlErrorRenderer::class,
     ];
 
+    #[\Override]
     protected function determineStatusCode(): int
     {
         if ($this->method === 'OPTIONS') {
@@ -50,6 +54,7 @@ class ErrorHandler extends CoreErrorHandler
         return StatusCode::STATUS_INTERNAL_SERVER_ERROR;
     }
 
+    #[\Override]
     protected function respond(): ResponseInterface
     {
         $response = parent::respond();
@@ -61,7 +66,7 @@ class ErrorHandler extends CoreErrorHandler
             ) &&
             $this->exception->getRetryAt() !== null
         ) {
-            $retryAfter = $this->exception->getRetryAt()->diffInSeconds();
+            $retryAfter = (int) $this->exception->getRetryAt()->diffInSeconds(absolute: true);
             if ($retryAfter > 0) {
                 $response = $response->withHeader('Retry-After', $retryAfter);
             }
@@ -70,12 +75,16 @@ class ErrorHandler extends CoreErrorHandler
         return $response;
     }
 
+    #[\Override]
     protected function writeToErrorLog(): void
     {
         $isIgnoredException = (
             $this->exception instanceof ModelNotFoundException ||
             $this->exception instanceof ValidationsException ||
-            $this->exception instanceof ApiException ||
+            (
+                $this->exception instanceof ApiException &&
+                $this->exception->getStatusCode() < 500
+            ) ||
             (
                 $this->exception instanceof HttpException &&
                 $this->exception->getCode() < 500
@@ -84,6 +93,13 @@ class ErrorHandler extends CoreErrorHandler
         if ($isIgnoredException) {
             return;
         }
+
+        // - Remontée monitoring (si activée).
+        $monitoring = container(Monitoring::class);
+        if ($monitoring->isEnabled()) {
+            $monitoring->captureException($this->exception);
+        }
+
         parent::writeToErrorLog();
     }
 }

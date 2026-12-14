@@ -1,5 +1,5 @@
 import pick from 'lodash/pick';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import TaxRegime from '@/utils/invoicing/tax-regime';
 import areTaxesEqualsFactory from './areLineTaxesEquals';
@@ -45,7 +45,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                 const name: UnsyncedDataValue<string> = (() => {
                     const base = material.name;
                     const current = bookingMaterial.name;
-                    const isUnsynced = !material.is_deleted && base !== current;
+                    const isUnsynced = !material.is_trashed && base !== current;
 
                     return {
                         base,
@@ -58,7 +58,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                 const reference: UnsyncedDataValue<string> = (() => {
                     const base = material.reference;
                     const current = bookingMaterial.reference;
-                    const isUnsynced = !material.is_deleted && base !== current;
+                    const isUnsynced = !material.is_trashed && base !== current;
 
                     return {
                         base,
@@ -69,11 +69,11 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                 })();
 
                 const unitPrice: UnsyncedDataValue<PriceDetails, Decimal> = (() => {
-                    const basePrice = material.rental_price ?? new Decimal(0);
+                    const basePrice = material.rental_price ?? Decimal.zero();
                     const currentPrice = data?.unit_price ?? null;
 
-                    const isUnsynced = material.is_deleted || currentPrice === null ? false : (
-                        hasUnsyncedCurrency || !currentPrice.equals(basePrice)
+                    const isUnsynced = material.is_trashed || currentPrice === null ? false : (
+                        hasUnsyncedCurrency || !currentPrice.isEqualTo(basePrice)
                     );
 
                     const isResyncable = isUnsynced && !hasUnsyncedCurrency;
@@ -83,7 +83,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                         if (currentPrice !== null) {
                             return currentPrice;
                         }
-                        return !hasUnsyncedCurrency ? base.amount : new Decimal(0);
+                        return !hasUnsyncedCurrency ? base.amount : Decimal.zero();
                     })();
 
                     return {
@@ -101,9 +101,9 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                     // - Si la valeur courante et la base sont nulles, alors ce n'est pas unsynced.
                     //   Si la valeur courante est non nulle, alors c'est unsynced quand la base est
                     //   nulle ou qu'elle est différente de la valeur courante.
-                    const isUnsynced = !material.is_deleted && (
+                    const isUnsynced = !material.is_trashed && (
                         current !== null
-                            ? base === null || !base.equals(current)
+                            ? base === null || !base.isEqualTo(current)
                             : base !== null
                     );
 
@@ -116,9 +116,9 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                 })();
 
                 const degressiveRate: UnsyncedDataValue<Decimal> = (() => {
-                    const base = material.degressive_rate ?? new Decimal(booking.operation_period.asDays());
+                    const base = material.degressive_rate ?? Decimal.of(booking.operation_period.asDays());
                     const current = bookingMaterial.degressive_rate;
-                    const isUnsynced = !material.is_deleted && !current.equals(base);
+                    const isUnsynced = !material.is_trashed && !current.isEqualTo(base);
 
                     return {
                         base,
@@ -129,27 +129,27 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                 })();
 
                 const unitPricePeriod = unitPrice.current
-                    .times(degressiveRate.current)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .multipliedBy(degressiveRate.current)
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 // eslint-disable-next-line @typescript-eslint/prefer-destructuring
                 const quantity = bookingMaterial.quantity;
 
                 const totalWithoutDiscount = unitPricePeriod
-                    .times(bookingMaterial.quantity)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .multipliedBy(bookingMaterial.quantity)
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 const discountRate: Decimal = data !== undefined
                     ? data.discount_rate
-                    : new Decimal(0);
+                    : Decimal.zero();
 
                 const totalDiscount = totalWithoutDiscount
-                    .times(discountRate.dividedBy(100).toDecimalPlaces(6))
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .multipliedBy(discountRate.dividedBy(100, 6))
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 const totalWithoutTaxes = totalWithoutDiscount
                     .minus(totalDiscount)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .toScale(2, RoundingMode.HALF_UP);
 
                 const taxRegime: UnsyncedDataValue<TaxRegime | null> = (() => {
                     const base: TaxRegime | null = (() => {
@@ -178,7 +178,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                         return data?.tax_regime ?? base;
                     })();
 
-                    const isUnsynced = !material.is_deleted && base !== current;
+                    const isUnsynced = !material.is_trashed && base !== current;
                     return {
                         base,
                         current,
@@ -216,7 +216,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                             : null;
                     })();
 
-                    const isUnsynced = !material.is_deleted && base !== current;
+                    const isUnsynced = !material.is_trashed && base !== current;
                     return {
                         base,
                         current,
@@ -262,7 +262,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                             : null;
                     })();
 
-                    const isUnsynced = !material.is_deleted && base !== current;
+                    const isUnsynced = !material.is_trashed && base !== current;
                     return {
                         base,
                         current,
@@ -326,7 +326,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                             : liveTax.components;
                     })();
 
-                    const isUnsynced = !material.is_deleted && !areTaxesEquals(base, current);
+                    const isUnsynced = !material.is_trashed && !areTaxesEquals(base, current);
                     return {
                         base,
                         current,
@@ -377,6 +377,7 @@ const getMaterialsDataFactory = (allTaxes: LiveTax[]) => (
                     is_discountable: isDiscountable,
                     is_unsynced: isUnsynced,
                     is_resyncable: isResyncable,
+                    is_static: false,
                     unit_price: unitPrice,
                     degressive_rate: degressiveRate,
                     unit_price_period: unitPricePeriod,

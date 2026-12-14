@@ -50,7 +50,7 @@ trait ConfigurationTrait
     }
 
     // phpcs:ignore SlevomatCodingStandard.TypeHints.ReturnTypeHint.MissingNativeTypeHint
-    public function setConfig(ConfigInterface $config)
+    public function setConfig(ConfigInterface $config): never
     {
         throw new \Exception('Not implemented.');
     }

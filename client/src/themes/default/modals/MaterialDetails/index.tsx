@@ -1,5 +1,6 @@
 import './index.scss';
 import { defineComponent } from 'vue';
+import { Group } from '@/stores/api/groups';
 import apiMaterials from '@/stores/api/materials';
 import CriticalError from '@/themes/default/components/CriticalError';
 import { Tab, Tabs } from '@/themes/default/components/Tabs';
@@ -35,7 +36,7 @@ type Data = {
     material: MaterialDetails | null,
     hasCriticalError: boolean,
     isFetched: boolean,
-    selectedTabIndex: number,
+    selectedTab: TabIndex,
 };
 
 /** Modale de détails d'un matériel. */
@@ -63,10 +64,15 @@ const MaterialDetailsModal = defineComponent({
     data(): Data {
         return {
             material: null,
-            hasCriticalError: false,
             isFetched: false,
-            selectedTabIndex: this.defaultTab,
+            hasCriticalError: false,
+            selectedTab: this.defaultTab,
         };
+    },
+    computed: {
+        isReadonly(): boolean {
+            return this.$store.getters['auth/is'](Group.SCHEDULING);
+        },
     },
     mounted() {
         this.fetchData();
@@ -82,8 +88,8 @@ const MaterialDetailsModal = defineComponent({
             this.$emit('close');
         },
 
-        handleTabChanged(index: number) {
-            this.selectedTabIndex = index;
+        handleTabChanged(id: TabIndex) {
+            this.selectedTab = id;
         },
 
         // ------------------------------------------------------
@@ -116,6 +122,7 @@ const MaterialDetailsModal = defineComponent({
             __,
             material,
             isFetched,
+            isReadonly,
             defaultTab,
             hasCriticalError,
             handleTabChanged,
@@ -160,16 +167,18 @@ const MaterialDetailsModal = defineComponent({
                         >
                             {__('global.action-view')}
                         </Button>
-                        <Button
-                            type="edit"
-                            to={{
-                                name: 'edit-material',
-                                params: { id: material.id.toString() },
-                            }}
-                            collapsible
-                        >
-                            {__('global.action-edit')}
-                        </Button>
+                        {!isReadonly && (
+                            <Button
+                                type="edit"
+                                to={{
+                                    name: 'edit-material',
+                                    params: { id: material.id.toString() },
+                                }}
+                                collapsible
+                            >
+                                {__('global.action-edit')}
+                            </Button>
+                        )}
                     </div>
                     <Button
                         type="close"

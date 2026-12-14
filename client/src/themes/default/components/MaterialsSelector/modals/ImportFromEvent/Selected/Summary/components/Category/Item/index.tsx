@@ -1,5 +1,5 @@
 import './index.scss';
-import Decimal from 'decimal.js';
+import Decimal, { RoundingMode } from '@/utils/decimal';
 import config from '@/globals/config';
 import { defineComponent } from 'vue';
 import formatAmount from '@/utils/formatAmount';
@@ -54,7 +54,7 @@ const ImportFromEventSelectedSummaryCategoryItem = defineComponent({
         unitPrice(): { price: Decimal, currency: Currency } {
             if (!this.withBilling) {
                 return {
-                    price: new Decimal(0),
+                    price: Decimal.zero(),
                     currency: config.currency,
                 };
             }
@@ -62,7 +62,7 @@ const ImportFromEventSelectedSummaryCategoryItem = defineComponent({
 
             const isUnsynced = rentalPriceData.override === null ? false : (
                 !rentalPriceData.override.currency.isSame(rentalPriceData.sync.currency) ||
-                !rentalPriceData.override.rentalPrice.equals(rentalPriceData.sync.rentalPrice)
+                !rentalPriceData.override.rentalPrice.isEqualTo(rentalPriceData.sync.rentalPrice)
             );
 
             const price = isUnsynced
@@ -79,29 +79,28 @@ const ImportFromEventSelectedSummaryCategoryItem = defineComponent({
         totalPrice(): { price: Decimal, currency: Currency } {
             if (!this.withBilling) {
                 return {
-                    price: new Decimal(0),
+                    price: Decimal.zero(),
                     currency: config.currency,
                 };
             }
             const rentalPriceData = getRentalPriceData(this.material);
 
             const totalPriceSync = rentalPriceData.sync.rentalPrice
-                .times(this.quantity)
-                .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                .multipliedBy(this.quantity)
+                .toScale(2, RoundingMode.HALF_UP);
 
             let totalPriceOverride = null;
             if (rentalPriceData.override !== null) {
                 totalPriceOverride = rentalPriceData.override.rentalPrice
-                    .times(this.quantity)
-                    .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+                    .multipliedBy(this.quantity)
+                    .toScale(2, RoundingMode.HALF_UP);
             }
 
             const isUnsynced = totalPriceOverride === null ? false : (
                 !rentalPriceData.override!.currency.isSame(rentalPriceData.sync.currency) ||
-                !totalPriceOverride.equals(totalPriceSync)
+                !totalPriceOverride.isEqualTo(totalPriceSync)
             );
 
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
             const price = isUnsynced ? totalPriceOverride! : totalPriceSync;
             const currency = isUnsynced
                 ? rentalPriceData.override!.currency

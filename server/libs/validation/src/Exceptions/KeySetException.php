@@ -14,7 +14,7 @@ use function count;
  */
 final class KeySetException extends GroupedValidationException implements NonOmissibleException
 {
-    public const STRUCTURE = 'structure';
+    public const string STRUCTURE = 'structure';
 
     protected $defaultTemplates = [
         self::MODE_DEFAULT => [
@@ -24,6 +24,7 @@ final class KeySetException extends GroupedValidationException implements NonOmi
         ],
     ];
 
+    #[\Override]
     protected function chooseTemplate(): string
     {
         if (count($this->getChildren()) === 0) {

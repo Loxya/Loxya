@@ -22,7 +22,7 @@ final class EmailCommand extends Command
         $this->mailer = $mailer;
     }
 
-    protected function configure()
+    protected function configure(): void
     {
         $this
             ->setDescription("Test de la configuration de l'envoi d'e-mails.")

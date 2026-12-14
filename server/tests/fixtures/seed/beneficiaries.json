@@ -46,5 +46,17 @@
         "created_at": "2022-04-01 13:17:00",
         "updated_at": "2022-04-01 13:17:00",
         "deleted_at": null
+    },
+    {
+        "id": 5,
+        "person_id": 9,
+        "reference": null,
+        "company_id": 3,
+        "note": null,
+        "color": null,
+        "can_make_reservation": false,
+        "created_at": "2021-02-12 13:21:02",
+        "updated_at": "2021-02-12 13:21:02",
+        "deleted_at": null
     }
 ]

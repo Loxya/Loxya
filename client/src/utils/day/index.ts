@@ -15,6 +15,7 @@ import type {
     ManipulateUnitWithoutDay,
 } from './_constants';
 
+/** Une valeur utilisable comme valeur d'entrée. */
 export type DayInput = string | Day | DateTime | Date;
 
 /** Un jour (e.g. `2024-01-01`) */

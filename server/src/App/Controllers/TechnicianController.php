@@ -9,7 +9,6 @@ use Loxya\Config\Config;
 use Loxya\Config\Enums\Feature;
 use Loxya\Http\Request;
 use Loxya\Models\Document;
-use Loxya\Models\Enums\Group;
 use Loxya\Models\Event;
 use Loxya\Models\EventTechnician;
 use Loxya\Models\Technician;
@@ -49,7 +48,7 @@ final class TechnicianController extends BaseController
                 static fn (Builder $subQuery) => (
                     $subQuery->whereDoesntHave('assignments', (
                         static function (Builder $subSubQuery) use ($availabilityPeriod) {
-                            /** @var Builder|EventTechnician $subSubQuery */
+                            /** @var Builder<EventTechnician> $subSubQuery */
                             $subSubQuery->inPeriod($availabilityPeriod);
                         }
                     ))
@@ -67,7 +66,7 @@ final class TechnicianController extends BaseController
                 $subQuery->onlyTrashed()
             ))
             ->when($orderBy !== null, static fn (Builder $subQuery) => (
-                $subQuery->customOrderBy($orderBy['column'], $orderBy['direction'])
+                $subQuery->orderBy($orderBy['column'], $orderBy['direction'])
             ));
 
         $results = $this->paginate($request, $query, $limit);
@@ -90,11 +89,11 @@ final class TechnicianController extends BaseController
                     $rolesQuery->where('roles.id', $role)
                 ))
             ))
-            ->customOrderBy('full_name')->get()
+            ->orderBy('full_name')->get()
             ->map(static function ($technician) use ($event) {
                 $events = $technician->assignments()
                     ->whereHas('event', static function (Builder $query) use ($event) {
-                        /** @var Builder|Event $query */
+                        /** @var Builder<Event> $query */
                         $query
                             ->inPeriod($event, withOverdue: false)
                             ->where('id', '!=', $event->id)
@@ -143,7 +142,7 @@ final class TechnicianController extends BaseController
             );
         }
 
-        $query = Technician::query()->customOrderBy('full_name');
+        $query = Technician::query()->orderBy('full_name');
         $results = $paginated
             ? $this->paginate($request, $query, $limit)
             : $query->get();
@@ -151,7 +150,7 @@ final class TechnicianController extends BaseController
         $processor = static function (Technician $technician) use ($period) {
             $events = $technician->assignments()
                 ->whereHas('event', static function (Builder $query) use ($period) {
-                    /** @var Builder|Event $query */
+                    /** @var Builder<Event> $query */
                     $query
                         ->inPeriod($period, withOverdue: false)
                         ->where('deleted_at', null);
@@ -253,22 +252,16 @@ final class TechnicianController extends BaseController
             throw new HttpNotFoundException($request, "Technician feature is disabled.");
         }
 
-        $withUser = Auth::is(Group::ADMINISTRATION)
-            ? $request->getBooleanQueryParam('withUser', false)
-            : false;
-
         $postData = (array) $request->getParsedBody();
         if (empty($postData)) {
             throw new HttpBadRequestException($request, "No data was provided.");
         }
 
         $postData = Technician::unserialize($postData);
-        if (!$withUser) {
-            $postData = Arr::except($postData, ['user', 'user_id']);
-        }
+        $postData = Arr::except($postData, ['user', 'user_id']);
 
         try {
-            $technician = Technician::new($postData, $withUser);
+            $technician = Technician::new($postData);
         } catch (ValidationsException $e) {
             $errors = Technician::serializeValidation($e->getValidationErrors());
             throw new ValidationsException($errors);
@@ -285,9 +278,6 @@ final class TechnicianController extends BaseController
         }
 
         $id = $request->getIntegerAttribute('id');
-        $withUser = Auth::is(Group::ADMINISTRATION)
-            ? $request->getBooleanQueryParam('withUser', false)
-            : false;
 
         $technician = Technician::findOrFail($id);
 
@@ -297,12 +287,10 @@ final class TechnicianController extends BaseController
         }
 
         $postData = Technician::unserialize($postData);
-        if (!$withUser) {
-            $postData = Arr::except($postData, ['user', 'user_id']);
-        }
+        $postData = Arr::except($postData, ['user', 'user_id']);
 
         try {
-            $technician->edit($postData, $withUser);
+            $technician->edit($postData);
         } catch (ValidationsException $e) {
             $errors = Technician::serializeValidation($e->getValidationErrors());
             throw new ValidationsException($errors);

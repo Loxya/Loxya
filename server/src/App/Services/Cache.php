@@ -6,6 +6,7 @@ namespace Loxya\Services;
 use Loxya\Config\Config;
 use phpmock\environment\MockEnvironment;
 use phpmock\MockBuilder as TimeFunctionMockBuilder;
+use Symfony\Component\Cache\Adapter\AdapterInterface;
 use Symfony\Component\Cache\Adapter\FilesystemAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 
@@ -13,7 +14,13 @@ final class Cache extends TagAwareAdapter
 {
     private static ?MockEnvironment $testNowMock = null;
 
-    public function __construct()
+    /**
+     * Constructeur.
+     *
+     * @param AdapterInterface|null $storage Le stockage à utiliser, ou `null`
+     *                                       pour celui de l'application.
+     */
+    public function __construct(AdapterInterface|null $storage = null)
     {
         // - Dans les environnements de test, on défini l'environnement mockés
         //   avant toute chose sans quoi il ne sera plus possible de le faire après.
@@ -21,7 +28,7 @@ final class Cache extends TagAwareAdapter
             static::getMockEnvironment()->define();
         }
 
-        $storage = new FilesystemAdapter('core', 0, CACHE_FOLDER);
+        $storage ??= new FilesystemAdapter('core', 0, CACHE_FOLDER);
         parent::__construct(new TagAwareAdapter($storage));
     }
 
@@ -30,7 +37,7 @@ final class Cache extends TagAwareAdapter
      *
      * @param \DateTimeInterface|null $testNow La date de test à fixer, ou `null` pour la réinitialiser.
      */
-    public static function setTestNow(\DateTimeInterface|null $testNow = null)
+    public static function setTestNow(\DateTimeInterface|null $testNow = null): void
     {
         // - S'il y a déjà un mock en place, on le désactive avant de faire quoi que ce soit.
         if (static::$testNowMock !== null) {

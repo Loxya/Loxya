@@ -12,33 +12,24 @@ use function Sabre\Xml\Deserializer\keyValue;
 
 class BillingReference implements XmlSerializable, XmlDeserializable
 {
-    private $invoiceDocumentReference;
+    private ?InvoiceDocumentReference $invoiceDocumentReference;
 
     private ?string $lineId = null;
 
     // phpcs:ignore SlevomatCodingStandard.Functions.DisallowEmptyFunction
     final public function __construct() {}
 
-    /**
-     * @return ?InvoiceDocumentReference
-     */
     public function getInvoiceDocumentReference(): ?InvoiceDocumentReference
     {
         return $this->invoiceDocumentReference;
     }
 
-    /**
-     * @return static
-     */
-    public function setInvoiceDocumentReference($invoiceDocumentReference)
+    public function setInvoiceDocumentReference(?InvoiceDocumentReference $invoiceDocumentReference): static
     {
         $this->invoiceDocumentReference = $invoiceDocumentReference;
         return $this;
     }
 
-    /**
-     * Get the line identifier inside the previous invoice (cac:BillingReferenceLine/cbc:ID).
-     */
     public function getLineId(): ?string
     {
         return $this->lineId;
@@ -46,10 +37,8 @@ class BillingReference implements XmlSerializable, XmlDeserializable
 
     /**
      * Set the line identifier inside the previous invoice (cac:BillingReferenceLine/cbc:ID).
-     *
-     * @return static
      */
-    public function setLineId(?string $lineId)
+    public function setLineId(?string $lineId): static
     {
         $this->lineId = $lineId;
         return $this;
@@ -59,10 +48,8 @@ class BillingReference implements XmlSerializable, XmlDeserializable
      * The validate function that is called during xml writing to valid the data of the object.
      *
      * @throws InvalidArgumentException An error with information about required data that is missing to write the XML
-     *
-     * @return void
      */
-    public function validate()
+    public function validate(): void
     {
         if ($this->invoiceDocumentReference === null) {
             throw new InvalidArgumentException('Missing billingreference invoicedocumentreference');
@@ -71,10 +58,6 @@ class BillingReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlSerialize method is called during xml writing.
-     *
-     * @param Writer $writer
-     *
-     * @return void
      */
     public function xmlSerialize(Writer $writer): void
     {
@@ -93,12 +76,8 @@ class BillingReference implements XmlSerializable, XmlDeserializable
 
     /**
      * The xmlDeserialize method is called during xml reading.
-     *
-     * @param Reader $reader
-     *
-     * @return static
      */
-    public static function xmlDeserialize(Reader $reader)
+    public static function xmlDeserialize(Reader $reader): static
     {
         $keyValues = keyValue($reader);
 

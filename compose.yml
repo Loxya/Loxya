@@ -7,7 +7,7 @@
 #
 # ===============================================================
 
-name: loxya-dev
+name: loxya-premium-dev
 
 services:
     # - Loxya
@@ -35,6 +35,7 @@ services:
         depends_on:
             - db
         extra_hosts:
+            - "cloud.loxya.test:host-gateway"
             - "host.docker.internal:host-gateway"
 
     # - Database
@@ -46,6 +47,7 @@ services:
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_unicode_ci
             - --authentication-policy=mysql_native_password
+            - --log-error-suppression-list=MY-015116
         env_file:
             - path: .env
               required: false
@@ -60,10 +62,10 @@ services:
         networks:
             - loxya-db-network
 
-    # - Maildev
-    maildev:
-        container_name: loxya-maildev
-        image: maildev/maildev
+    # - Mailbox (dev)
+    mailbox:
+        container_name: loxya-mailbox
+        image: axllent/mailpit
         env_file:
             - path: .env
               required: false
@@ -71,7 +73,7 @@ services:
         environment:
             TZ: Europe/Paris
         ports:
-            - "${DOCKER_MAILDEV_PORT:-1081}:1080"
+            - "${DOCKER_MAILBOX_PORT:-1081}:8025"
         networks:
             - loxya-network
 

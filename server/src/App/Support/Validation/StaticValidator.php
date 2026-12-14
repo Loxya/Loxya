@@ -12,6 +12,8 @@ interface StaticValidator extends Core\StaticValidator
 
     public static function nameLike(): ChainedValidator;
 
+    public static function schema(Key ...$rule): ChainedValidator;
+
     public static function schemaStrict(Key ...$rule): ChainedValidator;
 
     public static function enumValue(string $enumClass): ChainedValidator;

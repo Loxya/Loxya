@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 namespace Loxya\Tests;
 
+use Carbon\Carbon;
 use Fig\Http\Message\StatusCodeInterface as StatusCode;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Loxya\Models\Park;
 use Loxya\Support\Arr;
@@ -77,7 +77,7 @@ final class ParksTest extends ApiTestCase
             self::data(2),
         ]);
 
-        $this->client->get('/api/parks?deleted=1');
+        $this->client->get('/api/parks', ['deleted' => true]);
         $this->assertStatusCode(StatusCode::STATUS_OK);
         $this->assertResponsePaginatedData(0);
     }

@@ -1,0 +1,436 @@
+[
+    {
+        "id": 1,
+        "date": "2020-01-30 14:00:00",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 1,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2020-00001",
+            "date": "2020-01-30 14:00:00",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Testing, Inc",
+            "buyer_registration_id": "12345678900001",
+            "currency": "EUR",
+            "total_without_taxes": "544.13",
+            "total_tax_amount": "60.00",
+            "total_with_taxes": "604.13",
+            "taxes": [
+                {
+                    "name": "T.V.A.",
+                    "total": "60.00",
+                    "value": "20.000",
+                    "is_rate": true
+                }
+            ]
+        },
+        "previous_signature": "0000000000000000000000000000000000000000000000000000000000000000",
+        "signature": "159f6474e83485216701e15673efabe2b53030dcefed1ba75bbdb856701ae9b9",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 2,
+        "date": "2020-02-01 10:00:00",
+        "type": "payment",
+        "periodicity": null,
+        "invoice_id": 1,
+        "invoice_payment_id": 1,
+        "data": {
+            "invoice": {
+                "number": "2020-00001",
+                "is_refund": false
+            },
+            "date": "2020-02-01 10:00:00",
+            "amount": "200.00",
+            "method": "card",
+            "reference": "PAY-0001",
+            "currency": "EUR",
+            "taxes": null
+        },
+        "previous_signature": "159f6474e83485216701e15673efabe2b53030dcefed1ba75bbdb856701ae9b9",
+        "signature": "4401f29363477656e4559e6d7b78562218866ac7f49b62b9e06a4c8e682381b3",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 3,
+        "date": "2020-02-10 15:30:00",
+        "type": "payment",
+        "periodicity": null,
+        "invoice_id": 1,
+        "invoice_payment_id": 2,
+        "data": {
+            "invoice": {
+                "number": "2020-00001",
+                "is_refund": false
+            },
+            "date": "2020-02-10 15:30:00",
+            "amount": "150.00",
+            "method": "transfer",
+            "reference": null,
+            "currency": "EUR",
+            "taxes": null
+        },
+        "previous_signature": "4401f29363477656e4559e6d7b78562218866ac7f49b62b9e06a4c8e682381b3",
+        "signature": "02405f7d8b5cafe24a1224acbc32e95aca53094e4ac2e5d0a10555e7faf28c06",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 4,
+        "date": "2020-06-16 12:30:45",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 2,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2020-00002",
+            "date": "2020-06-16 12:30:45",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Roger Rabbit",
+            "buyer_registration_id": null,
+            "currency": "EUR",
+            "total_without_taxes": "3406.51",
+            "total_tax_amount": "578.70",
+            "total_with_taxes": "3985.21",
+            "taxes": [
+                {
+                    "base": "2380.51",
+                    "type": "S",
+                    "total": "476.10",
+                    "value": "20.000",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "2380.51",
+                            "total": "476.10"
+                        }
+                    }
+                },
+                {
+                    "base": "1026.00",
+                    "type": "S",
+                    "total": "102.60",
+                    "value": "10.000",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "1026.00",
+                            "total": "102.60"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "02405f7d8b5cafe24a1224acbc32e95aca53094e4ac2e5d0a10555e7faf28c06",
+        "signature": "62ebf93eee18d33d4b99cc44c6c0f832041dd1497d9e23cf10d54d2c3ca73608",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 5,
+        "date": "2020-06-20 09:15:00",
+        "type": "payment",
+        "periodicity": null,
+        "invoice_id": 2,
+        "invoice_payment_id": 3,
+        "data": {
+            "invoice": {
+                "number": "2020-00002",
+                "is_refund": false
+            },
+            "date": "2020-06-20 09:15:00",
+            "amount": "3985.21",
+            "method": "transfer",
+            "reference": "PAY-0002",
+            "currency": "EUR",
+            "taxes": [
+                {
+                    "rate": "20.000",
+                    "type": "S",
+                    "amount": "2856.61",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "2380.51",
+                            "total": "476.10"
+                        }
+                    }
+                },
+                {
+                    "rate": "10.000",
+                    "type": "S",
+                    "amount": "1128.60",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "1026.00",
+                            "total": "102.60"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "62ebf93eee18d33d4b99cc44c6c0f832041dd1497d9e23cf10d54d2c3ca73608",
+        "signature": "3b21af43a2a69ca2c257613094c80b1cf7109bc34581171e28b9c28c93b9045f",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 6,
+        "date": "2020-09-15 10:00:00",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 3,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2020-00003",
+            "date": "2020-09-15 10:00:00",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Testing GmbH",
+            "buyer_registration_id": "HRB 123456 B",
+            "currency": "EUR",
+            "total_without_taxes": "75.00",
+            "total_tax_amount": "0.00",
+            "total_with_taxes": "75.00",
+            "taxes": [
+                {
+                    "base": "75.00",
+                    "type": "K",
+                    "reason": [],
+                    "breakdown": {
+                        "goods": {
+                            "base": "75.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "3b21af43a2a69ca2c257613094c80b1cf7109bc34581171e28b9c28c93b9045f",
+        "signature": "aacabac3ff5b177567164ae35f0ee02bbb1b8f2d7f154447dde12235e4e4d556",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 7,
+        "date": "2021-02-15 10:00:00",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 5,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2021-00002",
+            "date": "2021-02-15 10:00:00",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Testing, Inc",
+            "buyer_registration_id": "12345678900001",
+            "currency": "EUR",
+            "total_without_taxes": "83.39",
+            "total_tax_amount": "16.62",
+            "total_with_taxes": "100.01",
+            "taxes": [
+                {
+                    "base": "82.93",
+                    "type": "S",
+                    "total": "16.59",
+                    "value": "20.000",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "82.93",
+                            "total": "16.59"
+                        }
+                    }
+                },
+                {
+                    "base": "0.46",
+                    "type": "S",
+                    "total": "0.03",
+                    "value": "5.500",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "0.46",
+                            "total": "0.03"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "aacabac3ff5b177567164ae35f0ee02bbb1b8f2d7f154447dde12235e4e4d556",
+        "signature": "81120241ae6430417bdca952dd22115ff6e8a16e7c1213d62cb6644828fdbfe0",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 8,
+        "date": "2021-06-01 10:00:00",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 4,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2021-00001",
+            "date": "2021-06-01 10:00:00",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Roger Rabbit",
+            "buyer_registration_id": null,
+            "currency": "EUR",
+            "total_without_taxes": "705.00",
+            "total_tax_amount": "0.00",
+            "total_with_taxes": "705.00",
+            "taxes": [
+                {
+                    "base": "5.00",
+                    "type": "S",
+                    "total": "0.00",
+                    "value": "0.000",
+                    "breakdown": {
+                        "goods": {
+                            "base": "5.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        }
+                    }
+                },
+                {
+                    "base": "500.00",
+                    "type": "E",
+                    "reason": [
+                        "VATEX-EU-79-C"
+                    ],
+                    "breakdown": {
+                        "goods": {
+                            "base": "500.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        }
+                    }
+                },
+                {
+                    "base": "200.00",
+                    "type": "E",
+                    "reason": [
+                        "VATEX-EU-151-1D"
+                    ],
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "200.00",
+                            "total": "0.00"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "81120241ae6430417bdca952dd22115ff6e8a16e7c1213d62cb6644828fdbfe0",
+        "signature": "700dcf55d0e6499b4507fb73c6a50fc143e8ac3d5367bca6cf1be5f3e3d63d1c",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 9,
+        "date": "2021-06-15 10:00:00",
+        "type": "payment",
+        "periodicity": null,
+        "invoice_id": 4,
+        "invoice_payment_id": 5,
+        "data": {
+            "invoice": {
+                "number": "2021-00001",
+                "is_refund": false
+            },
+            "date": "2021-06-15 10:00:00",
+            "amount": "705.00",
+            "method": "transfer",
+            "reference": "PAY-0003",
+            "currency": "EUR",
+            "taxes": null
+        },
+        "previous_signature": "700dcf55d0e6499b4507fb73c6a50fc143e8ac3d5367bca6cf1be5f3e3d63d1c",
+        "signature": "e197ebe9ca10d06a4b8ef0bfa4e61f633f787f0ccec65e293f1d45cc5f4fab2f",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    },
+    {
+        "id": 10,
+        "date": "2021-08-01 10:00:00",
+        "type": "invoice",
+        "periodicity": null,
+        "invoice_id": 6,
+        "invoice_payment_id": null,
+        "data": {
+            "number": "2021-00003",
+            "date": "2021-08-01 10:00:00",
+            "is_credit_note": false,
+            "parent_number": null,
+            "buyer": "Roger Rabbit",
+            "buyer_registration_id": null,
+            "currency": "EUR",
+            "total_without_taxes": "900.00",
+            "total_tax_amount": "180.00",
+            "total_with_taxes": "1080.00",
+            "taxes": [
+                {
+                    "base": "900.00",
+                    "type": "S",
+                    "total": "180.00",
+                    "value": "20.000",
+                    "breakdown": {
+                        "goods": {
+                            "base": "0.00",
+                            "total": "0.00"
+                        },
+                        "service": {
+                            "base": "900.00",
+                            "total": "180.00"
+                        }
+                    }
+                }
+            ]
+        },
+        "previous_signature": "e197ebe9ca10d06a4b8ef0bfa4e61f633f787f0ccec65e293f1d45cc5f4fab2f",
+        "signature": "c79521df40231790bc747796761e0eb5a01f52f01f99095541ea23780e30275f",
+        "author_id": 1,
+        "author_name": "Jean Fountain"
+    }
+]

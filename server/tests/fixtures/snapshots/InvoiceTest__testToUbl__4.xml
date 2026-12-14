@@ -3,9 +3,9 @@
   <cbc:UBLVersionID>2.1</cbc:UBLVersionID>
   <cbc:CustomizationID>urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr</cbc:CustomizationID>
   <cbc:ProfileID>S1</cbc:ProfileID>
-  <cbc:ID>2022-00004</cbc:ID>
-  <cbc:IssueDate>2022-10-22</cbc:IssueDate>
-  <cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>
+  <cbc:ID>2026-00004</cbc:ID>
+  <cbc:IssueDate>2026-10-22</cbc:IssueDate>
+  <cbc:CreditNoteTypeCode>503</cbc:CreditNoteTypeCode>
   <cbc:Note>#REG#Testing corp. SARL with a share capital of &#x20AC;1,000</cbc:Note>
   <cbc:Note>#REG#VAT paid on debits.</cbc:Note>
   <cbc:Note>#ABL#RCS TestGrandeVille 543210080</cbc:Note>
@@ -21,11 +21,20 @@
   </cac:InvoicePeriod>
   <cac:BillingReference>
     <cac:InvoiceDocumentReference>
-      <cbc:ID>2022-00003</cbc:ID>
-      <cbc:IssueDate>2022-10-22</cbc:IssueDate>
+      <cbc:ID>2026-00003</cbc:ID>
+      <cbc:IssueDate>2026-10-22</cbc:IssueDate>
       <cbc:DocumentTypeCode>386</cbc:DocumentTypeCode>
     </cac:InvoiceDocumentReference>
   </cac:BillingReference>
+  <cac:AdditionalDocumentReference>
+    <cbc:ID>2026-00004</cbc:ID>
+    <cbc:DocumentDescription>LISIBLE</cbc:DocumentDescription>
+    <cac:Attachment>
+      <cbc:EmbeddedDocumentBinaryObject mimeCode="application/pdf" filename="credit-note-testing-corp-2026-00004-testing-inc.pdf">
+        --- [BINARY CONTENT] ---
+      </cbc:EmbeddedDocumentBinaryObject>
+    </cac:Attachment>
+  </cac:AdditionalDocumentReference>
   <cac:AccountingSupplierParty>
     <cac:Party>
       <cbc:EndpointID schemeID="0225">543210080_54321008020145</cbc:EndpointID>
