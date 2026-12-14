@@ -4,7 +4,7 @@ Tous les changements notables sur le projet sont documentés dans ce fichier.
 
 Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.4.0 (UNRELEASED)
+## 1.4.0 (2026-12-14)
 
 - __[CHANGEMENT CRITIQUE]__ Loxya requiert maintenant au minimum PHP 8.3 pour fonctionner.
 - Ajoute le support PHP 8.4 et PHP 8.5.
