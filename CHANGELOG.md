@@ -4,7 +4,7 @@ Tous les changements notables sur le projet sont documentés dans ce fichier.
 
 Ce projet adhère au principe du [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 1.4.1 (UNRELEASED)
+## 1.4.1 (2026-12-17)
 
 - Met en place un code de sortie spécifique lors des mises à jour.
 - Correction de la prise en charge des factures d'acompte dans la migration du breakdown de taxe.
