@@ -15,6 +15,16 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
     {
         $prefix = Config::get('db.prefix');
 
+        $getTaxIdentifier = static fn (array $tax): string => (
+            $tax['type'] !== TaxRegime::STANDARD->value
+                ? md5(serialize([$tax['type'], $tax['reason'] ?? []]))
+                : md5(serialize([
+                    $tax['type'],
+                    $tax['name'] ?? null,
+                    (string) Decimal::of($tax['value'])->toScale(3),
+                ]))
+        );
+
         $tables = [
             'estimates' => [
                 'materials' => 'estimate_materials',
@@ -48,9 +58,15 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                     'total_taxes',
                     'global_discount_rate',
                     'total_without_taxes',
+                    ...(
+                        $tableName === 'invoices'
+                            ? ['is_prepayment']
+                            : []
+                    ),
                 ])
                 ->from($prefix . $tableName)
                 ->where(['format >=' => BillingFormat::V3->value])
+                ->orderBy(['id' => 'ASC'])
                 ->execute()->fetchAll('assoc');
 
             foreach ($documents as $document) {
@@ -65,6 +81,23 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                     ->from($prefix . $tableInfos['extras'])
                     ->where([$tableInfos['foreignKey'] => $document['id']])
                     ->execute()->fetchAll('assoc');
+
+                // - Devis parent d'une facture issue d'un devis.
+                $parentEstimate = $tableName !== 'invoices' ? null : (
+                    $this->getSelectBuilder()
+                        ->select([
+                            'estimate.total_without_taxes',
+                            'estimate.total_taxes',
+                            'estimate.global_tax_breakdown',
+                        ])
+                        ->from(['invoice' => $prefix . 'invoices'])
+                        ->innerJoin(
+                            ['estimate' => $prefix . 'estimates'],
+                            ['estimate.id = invoice.parent_estimate_id'],
+                        )
+                        ->where(['invoice.id' => $document['id']])
+                        ->execute()->fetch('assoc') ?: null
+                );
 
                 if ($document['global_tax_regime'] !== null) {
                     $base = Decimal::zero();
@@ -91,6 +124,19 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                             ->dividedBy($rawBase, 2, RoundingMode::HALF_UP)
                     );
                     $goodsBase = $total->minus($serviceBase);
+
+                    // - Facture issue d'un devis :
+                    // => On reprend la ventilation du devis, ramenée au total de la facture.
+                    if (($parentEstimate['global_tax_breakdown'] ?? null) !== null) {
+                        $estimateBreakdown = json_decode($parentEstimate['global_tax_breakdown'], true);
+                        $estimateTotal = Decimal::of($parentEstimate['total_without_taxes']);
+                        $serviceBase = $estimateTotal->isZero() ? $total : (
+                            $total
+                                ->multipliedBy($estimateBreakdown['service']['base'])
+                                ->dividedBy($estimateTotal, 2, RoundingMode::HALF_UP)
+                        );
+                        $goodsBase = $total->minus($serviceBase);
+                    }
 
                     $breakdown = [
                         'service' => [
@@ -169,6 +215,66 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                     array_merge($materials, $extras),
                 );
 
+                // - Facture d'acompte + solde.
+                $prepaidTaxes = [];
+                $estimateTaxes = [];
+                if ($tableName === 'invoices') {
+                    $prepaymentInvoices = $this->getSelectBuilder()
+                        ->select(['invoice.total_taxes'])
+                        ->from(['pivot' => $prefix . 'invoice_prepayments'])
+                        ->innerJoin(
+                            ['invoice' => $prefix . 'invoices'],
+                            ['invoice.id = pivot.prepayment_invoice_id'],
+                        )
+                        ->where(['pivot.invoice_id' => $document['id']])
+                        ->execute()->fetchAll('assoc');
+
+                    // - Taxes déjà payées sur les acomptes.
+                    foreach ($prepaymentInvoices as $prepaymentInvoice) {
+                        foreach (json_decode($prepaymentInvoice['total_taxes'] ?? '[]', true) as $tax) {
+                            $identifier = $getTaxIdentifier($tax);
+                            if (!array_key_exists($identifier, $prepaidTaxes)) {
+                                $prepaidTaxes[$identifier] = $tax;
+                            } else {
+                                /** @var Decimal $currentBase */
+                                $currentBase = &$prepaidTaxes[$identifier]['base'];
+                                $currentBase = Decimal::of($currentBase)->plus($tax['base']);
+                                unset($currentBase);
+
+                                if ($tax['type'] === TaxRegime::STANDARD->value) {
+                                    /** @var Decimal $currentTotal */
+                                    $currentTotal = &$prepaidTaxes[$identifier]['total'];
+                                    $currentTotal = Decimal::of($currentTotal)->plus($tax['total']);
+                                    unset($currentTotal);
+                                }
+
+                                $carriedBreakdown = &$prepaidTaxes[$identifier]['breakdown'];
+                                $carriedBreakdown = [
+                                    'service' => [
+                                        'base' => Decimal::of($carriedBreakdown['service']['base'])
+                                            ->plus($tax['breakdown']['service']['base']),
+                                        'total' => Decimal::of($carriedBreakdown['service']['total'])
+                                            ->plus($tax['breakdown']['service']['total']),
+                                    ],
+                                    'goods' => [
+                                        'base' => Decimal::of($carriedBreakdown['goods']['base'])
+                                            ->plus($tax['breakdown']['goods']['base']),
+                                        'total' => Decimal::of($carriedBreakdown['goods']['total'])
+                                            ->plus($tax['breakdown']['goods']['total']),
+                                    ],
+                                ];
+                                unset($carriedBreakdown);
+                            }
+                        }
+                    }
+
+                    // - Taxes du devis parent
+                    foreach (json_decode($parentEstimate['total_taxes'] ?? '[]', true) as $tax) {
+                        $identifier = $getTaxIdentifier($tax);
+                        $estimateTaxes[$identifier] = $tax;
+                    }
+                }
+
                 foreach ($totalTaxes as &$entry) {
                     if (array_key_exists('breakdown', $entry)) {
                         continue;
@@ -224,9 +330,14 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                         ->minus($discountValue)
                         ->toScale(2, RoundingMode::UNNECESSARY);
 
-                    // - La base reconstruite doit retomber sur la base stockée sinon il y a corruption.
+                    $identifier = $getTaxIdentifier($entry);
+                    $prepaidTax = $prepaidTaxes[$identifier] ?? null;
+                    $estimateTax = $estimateTaxes[$identifier] ?? null;
+
+                    // - La base reconstruite (moins la part déjà facturée en acompte) doit
+                    //   retomber sur la base stockée sinon il y a corruption.
                     $taxBase = Decimal::of($entry['base'])->toScale(2, RoundingMode::UNNECESSARY);
-                    if (!$discountTotal->isEqualTo($taxBase)) {
+                    if (!$discountTotal->minus($prepaidTax['base'] ?? 0)->isEqualTo($taxBase)) {
                         throw new \RuntimeException(vsprintf(
                             "Unable to reconstruct the tax breakdown for %s #%d.",
                             [$tableName, $document['id']],
@@ -246,12 +357,46 @@ final class AddMissingTaxesBreakdown extends AbstractMigration
                     $totalTax = isset($entry['total'])
                         ? Decimal::of($entry['total'])->toScale(2)
                         : Decimal::zero()->toScale(2);
-                    $serviceTotal = $taxBase->isZero() ? $totalTax : (
+                    $serviceTotal = $discountTotal->isZero() ? $totalTax : (
                         $totalTax
                             ->multipliedBy($serviceBase)
                             ->dividedBy($discountTotal, 2, RoundingMode::HALF_UP)
                     );
                     $goodsTotal = $totalTax->minus($serviceTotal);
+
+                    // - Facture de solde :
+                    // => La ventilation du devis, moins la part déjà facturée en acompte.
+                    if ($prepaidTax !== null) {
+                        $serviceBase = Decimal::of($estimateTax['breakdown']['service']['base'])
+                            ->minus($prepaidTax['breakdown']['service']['base'])
+                            ->toScale(2);
+                        $goodsBase = $taxBase->minus($serviceBase);
+
+                        $serviceTotal = Decimal::of($estimateTax['breakdown']['service']['total'])
+                            ->minus($prepaidTax['breakdown']['service']['total'])
+                            ->toScale(2);
+                        $goodsTotal = $totalTax->minus($serviceTotal);
+                    }
+
+                    // - Facture d'acompte :
+                    // => La ventilation du devis, au prorata de l'acompte.
+                    $isPrepayment = (bool) ($document['is_prepayment'] ?? false);
+                    if ($isPrepayment && $estimateTax !== null) {
+                        $estimateBase = Decimal::of($estimateTax['base']);
+                        $serviceBase = $estimateBase->isZero() ? $taxBase : (
+                            $taxBase
+                                ->multipliedBy($estimateTax['breakdown']['service']['base'])
+                                ->dividedBy($estimateBase, 2, RoundingMode::HALF_UP)
+                        );
+                        $goodsBase = $taxBase->minus($serviceBase);
+
+                        $serviceTotal = $taxBase->isZero() ? $totalTax : (
+                            $totalTax
+                                ->multipliedBy($serviceBase)
+                                ->dividedBy($taxBase, 2, RoundingMode::HALF_UP)
+                        );
+                        $goodsTotal = $totalTax->minus($serviceTotal);
+                    }
 
                     $entry['breakdown'] = [
                         'service' => [

@@ -9225,11 +9225,13 @@ final class Invoice extends BaseModel implements Serializable, Pdfable, Journala
                                     /** @var Decimal $currentBase */
                                     $currentBase = &$prepaidTaxesByKey[$identifier]['base'];
                                     $currentBase = $currentBase->plus($tax['base']);
+                                    unset($currentBase);
 
                                     if ($tax['type'] === TaxRegime::STANDARD->value) {
                                         /** @var Decimal $currentTotal */
                                         $currentTotal = &$prepaidTaxesByKey[$identifier]['total'];
                                         $currentTotal = $currentTotal->plus($tax['total']);
+                                        unset($currentTotal);
                                     }
 
                                     $carriedBreakdown = &$prepaidTaxesByKey[$identifier]['breakdown'];
