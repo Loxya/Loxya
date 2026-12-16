@@ -10,8 +10,10 @@ use Loxya\Console\Command\Core\ListCommand;
 use Loxya\Kernel;
 use Loxya\Services\I18n;
 use Loxya\Services\Monitoring;
+use Loxya\Support\Install;
 use Symfony\Component\Console\Application as BaseApplication;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\CommandNotFoundException;
 use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleExceptionInterface;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputDefinition;
@@ -24,6 +26,12 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class App extends BaseApplication
 {
     use Concerns\ConfiguresPrompts;
+
+    /**
+     * Code de sortie signalant qu'une commande est introuvable alors que
+     * l'installation (ou la mise à jour) de l'application n'est pas terminée.
+     */
+    public const int EXIT_INSTALL_INCOMPLETE = 75;
 
     private Container $container;
 
@@ -49,6 +57,31 @@ final class App extends BaseApplication
         }
 
         $this->configurePrompts($input, $output);
+
+        // - Une partie des commandes n'est disponible qu'une fois l'installation terminée :
+        //   on le signale via un code de sortie dédié, que les tâches planifiées peuvent ignorer.
+        if (Config::getEnv() !== 'test' && !Install::isComplete()) {
+            try {
+                $input->bind($this->getDefinition());
+            } catch (ConsoleExceptionInterface) {
+                // - La validation complète est faite plus tard, une fois la commande connue.
+            }
+
+            $name = $this->getCommandName($input);
+            if ($name !== null) {
+                try {
+                    $this->find($name);
+                } catch (CommandNotFoundException $e) {
+                    $message = implode(PHP_EOL, [
+                        $e->getMessage(),
+                        "",
+                        "L'installation (ou la mise à jour) de l'application n'est pas terminée :",
+                        "certaines commandes ne sont pas disponibles tant que ce n'est pas le cas.",
+                    ]);
+                    throw new CommandNotFoundException($message, [], self::EXIT_INSTALL_INCOMPLETE);
+                }
+            }
+        }
 
         return parent::doRun($input, $output);
     }
