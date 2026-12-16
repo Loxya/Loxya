@@ -228,9 +228,24 @@ const FORMATTER: Formatter = {
     stringify: (date: Date | null | undefined, format: string): string => (
         date ? new DateTime(date).format(format) : ''
     ),
-    parse: (value: string | null | undefined): Date | null => (
-        value ? new DateTime(value).toDate() : null
-    ),
+    parse: (value: string | null | undefined, format: string): Date | null => {
+        if (!value) {
+            return null;
+        }
+
+        // - La valeur peut provenir d'une saisie manuelle de l'utilisateur :
+        //   on accepte alors aussi le format court local (e.g. `15/12/2026 14:00`).
+        for (const acceptedFormat of [format, 'L HH:mm', 'L']) {
+            try {
+                return DateTime.fromFormat(value, acceptedFormat).toDate();
+            } catch {
+                // - Format suivant.
+            }
+        }
+
+        // - Sinon, si c'est illisible, le sélecteur attend une date invalide...
+        return new Date(NaN);
+    },
 };
 
 const PICKER_TRANSLATIONS: Record<string, Translations> = {
@@ -610,10 +625,18 @@ const DatePicker = defineComponent({
                 return;
             }
 
-            const normalizedValue = normalizeCoreValue(
+            const coreValue = normalizeCoreValue(
                 newValue,
                 this.type as Type,
                 this.range,
+            );
+            const normalizedValue = coreValue === null ? null : (
+                markRaw(normalizeInputValue(
+                    coreValue,
+                    this.type as Type,
+                    this.range,
+                    this.withoutMinutes,
+                )!)
             );
 
             if (this.withFullDaysToggle) {

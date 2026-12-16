@@ -33,7 +33,7 @@ final class Connector extends CoreConnector
     }
 
     /** Délai maximum, en secondes, pour l'établissement de la connexion. */
-    private const int CONNECT_TIMEOUT = 5;
+    private const int CONNECT_TIMEOUT = 10;
 
     /** Délai maximum, en secondes, pour l'obtention d'une réponse. */
     private const int REQUEST_TIMEOUT = 15;
